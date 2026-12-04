@@ -37,14 +37,14 @@ The docs written here point at those issues and do not promise the setting.
   - [x] One helper counts unsearchable docs by reason from the docs list and the path-class config, reusing `isSearchableDoc` / `isExcludedPath` / `resultsExclude` (`src/core/path-class.ts:52-58`). Precedence when several apply: generated > exclude > results.exclude.
   - [x] Use it in the reindex summary (`src/cli/index.ts` `--reindex`, ~678), in `--stats` (~667, plus a `--verbose` path list) and in `get_stats` (`src/mcp/tools/system.ts`).
   - [x] Lint rule in `src/core/lint.ts` (warning severity), with schema/rule docs.
-- [ ] Phase 5: #108 / #109 docs content (the deliverable of those two issues)
-  - [ ] `.documentation/reference/configuration-reference.md`, `path_class` and `load_priority`. They scale a doc's score after retrieval. A down-weighted doc still counts in BM25 corpus statistics (document frequency, average chunk length) and still competes for candidate-pool slots, so adding a large folder can move unrelated queries even at a low weight. Say this in two sentences, with #108's measurement (155 questions, -2 @1, -1 @3). Don't claim which of the two mechanisms caused the losses: plan B measures that. Only `generated: true` and `path_class.exclude` docs are out of both, and they are not searchable at all.
-  - [ ] `.documentation/operational/retrieval-tuning-guide.md`, new recipe "Adding a reference tree that mirrors the code (#109)":
+- [x] Phase 5: #108 / #109 docs content (the deliverable of those two issues)
+  - [x] `.documentation/reference/configuration-reference.md`, `path_class` and `load_priority`. They scale a doc's score after retrieval. A down-weighted doc still counts in BM25 corpus statistics (document frequency, average chunk length) and still competes for candidate-pool slots, so adding a large folder can move unrelated queries even at a low weight. Say this in two sentences, with #108's measurement (155 questions, -2 @1, -1 @3). Don't claim which of the two mechanisms caused the losses: plan B measures that. Only `generated: true` and `path_class.exclude` docs are out of both, and they are not searchable at all.
+  - [x] `.documentation/operational/retrieval-tuning-guide.md`, new recipe "Adding a reference tree that mirrors the code (#109)":
     - give the folder `path_class` ≈ 0.8 and re-measure with `semantic-memory eval` (cold build, same sets before and after);
     - expect roughly half the guide-caused losses back;
     - per-note crowding (several small same-topic notes) is NOT fixed by `path_class` or by merging notes; link #111.
     - Use the reporter's numbers only (no private paths).
-  - [ ] `.documentation/architecture/what-gets-indexed.md`: one line: "`generated: true` removes a doc from search entirely; leave it off a generated doc that should be searchable" (#106's third bullet), plus where the skipped counts now show.
+  - [x] `.documentation/architecture/what-gets-indexed.md`: one line: "`generated: true` removes a doc from search entirely; leave it off a generated doc that should be searchable" (#106's third bullet), plus where the skipped counts now show.
 - [ ] Phase 6: Release prep: NO version bump (orchestrator, 2026-12-03); all five version fields stay 1.32.0 (`vault-docs-federation` bumps). Confirm `## [Unreleased]` exists at the top of CHANGELOG.md (create it if not); this plan's entries go there.
 - [ ] Phase 7: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [ ] `repro/r110.mjs` either becomes the Phase 2 stdio test or is deleted; no scratch scripts left in the repo.
@@ -99,7 +99,7 @@ The docs written here point at those issues and do not promise the setting.
 - Phase 2 validation: `test/retrieval-eval/two-part-fixture.test.ts` R91-A (search_hybrid and cli) fails on this machine (rank 2, expected 1). Not caused by this branch: Phase 2 changes no `src/`, and it fails identically at 789a648 (the 1.31.1 release commit, built in a throwaway worktree) and when run alone, 4 of 4 runs. Suspect environment drift (`~/.semantic-sidekick/models/sentence-transformers--all-MiniLM-L6-v2` was rewritten 2026-12-03 13:32; the test's own comment calls the window narrow). Must be resolved or explained before Phase 8's no-slippage table.
 
 ## Status
-**Phase 5** next: #108 / #109 docs content. Phases 1-4 done (Phase 4: #106 reporting, all 8 Phase 2 `it.fails` are plain `it` now). Phase 2: `test/integration/docs-tree-hygiene.test.ts`, 8 `it.fails` (stdio, federated, reindex, `--stats`, `get_stats`, 3 lint triggers) and 4 plain guards; each `it.fails` was checked to fail on its own assertion.
+**Phase 6** next: release prep (CHANGELOG [Unreleased], no bump). Phases 1-5 done (Phase 5: docs only, three docs edited) (Phase 4: #106 reporting, all 8 Phase 2 `it.fails` are plain `it` now). Phase 2: `test/integration/docs-tree-hygiene.test.ts`, 8 `it.fails` (stdio, federated, reindex, `--stats`, `get_stats`, 3 lint triggers) and 4 plain guards; each `it.fails` was checked to fail on its own assertion.
 
 ---
 

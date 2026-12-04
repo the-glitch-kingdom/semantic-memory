@@ -68,3 +68,6 @@ No ranking code touched (index dir .gitignore, healthcheck). No eval numbers mea
 
 ## Eval results: Phase 4
 No ranking code touched (reporting only; `isSearchableDoc` unchanged). No eval numbers measured this phase; gate and no-slippage table stay in Phase 8.
+
+## Eval results: Phase 5
+Docs only (no src/, no ranking change); no numbers measured. #108's -2 @1 / -1 @3 over 155 questions quoted from the report, unattributed.

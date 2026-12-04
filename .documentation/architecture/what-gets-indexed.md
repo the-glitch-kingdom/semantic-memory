@@ -70,6 +70,8 @@ For every markdown file the indexer finds, it extracts and indexes multiple dist
 | **`mtime`** (file modification time) | `docs.cache.json` per-doc; used for date filters | `search_*` (modifiedAfter / modifiedBefore filters), `list_notes` (modifiedAfter / modifiedBefore) |
 | **Frontmatter `last_verified`** | Stored on `IndexedDocument` | `find_stale`/`lint_vault({checks:["stale"]})`. **In v1.3+, this drives confidence decay re-ranking in search.** |
 
+> `generated: true` removes a doc from search entirely; leave it off a generated doc that should be searchable. Skipped docs are counted by reason (`generated`, `path_class.exclude`, `results.exclude`) in the `--reindex` summary, `--stats` (paths with `--verbose`), `get_stats.unsearchable` and the `generated_but_findable` lint warning.
+
 ## Chunking strategy
 
 Body text is split into chunks before embedding. Each chunk becomes one vector in the index. Splits happen at:
