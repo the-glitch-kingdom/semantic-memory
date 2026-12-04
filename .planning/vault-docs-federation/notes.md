@@ -1,0 +1,25 @@
+# Notes: vault-docs-federation (#105)
+
+## Key Findings (2026-12-03, main 59ddf7f, v1.32.0)
+- **The premise is partly wrong.** `loadFederation` (`src/core/federation.ts` ~47) reads `federation.sources` from the primary's `vault.schema.yml`: any path, absolute or relative, with label, weight, default and locked. It works without any hewtd config: `test/integration/federation-notes.test.ts:30` ("no hewtd config … federation works without it").
+  - hewtd `related_repos` and `cold_storage` are added on top.
+- Sources open read-only, with `telemetry: false` and their index under the primary's index dir (`src/mcp/sources.ts:88,115`, `sourceIndexPath`). They share the primary's embedder, so cosine is comparable.
+- `mergeSources` (`src/core/federation-merge.ts`) interleaves pages by a BM25-calibrated key: the source's corpus self-top replaces the per-query best. It keeps each source's order and applies the source weight. The reporter's "scores comparable" ask is already met there.
+- **Real gaps:**
+  1. No documented vault+docs recipe and no setup wiring (`hooks/reconcile.js` adds the `semantic-memory-docs` server entry but no federation).
+  2. The prompt hook `searchSources` (`hooks/vault-context.js:129-137`) runs one CLI `search` per source and sorts by **raw** score: the uncalibrated merge the reporter describes.
+  3. Agents see two servers and search one, then maybe the other (the reporter's observation; skill text may encourage it; check `skills/`).
+- Cost: federating the docs tree from the vault builds a second index of it under the vault's index dir.
+
+## Docs to touch
+- `.documentation/operational/federation-guide.md`
+- `reference/configuration-reference.md`
+- `architecture/injection-points.md`
+- `README.md`
+- `src/core/help/topics.ts`
+- `docs/smart-middle-activation.md`, `docs/corpora-json.md` (banner: superseded)
+- `skills/`
+
+## Append-Only Log
+### 2026-12-03
+- Investigated; no repro needed (existing tests cover schema-listed sources).
