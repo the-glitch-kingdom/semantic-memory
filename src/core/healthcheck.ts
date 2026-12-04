@@ -457,7 +457,8 @@ async function checkDocsServers(projectRoot: string): Promise<DriftFinding | nul
   let docsRoot = ".documentation";
   try {
     const cfg = JSON.parse(readFileSync(join(projectRoot, ".claude", "hit-em-with-the-docs.json"), "utf-8"));
-    docsRoot = cfg?.docs_root ?? cfg?.docs_path ?? docsRoot;
+    const v = cfg?.docs_root ?? cfg?.docs_path;
+    if (typeof v === "string") docsRoot = v;
   } catch { /* no hewtd config: default */ }
   const problems: string[] = [];
   for (const s of mcpServers(projectRoot)) {

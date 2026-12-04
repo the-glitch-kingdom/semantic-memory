@@ -77,3 +77,22 @@ No ranking numbers measured: CHANGELOG-only phase (no src changes, no version bu
 
 ## Eval results: Phase 7
 Cleanup only; no ranking numbers measured. repro/r110.mjs deleted (earlier mentions of it above are historical).
+
+## Eval results: Phase 8
+Fresh, no --cache, same run, 1.32.0 vs local (this branch, HEAD 892ded3 + a healthcheck fix that touches no ranking).
+
+## Eval results: no-slippage check
+`scripts/eval-against-release.sh <16 sets: real-corpus, real-hub, long-section, long-section-hard, absent-terms, multi-hub, whole-answer, identifier-tier, each with its -heldout> 1.32.0 local`, 282 hybrid questions plus 101 negatives (352 ids).
+
+| run | hyb@1 | hyb@3 | sem@1 | multi@1/3/8 (of 85) | cov@1/3/8 | dom | #1+rel | neg flagged |
+|---|---|---|---|---|---|---|---|---|
+| 1.32.0 cli | 189/282 | 242 | 166/282 | 40/64/68 | 0.63/0.87/0.91 | 59 | 213 | 88/101 |
+| local cli | 189/282 | 242 | 166/282 | 40/64/68 | 0.63/0.87/0.91 | 59 | 213 | 88/101 |
+| 1.32.0 mcp | same as cli | | | | | | | |
+| local mcp | same as cli | | | | | | | |
+
+Per question: outcomes (rank of each of the 352 ids) compared for eval and eval-mcp across search_hybrid, search_semantic, search_text, grep: 0 differing questions in all 8 arms. Dominance 59 (troubleshooting.md) both. So no drop on any set or arm (per-set counts are therefore identical too).
+
+Gate (`BAND=1 bash scripts/gate-release.sh 1.32.0`, held-out, fresh): PASS. no export: hyb@1 91/91, multi@1/3/8 19/28/31 both, cov@3 0.817 both, dom 34 both, neg 43/43, false flags 7/7; export: hyb@1 95, multi 20/28/32, dom 24, neg 43, false 7, all equal; mcp vs cli 0 of 186 differ; titled #1 139/139; first answer ~1.23 s (slow git 0.96 s). p95 12-17 ms both.
+
+R91-A (two-part-fixture, search_hybrid and cli, rank 2 vs 1): fails the same on main 1.32.0 (59ddf7f) on this machine, so not slippage from this branch.

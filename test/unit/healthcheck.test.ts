@@ -66,6 +66,12 @@ describe("runHealthcheck — fast tier", () => {
       await writeFile(join(dir, ".mcp.json"), entry());
       expect((await finding())?.detail).toContain("without --read-only");
     });
+    it("ignores a non-string docs_root in the hewtd config instead of throwing", async () => {
+      await mkdir(join(dir, ".claude"), { recursive: true });
+      await writeFile(join(dir, ".claude", "hit-em-with-the-docs.json"), JSON.stringify({ docs_root: [".documentation"] }));
+      await writeFile(join(dir, ".mcp.json"), entry());
+      expect((await finding())?.detail).toContain("without --read-only");
+    });
     it("flags an untracked legacy selection.jsonl", async () => {
       await writeFile(join(dir, ".mcp.json"), entry("--read-only"));
       await writeFile(legacyLog(), "{}\n");
