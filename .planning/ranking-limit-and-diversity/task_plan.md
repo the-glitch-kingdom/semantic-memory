@@ -23,11 +23,11 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
   - [x] **#111 crowding fixture** (built by us; no repro attached): one canonical doc on a topic plus 4 short, correct, same-topic notes, with 6 questions whose expected answer is the canonical doc. On main, the canonical sits at #4 for at least 3 of them. With `ranking.diversity` on, it is in the top 3 for all 6, and each collapsed note appears in the canonical's `also_in` (or below it under MMR). Default off: byte-identical to main.
   - [x] **#108 corpus-statistics fixture:** a tree plus a large generated-table folder (a few thousand lines of lookup tables). On main, at least one unrelated query's top 3 differs from the tree without the folder. With `path_class: [{glob: "tables/**", multiplier: 0.7, corpus_stats: false}]`, every unrelated query's top 3 equals the no-folder tree, and a table-specific query still returns the table.
   - [x] Guards (plain `it`): with all new settings at default, the release gate counts at limit 8 are identical to 1.32.0 (`docs-tree-hygiene` changed no ranking). Done as: crowding.test.ts pins diversity-off == absent byte-for-byte; the count identity itself is the gate-release comparison (Phase 3/8), as this phase changed no src.
-- [ ] Phase 3a: #107 cause 1: deterministic measurement and no self-feeding
-  - [ ] Acceptance first (`it.fails`): a stdio `--read-only` server; run search, read the #3 hit ×3 per query, wait > 15 s; the eval's arms (`openEval`, both in-process and `via` CLI, `src/core/retrieval-eval/runner.ts:46-60`) return identical rankings before and after.
-  - [ ] The eval's `via` mode spawns `--read-only` with telemetry ON (runner.ts:53). Pass a flag that disables telemetry and usage boost for eval runs (e.g. `--no-telemetry`, or an env var the server honours), matching the in-process arm (`telemetry: false`).
+- [x] Phase 3a: #107 cause 1: deterministic measurement and no self-feeding
+  - [x] Acceptance (written with the fix, verified to fail without the env line): a stdio `--read-only` server; run search, read the #3 hit ×3 per query, wait > 15 s; the eval's arms (`openEval`, both in-process and `via` CLI, `src/core/retrieval-eval/runner.ts:46-60`) return identical rankings before and after.
+  - [x] The eval's `via` mode spawns `--read-only` with telemetry ON (runner.ts:53). Pass a flag that disables telemetry and usage boost for eval runs (e.g. `--no-telemetry`, or an env var the server honours), matching the in-process arm (`telemetry: false`).
   - [x] Decided (user, 2026-12-03): option (b), correlated-only on read-only servers, documented, gated on the held-out eval. Original question: should a `--read-only` server apply usage boost from its own log by default? Options: (a) keep it (today) and document it loudly; (b) on read-only servers, count only `correlated: true` selections; (c) default the boost off for read-only servers. Recommend (b) plus documentation, gated on the held-out eval. Record the decision.
-  - [ ] `semantic-memory eval` prints the usage-boost state in its report header, so a measurement says whether it was clean.
+  - [x] `semantic-memory eval` prints the usage-boost state in its report header, so a measurement says whether it was clean.
 - [ ] Phase 3: #107 cause 2: a limit-independent ranking
   - [ ] Read `.planning/.archive/limit-stable-ranking/` and #87 in full first, and record which still applies now that `coverage_weight` defaults to 0 (`src/core/rank.ts:27`).
   - [ ] **Design candidate 1:** rank the head from the fixed pool of 24 exactly as today, so k ≤ 8 is byte-identical. Ranks 9 and below come from one fixed larger pool (e.g. 90, constant, not `limit * 3`), with the head's docs removed, so the tail never depends on `limit`. Ceiling = that pool's doc yield. Above the ceiling, document that the prefix property stops. Record the head size and ceiling, with measurements. **Wrinkle:** tail scores are normalised over a different pool, so scores may not stay sorted across rank 8/9. `fold`, `withConfidence` and `mergeSources` consume the whole list, and the Phase 2 test asserts scores. Either renormalise the tail to sit at or below the head's last score, or accept and document a non-monotone list. Check those three consumers.
@@ -105,8 +105,12 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
 ## Errors Encountered
 (none yet)
 
+## Phase 3a decisions
+- Env var, not `--no-telemetry`: `eval --via mcp --server <older release>` (eval-against-release.sh) must still launch; old builds ignore the env and are measured as before.
+- `telemetry: false` now also turns the usage boost off in `buildContext` (it only skipped logging before). Federated source contexts pass `telemetry: false`, so a source's own old log no longer boosts its hits (sources never wrote a log; effect only where a legacy log pre-exists). Held-out gate for correlated-only: Phase 8 fresh gate/no-slippage (eval corpora have no selection log).
+
 ## Status
-**Phase 2**: acceptance tests written (limit-stable.test.ts, crowding.test.ts, corpus-stats.test.ts, fixture test/fixtures/crowding). Next: Phase 3a.
+**Phase 3a** done (env `SEMANTIC_MEMORY_NO_TELEMETRY` instead of a flag; correlated-only on read-only; eval header line). Next: Phase 3.
 
 ---
 

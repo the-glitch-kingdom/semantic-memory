@@ -171,6 +171,7 @@ export async function runSuite(notes: string, cases: FacetCase[], via?: EvalVia,
 export function formatSuite(r: EvalReport): string {
   const lines = [`${r.cases} questions${r.stale.length ? `, ${r.stale.length} stale (skipped)` : ""}`];
   lines.push(`settings: granularity=${r.settings.granularity} decay=${r.settings.decay ? "on" : "off"} decay.code=${r.settings.decayCode ? "on" : "off"}`);
+  lines.push("usage boost: off (eval servers run without telemetry, so earlier reads cannot re-rank a measurement)");
   for (const s of r.stale) lines.push(`  stale ${s.id}: ${s.why}`);
   for (const [name, a] of Object.entries(r.arms)) {
     lines.push("", `${name}`, formatArm("all  ", a.all));

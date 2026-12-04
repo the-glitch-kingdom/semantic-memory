@@ -65,12 +65,13 @@ export function computeUsageBoost(citations: number, config: UsageBoostConfig): 
 /**
  * Citation counts per note path, derived from the selection log's `selection`
  * events. Returns {} when telemetry is absent/empty — the boost is then a no-op.
+ * `correlatedOnly` (a --read-only server): a read that followed no search of that note is not a citation.
  */
-export async function loadCitationCounts(vaultPath: string): Promise<Record<string, number>> {
+export async function loadCitationCounts(vaultPath: string, opts: { correlatedOnly?: boolean } = {}): Promise<Record<string, number>> {
   const events = await readSelectionLog(vaultPath);
   const counts: Record<string, number> = {};
   for (const e of events) {
-    if (e.kind === "selection") counts[e.note_path] = (counts[e.note_path] ?? 0) + 1;
+    if (e.kind === "selection" && (!opts.correlatedOnly || e.correlated)) counts[e.note_path] = (counts[e.note_path] ?? 0) + 1;
   }
   return counts;
 }

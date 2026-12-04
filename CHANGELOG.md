@@ -15,6 +15,8 @@ Issues #110, #106, #108, #109 (docs-tree hygiene). Ships as 1.33.0. Details: `.d
 - #110: healthcheck `docs_server_writes` (warn) flags a docs-tree server without `--read-only`, and a legacy `<notes>/.claude/.semantic-memory/selection.jsonl` under a `--read-only` entry. It deletes nothing.
 - #106: `--reindex` and `--stats` print a `not searchable: N (...)` line; `--stats --verbose` lists each path and reason; `get_stats.unsearchable` carries the counts (omitted when all 0); lint rule `generated_but_findable` (warn) flags a `generated: true` doc that still has purpose, symptoms or keywords.
 
+- #107: a `--read-only` server's usage boost counts only selections that followed a search returning that note (`correlated: true`), so uncorrelated reads no longer re-rank it. Eval servers (`eval`, in-process and `--via mcp`) run with telemetry off, so no usage boost: the `via` server is launched with env `SEMANTIC_MEMORY_NO_TELEMETRY=1` (any server honours it; not a flag, so `--server <older build>` still launches). The `eval` report prints a `usage boost: off` line.
+
 ### Documentation
 
 - #108, #109: how `path_class` and `load_priority` multipliers interact with BM25 stats and the candidate pool, and a recipe for a reference tree that mirrors the code.

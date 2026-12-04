@@ -175,7 +175,7 @@ describe("eval report: diagnosis", () => {
     const d = join(dir, "ev-stale");
     const out = json(d, sets.plain);
     expect(out.stale.map((s: any) => s.id)).toEqual(["stale-nb"]);
-    expect(run(d, sets.plain).stdout).toMatch(/12 questions, 1 stale \(skipped\)\nsettings: .*\n {2}stale stale-nb: /);
+    expect(run(d, sets.plain).stdout).toMatch(/12 questions, 1 stale \(skipped\)\nsettings: .*\nusage boost: .*\n {2}stale stale-nb: /);
   });
 
   it("--no-oracle gives no diagnosis section", () => {
@@ -244,7 +244,7 @@ describe("existing eval output is kept", () => {
     expect(run(d, sets.plain, "--baseline").status).toBe(0);
     expect(existsSync(join(d, "baseline.json"))).toBe(true);
     expect(run(d, sets.plain, "--check").status).toBe(0);
-    expect(run(d, sets.plain).stdout).toMatch(/^12 questions, 1 stale \(skipped\)\nsettings: granularity=\w+ decay=(on|off) decay\.code=(on|off)\n {2}stale stale-nb: .*\n\nsearch_hybrid\n/);
+    expect(run(d, sets.plain).stdout).toMatch(/^12 questions, 1 stale \(skipped\)\nsettings: granularity=\w+ decay=(on|off) decay\.code=(on|off)\nusage boost: off .*\n {2}stale stale-nb: .*\n\nsearch_hybrid\n/);
   });
 
   it("gate-release.sh and eval-against-release.sh read only fields the report keeps", () => {

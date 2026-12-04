@@ -93,6 +93,8 @@ Reproduces byte-identical pre-v1.5 ranking. The `decoys` lint check keeps workin
 
 `selection.jsonl` (written by the server) feeds `usage_boost`. A `--read-only` server writes it under `<vault>/.semantic-sidekick-index/` instead of `.claude/.semantic-memory/` (see the [fact](../knowledge-base/facts/read-only-server-selection-log-location.md)). `usage.jsonl` (written by the PostToolUse hook) feeds `gaps` and `usage-set` and never touches ranking. The two report different numbers; see the [search gaps guide](./search-gaps-guide.md).
 
+On a `--read-only` server the boost counts only selections that followed a search returning that note (`correlated: true`); a plain `read_note` of an unsearched note does not count. Reads that follow a search still count, so a search-and-read loop re-ranks later searches (after the 15 s reload): measure with `usage_boost: {enabled: false}`, or with `semantic-memory eval`, whose servers run with telemetry off (env `SEMANTIC_MEMORY_NO_TELEMETRY=1` does the same for any server) and print `usage boost: off` in the report.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |

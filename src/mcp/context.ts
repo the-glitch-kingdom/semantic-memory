@@ -717,11 +717,12 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
   const CITATION_TTL_MS = 15_000;
 
   async function refreshUsageBoost(): Promise<void> {
-    if (!getUsageBoostConfig().enabled) return;
+    // telemetry off (the eval's servers): no boost, so a measurement never depends on earlier reads
+    if (!getUsageBoostConfig().enabled || options.telemetry === false) return;
     const now = Date.now();
     if (now - citationLoadedAtMs < CITATION_TTL_MS && citationLoadedAtMs > 0) return;
     try {
-      citationCounts = await loadCitationCounts(notesPath);
+      citationCounts = await loadCitationCounts(notesPath, { correlatedOnly: options.readOnly });
       citationLoadedAtMs = now;
     } catch {
       /* keep the previous snapshot on error */
