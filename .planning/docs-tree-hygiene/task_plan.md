@@ -46,8 +46,8 @@ The docs written here point at those issues and do not promise the setting.
     - Use the reporter's numbers only (no private paths).
   - [x] `.documentation/architecture/what-gets-indexed.md`: one line: "`generated: true` removes a doc from search entirely; leave it off a generated doc that should be searchable" (#106's third bullet), plus where the skipped counts now show.
 - [x] Phase 6: Release prep (CHANGELOG `## [Unreleased]` created with this plan's entries; no version bump): NO version bump (orchestrator, 2026-12-03); all five version fields stay 1.32.0 (`vault-docs-federation` bumps). Confirm `## [Unreleased]` exists at the top of CHANGELOG.md (create it if not); this plan's entries go there.
-- [ ] Phase 7: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
-  - [ ] `repro/r110.mjs` either becomes the Phase 2 stdio test or is deleted; no scratch scripts left in the repo.
+- [x] Phase 7: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+  - [x] (deleted; the stdio test in test/integration/docs-tree-hygiene.test.ts replaces it; no console.log/debug/commented code in the src/test diff beyond the intended CLI output) `repro/r110.mjs` either becomes the Phase 2 stdio test or is deleted; no scratch scripts left in the repo.
 - [ ] Phase 8: Validate success through comprehensive testing (MANDATORY)
   - [ ] Every Phase 2 test passes as plain `it`.
   - [ ] **Unit:**
@@ -99,7 +99,7 @@ The docs written here point at those issues and do not promise the setting.
 - Phase 2 validation: `test/retrieval-eval/two-part-fixture.test.ts` R91-A (search_hybrid and cli) fails on this machine (rank 2, expected 1). Not caused by this branch: Phase 2 changes no `src/`, and it fails identically at 789a648 (the 1.31.1 release commit, built in a throwaway worktree) and when run alone, 4 of 4 runs. Suspect environment drift (`~/.semantic-sidekick/models/sentence-transformers--all-MiniLM-L6-v2` was rewritten 2026-12-03 13:32; the test's own comment calls the window narrow). Must be resolved or explained before Phase 8's no-slippage table.
 
 ## Status
-**Phase 7** next: cleanup. Phases 1-6 done (Phase 6: CHANGELOG [Unreleased] only) (Phase 5: docs only, three docs edited) (Phase 4: #106 reporting, all 8 Phase 2 `it.fails` are plain `it` now). Phase 2: `test/integration/docs-tree-hygiene.test.ts`, 8 `it.fails` (stdio, federated, reindex, `--stats`, `get_stats`, 3 lint triggers) and 4 plain guards; each `it.fails` was checked to fail on its own assertion.
+**Phase 8** next: validation. Phases 1-7 done (Phase 7: deleted repro/r110.mjs, nothing else found) (Phase 6: CHANGELOG [Unreleased] only) (Phase 5: docs only, three docs edited) (Phase 4: #106 reporting, all 8 Phase 2 `it.fails` are plain `it` now). Phase 2: `test/integration/docs-tree-hygiene.test.ts`, 8 `it.fails` (stdio, federated, reindex, `--stats`, `get_stats`, 3 lint triggers) and 4 plain guards; each `it.fails` was checked to fail on its own assertion.
 
 ---
 
