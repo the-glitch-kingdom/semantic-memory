@@ -59,7 +59,7 @@ describe("limit does not change the ranking (prefix property)", () => {
   });
 
   for (const tool of ["search_hybrid", "search_semantic", "cli"]) {
-    it.fails(`${tool}: search(q, k) is the first k of search(q, 30) for k up to 30`, async () => {
+    it(`${tool}: search(q, k) is the first k of search(q, 30) for k up to 30`, async () => {
       for (const q of SWEEP) {
         const full = await arms[tool](q, 30);
         for (const k of WIDE_LIMITS) same(await arms[tool](q, k), full.slice(0, k));
@@ -74,7 +74,7 @@ describe("limit does not change the ranking (prefix property)", () => {
     }
   }
 
-  it.fails("search_hybrid with no limit is the first 10 of limit 30", async () => {
+  it("search_hybrid with no limit is the first 10 of limit 30", async () => {
     for (const q of SWEEP) same(((await env.call("search_hybrid", { query: q })).parsed as Hit[]), (await arms.search_hybrid(q, 30)).slice(0, 10));
   }, 300_000);
 });
@@ -98,7 +98,7 @@ describe("limit does not change the federated ranking", () => {
     await Promise.all([fed?.dir, src?.dir].filter(Boolean).map((d) => cleanupTempDir(d)));
   });
 
-  it.fails("search_hybrid with sources: first k of limit 30, source-qualified", async () => {
+  it("search_hybrid with sources: first k of limit 30, source-qualified", async () => {
     for (const q of SWEEP) {
       const full = await hybrid(q, 30);
       for (const k of WIDE_LIMITS) same(await hybrid(q, k), full.slice(0, k));
@@ -118,7 +118,7 @@ describe.skipIf(!rerankModel)("limit does not change the reranked ranking", () =
     if (env) await cleanupTempDir(env.dir);
   });
 
-  it.fails("search_hybrid with rerank: first k of limit 30", async () => {
+  it("search_hybrid with rerank: first k of limit 30", async () => {
     const run = async (q: string, k: number) => (await env.call("search_hybrid", { query: q, limit: k })).parsed as Hit[];
     for (const q of SWEEP) {
       const full = await run(q, 30);

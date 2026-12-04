@@ -202,12 +202,28 @@ export class Bm25Index {
 
 /**
  * Candidates each list (vector, BM25) contributes before fusion. A pool sized by `limit` made scores and order depend on it
- * (#85): a doc in one list but outside the other lost that share. A fixed floor keeps search(q, k) the first k of search(q, 8)
- * for every k <= 8 (24 is the old pool at limit 8, so the default limit ranks as 1.26.0 did). Above 8 the pool grows
- * (`limit * 3`), so the guarantee stops there. A larger pool waits for a coverage-boost fix (it raised dominance).
+ * (#85, #107): a doc in one list but outside the other lost that share. The head of every answer is ranked from this fixed
+ * pool (24 is the old pool at limit 8, so a limit up to 8 ranks as 1.26.0 did). A limit the head cannot fill appends a tail, below.
  */
 export const CANDIDATE_POOL = 24;
-export const candidatePool = (limit: number): number => Math.max(CANDIDATE_POOL, limit * 3);
+/** Pool of the tail (a limit the head cannot fill): fixed, so the tail does not move with `limit` up to TAIL_CEILING. */
+const TAIL_POOL = 90;
+/** Documented ceiling of the prefix property: search(q, k) is the first k of search(q, 30) for k <= 30 (TAIL_POOL / 3). */
+export const TAIL_CEILING = TAIL_POOL / 3;
+export const tailPool = (limit: number): number => Math.max(TAIL_POOL, limit * 3);
+
+/**
+ * `head` (ranked from the fixed pool) followed by the docs of `wide` (ranked from the bigger pool) that it does not hold.
+ * The tail is normalised over a different pool, so it is scaled to sit below the head's last score: scores stay sorted.
+ */
+export function appendTail<T extends { path: string; score: number }>(head: T[], wide: T[]): T[] {
+  const seen = new Set(head.map((r) => r.path));
+  const tail = wide.filter((r) => !seen.has(r.path));
+  const last = head.at(-1)?.score ?? Infinity;
+  const top = Math.max(0, ...tail.map((r) => r.score));
+  const k = top > last && top > 0 ? last / top : 1;
+  return [...head, ...tail.map((r) => (k === 1 ? r : { ...r, score: r.score * k }))];
+}
 
 /** Weight of the vector cosine in the fused score; BM25 (scaled to its best candidate) gets the rest. Tuned on the train splits only. */
 export const COSINE_WEIGHT = 0.7;

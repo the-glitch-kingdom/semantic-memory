@@ -9,7 +9,7 @@ import { VectorIndex } from "../core/vector.js";
 import { TextSearch } from "../core/search-text.js";
 import { loadEmbeddingOverrides, loadIndexFields } from "../core/fields.js";
 import { applyClauses, applyCoverage, loadRanking } from "../core/rank.js";
-import { Bm25Index, BM25_FRACTION, bm25Fields, bm25SelfTop, candidatePool, fuseScores } from "../core/bm25.js";
+import { Bm25Index, BM25_FRACTION, bm25Fields, bm25SelfTop, CANDIDATE_POOL, appendTail, fuseScores, tailPool } from "../core/bm25.js";
 import { identifierTier, identifiers, missingTerms, passingTerms } from "../core/identifiers.js";
 import { entityCard, knownToCode, loadCodeData, loadExport, splitUndocumented, type CodeData, type EntityCard } from "../core/code-graph.js";
 import { fold } from "../core/fold.js";
@@ -153,8 +153,6 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
   return {
     async search(query, limit = 8) {
       const queryEmbed = await embedder.embedQuery(query);
-      const semantic = vectorIndex.search(queryEmbed, candidatePool(limit));
-
       // same order as search_hybrid: each arm adjusted, then fused (the CLI skips usage boosts)
       const adjust = (rs: SearchHitRaw[]) =>
         rs
@@ -167,11 +165,15 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
           .sort((a, b) => b.score - a.score);
       // the code is read only for a query that names an identifier: it costs a git call
       const code = identifiers(query, () => true).length || missingTerms(query, bm25, paths, () => true).length ? await (codeP ??= loadCodeData(notes, docs).catch((): CodeData | null => null)) : null;
-      const covered = applyCoverage(fuseScores(adjust(semantic), adjust(bm25.search(query, candidatePool(limit))), ranking.lexical_agreement), query, bm25, graph, ranking, (p) => isExcludedPath(p, pathClass));
-      const filtered = identifierTier(filterPathClass(
-        await applyClauses(covered, query, vectorIndex, (t) => embedder.embedQuery(t), ranking),
-        pathClass
-      ), query, bm25, knownToCode(code));
+      const pooled = async (pool: number) => {
+        const covered = applyCoverage(fuseScores(adjust(vectorIndex.search(queryEmbed, pool)), adjust(bm25.search(query, pool)), ranking.lexical_agreement), query, bm25, graph, ranking, (p) => isExcludedPath(p, pathClass));
+        return identifierTier(filterPathClass(
+          await applyClauses(covered, query, vectorIndex, (t) => embedder.embedQuery(t), ranking),
+          pathClass
+        ), query, bm25, knownToCode(code));
+      };
+      let filtered = await pooled(CANDIDATE_POOL);
+      if (filtered.length < limit) filtered = appendTail(filtered, await pooled(tailPool(limit)));
       const all = withConfidence(opts.granularity === "doc" ? filtered : fold(filtered, docByPath, exported()));
       const absent = missingTerms(query, bm25, paths, knownToCode(code));
       const { missing, undocumented } = splitUndocumented(absent, code);

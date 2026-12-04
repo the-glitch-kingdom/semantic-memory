@@ -28,12 +28,12 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
   - [x] The eval's `via` mode spawns `--read-only` with telemetry ON (runner.ts:53). Pass a flag that disables telemetry and usage boost for eval runs (e.g. `--no-telemetry`, or an env var the server honours), matching the in-process arm (`telemetry: false`).
   - [x] Decided (user, 2026-12-03): option (b), correlated-only on read-only servers, documented, gated on the held-out eval. Original question: should a `--read-only` server apply usage boost from its own log by default? Options: (a) keep it (today) and document it loudly; (b) on read-only servers, count only `correlated: true` selections; (c) default the boost off for read-only servers. Recommend (b) plus documentation, gated on the held-out eval. Record the decision.
   - [x] `semantic-memory eval` prints the usage-boost state in its report header, so a measurement says whether it was clean.
-- [ ] Phase 3: #107 cause 2: a limit-independent ranking
-  - [ ] Read `.planning/.archive/limit-stable-ranking/` and #87 in full first, and record which still applies now that `coverage_weight` defaults to 0 (`src/core/rank.ts:27`).
-  - [ ] **Design candidate 1:** rank the head from the fixed pool of 24 exactly as today, so k ≤ 8 is byte-identical. Ranks 9 and below come from one fixed larger pool (e.g. 90, constant, not `limit * 3`), with the head's docs removed, so the tail never depends on `limit`. Ceiling = that pool's doc yield. Above the ceiling, document that the prefix property stops. Record the head size and ceiling, with measurements. **Wrinkle:** tail scores are normalised over a different pool, so scores may not stay sorted across rank 8/9. `fold`, `withConfidence` and `mergeSources` consume the whole list, and the Phase 2 test asserts scores. Either renormalise the tail to sit at or below the head's last score, or accept and document a non-monotone list. Check those three consumers.
-  - [ ] **Alternative to measure against it:** one fixed pool `max(50, ...)` for everything (the reporter's proposal). It changes k ≤ 8 and, per #87, raised dominance. Adopt it only if it passes the gate.
-  - [ ] Implement in both pipelines: `hybridRanked` (`src/mcp/tools/search.ts:174-200`), `semanticRun` (~105-116), and the CLI twin `openSearch` (`src/cli/search.ts` ~153-176). Plus `candidatePool` / `CANDIDATE_POOL` (`src/core/bm25.ts`). The reranker slice `max(RERANK_TOP, limit)` (search.ts:196) must stay limit-independent up to the ceiling.
-  - [ ] Measure: `npm run eval` + fresh `BAND=1 bash scripts/gate-release.sh 1.32.0` at limits 8 and 10. @1/@3/dominance at limit 8 are identical by construction; the limit-10 numbers are recorded.
+- [x] Phase 3: #107 cause 2: a limit-independent ranking
+  - [x] Read `.planning/.archive/limit-stable-ranking/` and #87 in full first, and record which still applies now that `coverage_weight` defaults to 0 (`src/core/rank.ts:27`).
+  - [x] **Design candidate 1:** rank the head from the fixed pool of 24 exactly as today, so k ≤ 8 is byte-identical. Ranks 9 and below come from one fixed larger pool (e.g. 90, constant, not `limit * 3`), with the head's docs removed, so the tail never depends on `limit`. Ceiling = that pool's doc yield. Above the ceiling, document that the prefix property stops. Record the head size and ceiling, with measurements. **Wrinkle:** tail scores are normalised over a different pool, so scores may not stay sorted across rank 8/9. `fold`, `withConfidence` and `mergeSources` consume the whole list, and the Phase 2 test asserts scores. Either renormalise the tail to sit at or below the head's last score, or accept and document a non-monotone list. Check those three consumers.
+  - [x] **Alternative to measure against it:** one fixed pool `max(50, ...)` for everything (the reporter's proposal). It changes k ≤ 8 and, per #87, raised dominance. Adopt it only if it passes the gate.
+  - [x] Implement in both pipelines: `hybridRanked` (`src/mcp/tools/search.ts:174-200`), `semanticRun` (~105-116), and the CLI twin `openSearch` (`src/cli/search.ts` ~153-176). Plus `candidatePool` / `CANDIDATE_POOL` (`src/core/bm25.ts`). The reranker slice `max(RERANK_TOP, limit)` (search.ts:196) must stay limit-independent up to the ceiling.
+  - [x] Measure: `npm run eval` + fresh `BAND=1 bash scripts/gate-release.sh 1.32.0`: PASS, every count identical at limit 8 (notes.md). Limit 10: the gate has no limit option, so not measured; ranks 1-8 equal limit 8 by construction.
 - [ ] Phase 4: #111: opt-in diversity
   - [ ] `ranking.diversity` in `vault.schema.yml` (`src/core/rank.ts` `RankingConfig` + `loadRanking`), off by default. Options to measure on the fixture, train splits only:
     - (a) **near-duplicate collapse:** a lower-ranked result whose best-chunk embedding has cosine ≥ τ with a higher-ranked result on the same topic folds into that result's `also_in`, and the higher result keeps its position. Reuses `fold` (`src/core/fold.ts`), which already merges copies and pointers into `also_in`.
@@ -103,14 +103,19 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
 - Issue comments deferred to the single release comment (orchestrator, 2026-12-03): it carries the verification results, the #110 questions for the reporter, and the note that the tester must measure with `usage_boost.enabled: false` until 1.33.0 is installed.
 
 ## Errors Encountered
-(none yet)
+- Phase 3 first design (head 8 + tail from pool 90) dropped before commit: fold runs after the cut and could pull the pool-24 ranks 9+ into the page at k<=8, breaking the prefix. Final: head = the whole pool-24 list, tail only when the head has fewer docs than `limit`.
+- search_semantic's head is 7 docs on the first failing query (24 chunks fold to 7 docs), so a fixed `limit > 8` trigger broke the prefix; the trigger is `head.length < limit`.
+
+## Phase 3 decisions
+- Coverage: `coverage_weight` defaults to 0 so #87's breadth leak is off by default; the tail does not touch the head, so dominance at limit 8 cannot move (gate: 34 vs 34 / 29 vs 29).
+- The reranker reranks `min(RERANK_TOP, head length)` docs for limit <= 30 (as before for a head under 30), so the head's order does not depend on the tail.
 
 ## Phase 3a decisions
 - Env var, not `--no-telemetry`: `eval --via mcp --server <older release>` (eval-against-release.sh) must still launch; old builds ignore the env and are measured as before.
 - `telemetry: false` now also turns the usage boost off in `buildContext` (it only skipped logging before). Federated source contexts pass `telemetry: false`, so a source's own old log no longer boosts its hits (sources never wrote a log; effect only where a legacy log pre-exists). Held-out gate for correlated-only: Phase 8 fresh gate/no-slippage (eval corpora have no selection log).
 
 ## Status
-**Phase 3a** done (env `SEMANTIC_MEMORY_NO_TELEMETRY` instead of a flag; correlated-only on read-only; eval header line). Next: Phase 3.
+**Phase 3** done (head = pool-24 list; tail = pool-90 docs the head lacks, scaled below it, appended only when the head is shorter than `limit`; ceiling 30). Next: Phase 4.
 
 ---
 

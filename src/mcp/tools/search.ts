@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ServerContext } from "../context.js";
 import { applyClauses, applyCoverage } from "../../core/rank.js";
-import { candidatePool, fuseScores } from "../../core/bm25.js";
+import { CANDIDATE_POOL, appendTail, fuseScores, tailPool } from "../../core/bm25.js";
 import { identifierTier, missingTerms, passingTerms } from "../../core/identifiers.js";
 import { entityCard, knownToCode, splitUndocumented } from "../../core/code-graph.js";
 import { RERANK_TOP } from "../../core/reranker.js";
@@ -104,10 +104,10 @@ interface SemanticArgs {
 async function semanticRun(ctx: ServerContext, vectorIndex: NonNullable<ReturnType<ServerContext["getVectorIndex"]>>, queryEmbed: Float32Array, a: SemanticArgs) {
   const { query, limit, modifiedAfter, modifiedBefore, status, tier, domain } = a;
   await ctx.refreshUsageBoost();
-  let results = vectorIndex.search(queryEmbed, candidatePool(limit));
-  results = results.map((r) => ctx.applyUsageBoost(ctx.applyPathClass(ctx.applyDecay({ ...r, score: ctx.applyPriorityBoost(r.score, r.path) }))));
-  results.sort((a, b) => b.score - a.score);
-  results = ctx.filterPathClass(results);
+  const pooled = (pool: number) =>
+    ctx.filterPathClass(vectorIndex.search(queryEmbed, pool).map((r) => ctx.applyUsageBoost(ctx.applyPathClass(ctx.applyDecay({ ...r, score: ctx.applyPriorityBoost(r.score, r.path) })))).sort((a, b) => b.score - a.score));
+  let results = pooled(CANDIDATE_POOL);
+  if (results.length < limit) results = appendTail(results, pooled(tailPool(limit)));
   results = ctx.applyDateFilter(results, modifiedAfter, modifiedBefore);
   const docByPath = ctx.getDocByPath();
   if (status) results = results.filter((r) => docByPath.get(r.path)?.status === status);
@@ -179,21 +179,24 @@ async function hybridRanked(ctx: ServerContext, vectorIndex: NonNullable<ReturnT
     rs
       .map((r) => ctx.applyUsageBoost(ctx.applyPathClass(ctx.applyDecay({ ...r, score: ctx.applyPriorityBoost(r.score, r.path) }))))
       .sort((a, b) => b.score - a.score);
-  const semanticResults = adjust(vectorIndex.search(queryEmbed, candidatePool(limit)));
-  let hybrid = applyCoverage(fuseScores(semanticResults, adjust(ctx.bm25.search(query, candidatePool(limit))), ctx.ranking.lexical_agreement), query, ctx.bm25, ctx.graph, ctx.ranking, ctx.isExcluded);
-  hybrid = await applyClauses(hybrid, query, vectorIndex, (t) => ctx.embedder.embedQuery(t), ctx.ranking);
-  hybrid = ctx.filterPathClass(hybrid);
-
-  hybrid = ctx.applyDateFilter(hybrid, modifiedAfter, modifiedBefore);
   const docByPath = ctx.getDocByPath();
-  if (status) hybrid = hybrid.filter((r) => docByPath.get(r.path)?.status === status);
-  if (tier) hybrid = hybrid.filter((r) => docByPath.get(r.path)?.tier === tier);
-  if (domain) hybrid = hybrid.filter((r) => docByPath.get(r.path)?.domains?.includes(domain));
+  const pooled = async (pool: number) => {
+    let hybrid = applyCoverage(fuseScores(adjust(vectorIndex.search(queryEmbed, pool)), adjust(ctx.bm25.search(query, pool)), ctx.ranking.lexical_agreement), query, ctx.bm25, ctx.graph, ctx.ranking, ctx.isExcluded);
+    hybrid = await applyClauses(hybrid, query, vectorIndex, (t) => ctx.embedder.embedQuery(t), ctx.ranking);
+    hybrid = ctx.filterPathClass(hybrid);
+    hybrid = ctx.applyDateFilter(hybrid, modifiedAfter, modifiedBefore);
+    if (status) hybrid = hybrid.filter((r) => docByPath.get(r.path)?.status === status);
+    if (tier) hybrid = hybrid.filter((r) => docByPath.get(r.path)?.tier === tier);
+    if (domain) hybrid = hybrid.filter((r) => docByPath.get(r.path)?.domains?.includes(domain));
+    return identifierTier(hybrid, query, ctx.bm25, knownToCode(ctx.getCode()));
+  };
+  let hybrid = await pooled(CANDIDATE_POOL);
+  const headLen = hybrid.length;
+  if (hybrid.length < limit) hybrid = appendTail(hybrid, await pooled(tailPool(limit)));
 
-  hybrid = identifierTier(hybrid, query, ctx.bm25, knownToCode(ctx.getCode()));
-
-  // reranks max(RERANK_TOP, limit): independent of limit for limit <= RERANK_TOP
-  if (ctx.reranker) hybrid = [...(await ctx.reranker.rerank(query, hybrid.slice(0, Math.max(RERANK_TOP, limit)))), ...hybrid.slice(Math.max(RERANK_TOP, limit))];
+  // reranks the head's top RERANK_TOP (all of it if shorter), whatever the limit; a limit past RERANK_TOP reranks that many
+  const rerankN = limit > RERANK_TOP ? limit : Math.min(RERANK_TOP, headLen);
+  if (ctx.reranker) hybrid = [...(await ctx.reranker.rerank(query, hybrid.slice(0, rerankN))), ...hybrid.slice(rerankN)];
   // path members that were not hits must pass the same filters as the hits
   const allowed = (p: string) => {
     const d = docByPath.get(p);
