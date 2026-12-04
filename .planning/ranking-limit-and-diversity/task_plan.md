@@ -48,7 +48,7 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
   - [x] `bm25SelfTop` is computed from the statistics docs only. The cached `meta.bm25SelfTop` is invalidated when the flag set changes: add the flagged globs to `parserInputs` (`src/core/index-store.ts:34`) or to the self-top cache key; decide and test.
   - [x] Apply in all three BM25 build sites: server context, CLI `openSearch` (`src/cli/search.ts` ~142) and federated sources.
   - [x] Measure on the fixture and the real corpus. Default unchanged (flag absent = today).
-- [ ] Phase 6: Release prep: NO version bump (orchestrator, 2026-12-03); all five version fields stay 1.32.0 (`vault-docs-federation` bumps). Entries go under CHANGELOG `## [Unreleased]`.
+- [x] Phase 6: Release prep: NO version bump (orchestrator, 2026-12-03); all five version fields stay 1.32.0 (`vault-docs-federation` bumps). Entries go under CHANGELOG `## [Unreleased]`. Done: CHANGELOG [Unreleased] header and closing note cover #107, #111, #108; all five version fields verified at 1.32.0.
 - [ ] Phase 7: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [ ] `repro/r107.mjs` is folded into the Phase 2 test or deleted; abandoned pool/MMR variants removed.
 - [ ] Phase 8: Validate success through comprehensive testing (MANDATORY)
@@ -124,7 +124,7 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
 - `telemetry: false` now also turns the usage boost off in `buildContext` (it only skipped logging before). Federated source contexts pass `telemetry: false`, so a source's own old log no longer boosts its hits (sources never wrote a log; effect only where a legacy log pre-exists). Held-out gate for correlated-only: Phase 8 fresh gate/no-slippage (eval corpora have no selection log).
 
 ## Status
-**Phase 5** done (`path_class[].corpus_stats: false`). Next: Phase 6 (release prep, no bump).
+**Phase 6** done (release prep, no bump; CHANGELOG [Unreleased] complete). Next: Phase 7 (cleanup).
 
 ---
 

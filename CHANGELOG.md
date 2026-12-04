@@ -4,7 +4,7 @@ All notable changes to semantic-memory (formerly semantic-sidekick) will be docu
 
 ## [Unreleased]
 
-Issues #110, #106, #108, #109 (docs-tree hygiene). Ships as 1.33.0. Details: `.documentation/changelog/v1-33-0-docs-tree-hygiene.md`.
+Issues #110, #106, #108, #109 (docs-tree hygiene) and #107, #111, #108 (ranking-limit-and-diversity). Ships as 1.33.0. Details: `.documentation/changelog/v1-33-0-docs-tree-hygiene.md`.
 
 ### Fixed
 
@@ -29,7 +29,7 @@ Issues #110, #106, #108, #109 (docs-tree hygiene). Ships as 1.33.0. Details: `.d
 
 - #108, #109: how `path_class` and `load_priority` multipliers interact with BM25 stats and the candidate pool, and a recipe for a reference tree that mirrors the code.
 
-Ranking is unchanged by this plan.
+Default ranking at limit 8 is unchanged by the ranking entries: `BAND=1 bash scripts/gate-release.sh 1.32.0` shows every count identical. Diversity and `corpus_stats` are opt-in; limits above 8 now rank limit-independently (#107), and a `--read-only` server's usage boost is narrower (correlated reads only).
 
 ## [1.32.0] - 2026-11-14 — gaps facets
 
