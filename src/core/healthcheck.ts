@@ -123,6 +123,7 @@ async function runFastTier(opts: HealthcheckOptions): Promise<DriftFinding[]> {
     checkAgentsContract(opts.projectRoot),
     checkLegacyStateFiles(opts.projectRoot),
     checkUsageLogIgnored(opts.projectRoot),
+    checkDocsServers(opts.projectRoot),
     checkColdGenerations(opts.projectRoot),
     checkCodeGraphStale(opts.projectRoot),
     ...(await skillManifestChecks(opts.projectRoot)),
@@ -435,6 +436,46 @@ async function checkUsageLogIgnored(projectRoot: string): Promise<DriftFinding |
     summary: ".claude/.semantic-memory/usage.jsonl is not gitignored",
     detail: "The usage log holds redacted search queries and doc paths; add `.claude/.semantic-memory/` to .gitignore so it is not committed.",
   };
+}
+
+/** Each semantic-* server in .mcp.json with its resolved `--notes` folder and whether it runs `--read-only`. */
+function mcpServers(projectRoot: string): { name: string; notes: string; readOnly: boolean }[] {
+  try {
+    const servers = JSON.parse(readFileSync(join(projectRoot, ".mcp.json"), "utf-8"))?.mcpServers ?? {};
+    return Object.entries<any>(servers).flatMap(([name, s]) => {
+      const args: string[] = Array.isArray(s?.args) ? s.args.map(String) : [];
+      const i = args.indexOf("--notes");
+      return /^semantic-/.test(name) && i >= 0 && args[i + 1] ? [{ name, notes: resolve(projectRoot, args[i + 1]), readOnly: args.includes("--read-only") }] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** #110: a docs-tree server must be `--read-only`, and a pre-1.9.1 selection log in the tree should leave git. */
+async function checkDocsServers(projectRoot: string): Promise<DriftFinding | null> {
+  let docsRoot = ".documentation";
+  try {
+    const cfg = JSON.parse(readFileSync(join(projectRoot, ".claude", "hit-em-with-the-docs.json"), "utf-8"));
+    docsRoot = cfg?.docs_root ?? cfg?.docs_path ?? docsRoot;
+  } catch { /* no hewtd config: default */ }
+  const problems: string[] = [];
+  for (const s of mcpServers(projectRoot)) {
+    if (!s.readOnly && s.notes === resolve(projectRoot, docsRoot)) {
+      problems.push(`"${s.name}" serves the docs tree ${s.notes} without --read-only, so it writes .claude/.semantic-memory/ inside it. Add "--read-only" to its args.`);
+    }
+    const log = join(s.notes, ".claude", ".semantic-memory", "selection.jsonl");
+    if (!s.readOnly || !existsSync(log)) continue;
+    // exit 0 = tracked; anything else (untracked, no git) = not tracked
+    const tracked = spawnSync("git", ["ls-files", "--error-unmatch", log], { cwd: s.notes, stdio: "ignore" }).status === 0;
+    problems.push(
+      `${log} is a legacy selection log (written before 1.9.1, or by a server started without --read-only); a --read-only server now logs to <notes>/.semantic-sidekick-index/. ` +
+        (tracked ? "Git tracks it: run `git rm --cached` on it, then delete or move it." : "Git does not track it: delete or move it.") +
+        " --fix never deletes user files."
+    );
+  }
+  if (problems.length === 0) return null;
+  return { check: "docs_server_writes", severity: "warn", summary: "a docs-tree server writes into the tree", detail: problems.join("\n"), fixable_via: "none" };
 }
 
 async function checkAgentsContract(projectRoot: string): Promise<DriftFinding | null> {

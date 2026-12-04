@@ -42,7 +42,7 @@ async function stdioClient(notes: string) {
 }
 
 describe("#110: a read-only server leaves a git-tracked docs tree clean (real entry point, no root .gitignore)", () => {
-  it.fails("stdio: searches, read_note and get_stats leave git status empty and create no .claude/", async () => {
+  it("stdio: searches, read_note and get_stats leave git status empty and create no .claude/", async () => {
     const { repo, notes } = await docsRepo();
     const client = await stdioClient(notes);
     try {
@@ -58,7 +58,7 @@ describe("#110: a read-only server leaves a git-tracked docs tree clean (real en
     expect(existsSync(join(notes, ".claude"))).toBe(false);
   }, 240_000);
 
-  it.fails("federated: a source's index under the primary's sources/ dir is self-ignoring too", async () => {
+  it("federated: a source's index under the primary's sources/ dir is self-ignoring too", async () => {
     const src = await mkdtemp(join(tmpdir(), "dth-src-"));
     tmp.push(src);
     await cp(DOCS, src, { recursive: true });

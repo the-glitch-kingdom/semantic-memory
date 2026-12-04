@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { runHealthcheck, formatDriftBanner, filterToDrift } from "../../src/core/healthcheck.js";
 
@@ -49,6 +50,35 @@ describe("runHealthcheck — fast tier", () => {
     expect(elapsed).toBeLessThan(500);
     expect(r.tier_run).toBe("fast");
     expect(filterToDrift(r)).toEqual([]);
+  });
+
+  describe("docs-tree servers (#110)", () => {
+    const entry = (...args: string[]) => JSON.stringify({ mcpServers: { "semantic-memory-docs": { command: "node", args: ["x.mjs", "--notes", "./.documentation", ...args] } } });
+    const legacyLog = () => join(dir, ".documentation", ".claude", ".semantic-memory", "selection.jsonl");
+    const finding = async () => filterToDrift(await runHealthcheck({ projectRoot: dir, tier: "fast", force: true })).find((d) => d.check === "docs_server_writes");
+    beforeEach(async () => { await mkdir(join(dir, ".documentation", ".claude", ".semantic-memory"), { recursive: true }); });
+
+    it("is silent for a --read-only docs server with no legacy log", async () => {
+      await writeFile(join(dir, ".mcp.json"), entry("--read-only"));
+      expect(await finding()).toBeUndefined();
+    });
+    it("flags a docs-tree server without --read-only", async () => {
+      await writeFile(join(dir, ".mcp.json"), entry());
+      expect((await finding())?.detail).toContain("without --read-only");
+    });
+    it("flags an untracked legacy selection.jsonl", async () => {
+      await writeFile(join(dir, ".mcp.json"), entry("--read-only"));
+      await writeFile(legacyLog(), "{}\n");
+      expect((await finding())?.detail).toContain("Git does not track it");
+    });
+    it("flags a tracked legacy selection.jsonl with the git rm --cached fix", async () => {
+      await writeFile(join(dir, ".mcp.json"), entry("--read-only"));
+      await writeFile(legacyLog(), "{}\n");
+      const git = (...a: string[]) => execFileSync("git", a, { cwd: dir, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } });
+      git("init", "-q");
+      git("add", "-f", legacyLog());
+      expect((await finding())?.detail).toContain("git rm --cached");
+    });
   });
 
   it("flags missing semantic-* entry in .mcp.json as warn", async () => {
