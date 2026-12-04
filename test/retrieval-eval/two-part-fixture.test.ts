@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { readFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { readFileSync, readdirSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { startEval } from "./harness.js";
 import { openSearch, type Searcher } from "../../src/cli/search.js";
@@ -18,13 +18,24 @@ const WHOLE = "marketing/seo-surface-implementation.md";
 // the two docs that hold 3 of R91-B's 4 facets, and their hybrid rank on 1.31.0 (1-based, measured on this fixture)
 const B_DOCS = { "troubleshooting/email-deliverability.md": 7, "devops/droplet-deployment.md": 12 } as const;
 
+// Decay scales cosine but not the top-normalized BM25 share, so the fixture's fixed last_verified dates tipped R91-A as the
+// calendar moved (passed 2026-11-15, failed 2026-12-03 on main). Shift them so every doc's age stays what it was on 2026-11-15.
+const SHIFT_MS = Date.now() - Date.parse("2026-11-15");
+async function pinAges(docs: string): Promise<void> {
+  for (const f of readdirSync(docs, { recursive: true, encoding: "utf-8" }).filter((f) => f.endsWith(".md"))) {
+    const text = await readFile(join(docs, f), "utf-8");
+    const pinned = text.replace(/^(last_verified:\s*['"]?)(\d{4}-\d{2}-\d{2})/m, (_, pre: string, d: string) => pre + new Date(Date.parse(d) + SHIFT_MS).toISOString().slice(0, 10));
+    if (pinned !== text) await writeFile(join(docs, f), pinned);
+  }
+}
+
 describe("two-part question ranking (#91 part 2)", () => {
   let env: Awaited<ReturnType<typeof startEval>>;
   let cli: Searcher;
   const arms: Record<string, (q: string, k: number) => Promise<{ path: string }[]>> = {};
 
   beforeAll(async () => {
-    env = await startEval(join(import.meta.dirname, "..", "fixtures", "two-part"), "sp-two-part-", (dir) => writeFile(join(dir, "docs", "vault.schema.yml"), "ranking:\n  lexical_agreement: 0.4\n"), "docs");
+    env = await startEval(join(import.meta.dirname, "..", "fixtures", "two-part"), "sp-two-part-", async (dir) => { await pinAges(join(dir, "docs")); await writeFile(join(dir, "docs", "vault.schema.yml"), "ranking:\n  lexical_agreement: 0.4\n"); }, "docs");
     cli = await openSearch(join(env.dir, "docs"));
     arms.search_hybrid = async (query, k) => (await env.call("search_hybrid", { query, limit: k })).parsed;
     arms.search_semantic = async (query, k) => (await env.call("search_semantic", { query, limit: k })).parsed;
