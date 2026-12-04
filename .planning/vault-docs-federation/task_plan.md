@@ -14,11 +14,11 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
 - [x] Phase 1: Verify and plan (notes.md)
   - [x] Issue comment deferred to the single release comment (orchestrator, 2026-12-03). Its content: Today the vault's `vault.schema.yml` can list the docs tree, giving one merged list. Show the 3-line config. Name the two real gaps: no setup wiring, and the hook's raw-score merge. Ask whether the documented config already covers their need.
   - [x] Branch from main after `ranking-limit-and-diversity` is merged; force-add this plan; archive `ranking-limit-and-diversity` here.
-- [ ] Phase 2: Acceptance as failing tests first (`it.fails` until fixed)
-  - [ ] Guard (plain `it`, documents today): standard install layout, vault `.claude/.vault` (read-write primary) with `federation.sources: [{label: docs, path: ../../.documentation}]`. `search_hybrid` returns one list with `source` labels from both, and a docs-only answer can rank #1. Reverse direction too: the docs tree as a `--read-only` primary with the vault as a source. Its index lands under the docs index dir's `sources/`, which is self-ignored since `docs-tree-hygiene`.
-  - [ ] **Convenience:** with `federation.project_docs: true` (name to be decided) in the vault's schema and no `sources` entry, the project's docs tree (hewtd `docs_root`, else `.documentation`, found from `projectRoot`) joins as source `docs`. `false`/absent: not added. Never added twice when also listed in `sources` (dedupe by real path, as `loadFederation` already does for duplicates).
-  - [ ] **Prompt hook:** when the vault's federation includes the docs tree, `hooks/vault-context.js` gets one calibrated list. It makes one federated CLI call (`search --source primary --source docs`, i.e. `runSourceSearch`), not two `search` calls merged by raw score (`searchSources`, `hooks/vault-context.js:129-137`). Without federation the hook behaves exactly as today. Test with the hook's own entry point and a fixture project.
-  - [ ] **Score comparability:** on a fixture where the vault and docs both hold a near-answer, the merged order matches `mergeSources`' calibrated keys, not raw scores (assert the hook's order equals `search_hybrid`'s).
+- [x] Phase 2: Acceptance as failing tests first (`it.fails` until fixed)
+  - [x] Guard (plain `it`, documents today): standard install layout, vault `.claude/.vault` (read-write primary) with `federation.sources: [{label: docs, path: ../../.documentation}]`. `search_hybrid` returns one list with `source` labels from both, and a docs-only answer can rank #1. Reverse direction too: the docs tree as a `--read-only` primary with the vault as a source. Its index lands under the docs index dir's `sources/`, which is self-ignored since `docs-tree-hygiene`.
+  - [x] **Convenience:** with `federation.project_docs: true` (name to be decided) in the vault's schema and no `sources` entry, the project's docs tree (hewtd `docs_root`, else `.documentation`, found from `projectRoot`) joins as source `docs`. `false`/absent: not added. Never added twice when also listed in `sources` (dedupe by real path, as `loadFederation` already does for duplicates).
+  - [x] **Prompt hook:** when the vault's federation includes the docs tree, `hooks/vault-context.js` gets one calibrated list. It makes one federated CLI call (`search --source primary --source docs`, i.e. `runSourceSearch`), not two `search` calls merged by raw score (`searchSources`, `hooks/vault-context.js:129-137`). Without federation the hook behaves exactly as today. Test with the hook's own entry point and a fixture project.
+  - [x] **Score comparability:** on a fixture where the vault and docs both hold a near-answer, the merged order matches `mergeSources`' calibrated keys, not raw scores (assert the hook's order equals `search_hybrid`'s).
 - [ ] Phase 3: Wiring
   - [ ] `federation.project_docs` in `src/core/federation.ts` `loadFederation` (~47-100), reusing `relatedRepos`' docs-root resolution (`docs_root` / `docs_path` / `.documentation`, kept inside the repo). Default: **off** (user, 2026-12-03), and documented. Revisit after the reporter measures.
   - [ ] The schema default comment block (`src/core/schema-default.ts` ~200-216) gets the key and the vault+docs example.
@@ -69,7 +69,7 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
 (none yet)
 
 ## Status
-**Phase 1**: investigation done (notes.md); Phase 1 done (branch cut from main after PRs #112 and #113 merged, plan committed, ranking-limit-and-diversity archived). Next: Phase 2.
+**Phase 1**: investigation done (notes.md); Phase 1 done (branch cut from main after PRs #112 and #113 merged, plan committed, ranking-limit-and-diversity archived). Phase 2 done (acceptance tests in test/integration/vault-docs-federation.test.ts: guards pass, 3 `it.fails` for project_docs, docs_root resolution and the hook's federated path). Next: Phase 3.
 
 ---
 

@@ -23,3 +23,8 @@
 ## Append-Only Log
 ### 2026-12-03
 - Investigated; no repro needed (existing tests cover schema-listed sources).
+
+## Eval results: Phase 2
+- No ranking numbers (tests only). `test/integration/vault-docs-federation.test.ts`: 4 guards pass (both directions, dedupe-by-path with a differently labelled `sources` entry, false/absent), 3 `it.fails`: `project_docs: true` adds `docs`; `project_docs` honours hewtd `docs_root`; the hook labels docs hits `docs` (today `semantic-sidekick`, per-server raw merge).
+- The hook's path order already equals search_hybrid's on this small fixture, so the order assertion alone cannot discriminate; the label assertion is what fails today. Phase 4 should keep both.
+- Decay off in every fixture tree (no last_verified), so nothing depends on the calendar.
