@@ -99,6 +99,7 @@ export interface ServerContext {
   sessions: SessionManager;
 
   getDocuments(): IndexedDocument[];
+  getPathClass(): PathClassConfig;
   getDocByPath(): Map<string, IndexedDocument>;
   /** lowercased paths of the searchable docs, joined: the path half of the presence test */
   searchablePaths(): string;
@@ -775,6 +776,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     tagManager,
     sessions,
     getDocuments: () => documents,
+    getPathClass: getPathClassConfig,
     getDocByPath: () => docByPath,
     searchablePaths: () => {
       if (searchablePathsFor !== docByPath) {

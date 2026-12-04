@@ -4,6 +4,7 @@ import type { VaultStats } from "../../core/types.js";
 import { fieldCoverage } from "../../core/fields.js";
 import { docChunks } from "../../core/vector.js";
 import { renderHelp } from "../../core/help/topics.js";
+import { listUnsearchable } from "../../core/path-class.js";
 import { z } from "zod";
 import { registryFor } from "../sources.js";
 
@@ -18,6 +19,7 @@ export function registerSystemTools(server: McpServer, ctx: ServerContext): void
       const indexState = ctx.getIndexState();
       const indexProgress = ctx.getIndexProgress();
       const graphStats = documents.length > 0 ? ctx.graph.statistics() : { totalNodes: 0, totalEdges: 0 };
+      const { counts: unsearchable } = listUnsearchable(documents, ctx.getPathClass());
       const stats: VaultStats = {
         totalNotes: documents.length,
         totalChunks: documents.reduce((n, d) => n + docChunks(d).length, 0),
@@ -30,6 +32,7 @@ export function registerSystemTools(server: McpServer, ctx: ServerContext): void
         graphEdges: graphStats.totalEdges,
         indexSize: 0,
         lastIndexed: indexState === "ready" ? new Date().toISOString() : null,
+        ...(unsearchable.generated + unsearchable.exclude + unsearchable.resultsExclude > 0 && { unsearchable }),
         ...(ctx.isStale() && { stale: true }),
         ...(ctx.getCodeLoad() && { codeGraph: ctx.getCodeLoad() }),
         indexState,

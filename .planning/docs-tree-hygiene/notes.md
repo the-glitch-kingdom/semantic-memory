@@ -65,3 +65,6 @@ Test-only phase, no ranking measured. Full validation: lint, build, `npm test` (
 
 ## Eval results: Phase 3
 No ranking code touched (index dir .gitignore, healthcheck). No eval numbers measured this phase; gate and no-slippage table stay in Phase 8.
+
+## Eval results: Phase 4
+No ranking code touched (reporting only; `isSearchableDoc` unchanged). No eval numbers measured this phase; gate and no-slippage table stay in Phase 8.

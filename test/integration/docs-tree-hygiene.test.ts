@@ -1,5 +1,5 @@
 // docs-tree-hygiene Phase 2 (#110, #106): acceptance written before the code. `it.fails` cases become plain `it` in
-// Phases 3-4 (the #110 fix, the #106 reporting); the plain `it` cases guard what must not change.
+// Phases 3-4 (the #110 fix, the #106 reporting) and are plain `it` now; the guards pin what must not change.
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -96,13 +96,13 @@ describe("#106: documents search can never return are reported with their reason
   });
   const cli = (...a: string[]) => spawnSync("node", [CLI, "--notes", vault, ...a], { encoding: "utf-8" });
 
-  it.fails("--reindex prints one line per reason with counts", () => {
+  it("--reindex prints one line per reason with counts", () => {
     const r = cli("--reindex");
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain(LINE);
   }, 180_000);
 
-  it.fails("--stats prints the same line; --stats --verbose lists each path with its reason", () => {
+  it("--stats prints the same line; --stats --verbose lists each path with its reason", () => {
     const plain = cli("--stats");
     expect(plain.status, plain.stderr).toBe(0);
     expect(plain.stdout).toContain(LINE);
@@ -133,7 +133,7 @@ describe("#106: documents search can never return are reported with their reason
     }
   }
 
-  it.fails("get_stats gains unsearchable: {generated, exclude, resultsExclude} counts", async () => {
+  it("get_stats gains unsearchable: {generated, exclude, resultsExclude} counts", async () => {
     const { stats } = await getStats();
     expect(stats.unsearchable).toMatchObject({ generated: 1, exclude: 1, resultsExclude: 1 });
   }, 120_000);
@@ -154,7 +154,7 @@ describe("#106: documents search can never return are reported with their reason
       return (await lintVault(d)).findings.filter((f) => (f.rule as string) === "generated_but_findable");
     };
     for (const field of ["purpose: how the hub is used", "symptoms: [{user_phrase: \"it is down\"}]", "keywords: [hub]"]) {
-      it.fails(`a generated doc with ${field.split(":")[0]} gets one warn finding naming the field`, async () => {
+      it(`a generated doc with ${field.split(":")[0]} gets one warn finding naming the field`, async () => {
         const f = await findable(`${field}\n`);
         expect(f).toHaveLength(1);
         expect(f[0].severity).toBe("warn");

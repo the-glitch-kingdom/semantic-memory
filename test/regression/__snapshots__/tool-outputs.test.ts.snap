@@ -179,6 +179,7 @@ exports[`Regression: MCP tool outputs (golden snapshots) > lint_vault > returns 
     "code_symbols",
     "decay_candidates",
     "decoys",
+    "generated_but_findable",
     "missing_provenance",
     "schema_violations",
     "stale",

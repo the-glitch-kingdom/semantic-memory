@@ -33,10 +33,10 @@ The docs written here point at those issues and do not promise the setting.
   - [x] Healthcheck also flags a server entry whose `--notes` is a docs tree (hewtd `docs_root` / `.documentation`, or a folder another tool owns) but which lacks `--read-only`. That is explanation (a) in notes.md, and the self-ignoring index dir does not cover it: such a server writes `<notes>/.claude/.semantic-memory/` when the notes root is its own project root. Suggest adding the flag.
   - [x] Ask the reporter which server version is actually running (`npx` cache staleness is a known issue: runbook "Clear npx cache after publish"). (deferred to the release comment, orchestrator)
   - [x] If the reporter's answers reveal a real writer, add it here as its own item with a regression test. (no answers yet; orchestrator follows up after the release)
-- [ ] Phase 4: #106 reporting
-  - [ ] One helper counts unsearchable docs by reason from the docs list and the path-class config, reusing `isSearchableDoc` / `isExcludedPath` / `resultsExclude` (`src/core/path-class.ts:52-58`). Precedence when several apply: generated > exclude > results.exclude.
-  - [ ] Use it in the reindex summary (`src/cli/index.ts` `--reindex`, ~678), in `--stats` (~667, plus a `--verbose` path list) and in `get_stats` (`src/mcp/tools/system.ts`).
-  - [ ] Lint rule in `src/core/lint.ts` (warning severity), with schema/rule docs.
+- [x] Phase 4: #106 reporting
+  - [x] One helper counts unsearchable docs by reason from the docs list and the path-class config, reusing `isSearchableDoc` / `isExcludedPath` / `resultsExclude` (`src/core/path-class.ts:52-58`). Precedence when several apply: generated > exclude > results.exclude.
+  - [x] Use it in the reindex summary (`src/cli/index.ts` `--reindex`, ~678), in `--stats` (~667, plus a `--verbose` path list) and in `get_stats` (`src/mcp/tools/system.ts`).
+  - [x] Lint rule in `src/core/lint.ts` (warning severity), with schema/rule docs.
 - [ ] Phase 5: #108 / #109 docs content (the deliverable of those two issues)
   - [ ] `.documentation/reference/configuration-reference.md`, `path_class` and `load_priority`. They scale a doc's score after retrieval. A down-weighted doc still counts in BM25 corpus statistics (document frequency, average chunk length) and still competes for candidate-pool slots, so adding a large folder can move unrelated queries even at a low weight. Say this in two sentences, with #108's measurement (155 questions, -2 @1, -1 @3). Don't claim which of the two mechanisms caused the losses: plan B measures that. Only `generated: true` and `path_class.exclude` docs are out of both, and they are not searchable at all.
   - [ ] `.documentation/operational/retrieval-tuning-guide.md`, new recipe "Adding a reference tree that mirrors the code (#109)":
@@ -93,11 +93,13 @@ The docs written here point at those issues and do not promise the setting.
 
 - Phase 3: one helper `ensureIndexDir` (src/core/index-store.ts) = mkdir + `.gitignore` `*` written with flag wx (never overwrites, failure swallowed). Called from `buildContext` (server, federated sources, CLI reindex all go through it) and `commitIndex`. Read-only telemetry stays in the index dir (selection log reader unchanged). Healthcheck gets one check `docs_server_writes` (warn): docs-tree server (`.documentation` or hewtd `docs_root`) without `--read-only`, and a legacy `<notes>/.claude/.semantic-memory/selection.jsonl` under a `--read-only` entry (tracked -> `git rm --cached`). `src/cli/search.ts` openSearch only reads, so it needs no writer.
 
+- Phase 4: helper `listUnsearchable` / `unsearchableLine` in `src/core/path-class.ts` (precedence generated > path_class.exclude > results.exclude). `--verbose` is a new CLI flag (only meaningful with `--stats`). `createServer`'s return gains `unsearchable()` so `--reindex` prints the line without re-indexing; `ServerContext.getPathClass()` added. The lint rule is part of the default report (`byRule.generated_but_findable`, one `warn` per offending field), so the `lint_vault` golden snapshot gained that key, deliberately. `get_stats.unsearchable` is omitted when all counts are 0.
+
 ## Errors Encountered
 - Phase 2 validation: `test/retrieval-eval/two-part-fixture.test.ts` R91-A (search_hybrid and cli) fails on this machine (rank 2, expected 1). Not caused by this branch: Phase 2 changes no `src/`, and it fails identically at 789a648 (the 1.31.1 release commit, built in a throwaway worktree) and when run alone, 4 of 4 runs. Suspect environment drift (`~/.semantic-sidekick/models/sentence-transformers--all-MiniLM-L6-v2` was rewritten 2026-12-03 13:32; the test's own comment calls the window narrow). Must be resolved or explained before Phase 8's no-slippage table.
 
 ## Status
-**Phase 4** next: #106 reporting. Phases 1-3 done (Phase 3: #110 fix, the two #110 tests are plain `it` now). Phase 2: `test/integration/docs-tree-hygiene.test.ts`, 8 `it.fails` (stdio, federated, reindex, `--stats`, `get_stats`, 3 lint triggers) and 4 plain guards; each `it.fails` was checked to fail on its own assertion.
+**Phase 5** next: #108 / #109 docs content. Phases 1-4 done (Phase 4: #106 reporting, all 8 Phase 2 `it.fails` are plain `it` now). Phase 2: `test/integration/docs-tree-hygiene.test.ts`, 8 `it.fails` (stdio, federated, reindex, `--stats`, `get_stats`, 3 lint triggers) and 4 plain guards; each `it.fails` was checked to fail on its own assertion.
 
 ---
 
