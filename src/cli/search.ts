@@ -9,14 +9,15 @@ import { VectorIndex } from "../core/vector.js";
 import { TextSearch } from "../core/search-text.js";
 import { loadEmbeddingOverrides, loadIndexFields } from "../core/fields.js";
 import { applyClauses, applyCoverage, loadRanking } from "../core/rank.js";
-import { Bm25Index, BM25_FRACTION, bm25Fields, bm25SelfTop, candidatePool, fuseScores } from "../core/bm25.js";
+import { Bm25Index, BM25_FRACTION, bm25Fields, bm25SelfTop, CANDIDATE_POOL, appendTail, fuseScores, tailPool } from "../core/bm25.js";
 import { identifierTier, identifiers, missingTerms, passingTerms } from "../core/identifiers.js";
 import { entityCard, knownToCode, loadCodeData, loadExport, splitUndocumented, type CodeData, type EntityCard } from "../core/code-graph.js";
+import { collapseNearDuplicates } from "../core/diversity.js";
 import { fold } from "../core/fold.js";
 import { sectionFields } from "../core/section-fields.js";
 import { excerpt, isWeak, withConfidence } from "../core/confidence.js";
 import { decayForDoc, groundingBlock, loadDecayConfig, type DecayBlock } from "../core/decay.js";
-import { isExcludedPath, isSearchableDoc, loadPathClassConfig, pathClassMultiplier, filterPathClass } from "../core/path-class.js";
+import { inCorpusStats, isExcludedPath, isSearchableDoc, loadPathClassConfig, pathClassMultiplier, filterPathClass } from "../core/path-class.js";
 import { indexRebuilding, parserInputs, readConsistentMeta, readMeta } from "../core/index-store.js";
 import type { IndexedDocument } from "../core/types.js";
 
@@ -139,7 +140,7 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
   const docByPath = new Map(docs.map((d) => [d.path, d]));
   const pathClass = loadPathClassConfig(notesPath);
   const bm25 = new Bm25Index();
-  for (const d of docs) bm25.addDoc(d.path, d.chunks, bm25Fields(d), isSearchableDoc(d, pathClass));
+  for (const d of docs) bm25.addDoc(d.path, d.chunks, bm25Fields(d), isSearchableDoc(d, pathClass), inCorpusStats(d.path, pathClass));
   const ranking = loadRanking(notesPath);
   const decayConfig = loadDecayConfig(notesPath);
   const decayOf = (path: string) => (decayConfig.enabled && docByPath.get(path) ? decayForDoc(docByPath.get(path)!, decayConfig) : { multiplier: 1 });
@@ -153,8 +154,6 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
   return {
     async search(query, limit = 8) {
       const queryEmbed = await embedder.embedQuery(query);
-      const semantic = vectorIndex.search(queryEmbed, candidatePool(limit));
-
       // same order as search_hybrid: each arm adjusted, then fused (the CLI skips usage boosts)
       const adjust = (rs: SearchHitRaw[]) =>
         rs
@@ -167,12 +166,21 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
           .sort((a, b) => b.score - a.score);
       // the code is read only for a query that names an identifier: it costs a git call
       const code = identifiers(query, () => true).length || missingTerms(query, bm25, paths, () => true).length ? await (codeP ??= loadCodeData(notes, docs).catch((): CodeData | null => null)) : null;
-      const covered = applyCoverage(fuseScores(adjust(semantic), adjust(bm25.search(query, candidatePool(limit))), ranking.lexical_agreement), query, bm25, graph, ranking, (p) => isExcludedPath(p, pathClass));
-      const filtered = identifierTier(filterPathClass(
-        await applyClauses(covered, query, vectorIndex, (t) => embedder.embedQuery(t), ranking),
-        pathClass
-      ), query, bm25, knownToCode(code));
-      const all = withConfidence(opts.granularity === "doc" ? filtered : fold(filtered, docByPath, exported()));
+      const pooled = async (pool: number) => {
+        const covered = applyCoverage(fuseScores(adjust(vectorIndex.search(queryEmbed, pool)), adjust(bm25.search(query, pool)), ranking.lexical_agreement), query, bm25, graph, ranking, (p) => isExcludedPath(p, pathClass));
+        return identifierTier(filterPathClass(
+          await applyClauses(covered, query, vectorIndex, (t) => embedder.embedQuery(t), ranking),
+          pathClass
+        ), query, bm25, knownToCode(code));
+      };
+      // fold, then the opt-in near-duplicate collapse (#111); the tail is added when the page would come up short after both
+      const settle = (rs: typeof filtered) => {
+        const folded = opts.granularity === "doc" ? rs : fold(rs, docByPath, exported());
+        return ranking.diversity.enabled ? collapseNearDuplicates(folded, (a, b) => vectorIndex.bestChunkCosine(a, b, queryEmbed), ranking.diversity.threshold) : folded;
+      };
+      let filtered = await pooled(CANDIDATE_POOL);
+      if (settle(filtered).length < limit) filtered = appendTail(filtered, await pooled(tailPool(limit)));
+      const all = withConfidence(settle(filtered));
       const absent = missingTerms(query, bm25, paths, knownToCode(code));
       const { missing, undocumented } = splitUndocumented(absent, code);
       const passing = passingTerms(query, bm25, paths, all.slice(0, 3).map((r) => r.path), knownToCode(code));

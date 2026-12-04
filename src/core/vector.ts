@@ -176,16 +176,26 @@ export class VectorIndex {
     return results.slice(0, numResults);
   }
 
-  /** The doc's body chunk nearest the query vector, read from the stored embeddings (no re-embedding, no search). */
-  bestChunk(docPath: string, queryEmbedding: Float32Array): string | undefined {
-    let best: { cos: number; text: string } | undefined;
+  private bestBody(docPath: string, queryEmbedding: Float32Array): { label: number; text: string } | undefined {
+    let best: { cos: number; label: number; text: string } | undefined;
     for (const label of this.labelsByDoc.get(docPath) ?? []) {
       const m = this.chunkMeta[label];
       if (!m || m.kind === "meta" || !this.index) continue;
       const cos = cosineOf(this.index.getPoint(label), queryEmbedding);
-      if (!best || cos > best.cos) best = { cos, text: m.text };
+      if (!best || cos > best.cos) best = { cos, label, text: m.text };
     }
-    return best?.text;
+    return best;
+  }
+
+  /** The doc's body chunk nearest the query vector, read from the stored embeddings (no re-embedding, no search). */
+  bestChunk(docPath: string, queryEmbedding: Float32Array): string | undefined {
+    return this.bestBody(docPath, queryEmbedding)?.text;
+  }
+
+  /** Cosine between the two docs' body chunks nearest the query (what each shows as its excerpt); 0 when either has none. */
+  bestChunkCosine(a: string, b: string, queryEmbedding: Float32Array): number {
+    const x = this.bestBody(a, queryEmbedding), y = this.bestBody(b, queryEmbedding);
+    return x && y && this.index ? cosineOf(this.index.getPoint(x.label), this.index.getPoint(y.label)) : 0;
   }
 
   /**

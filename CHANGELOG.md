@@ -4,7 +4,7 @@ All notable changes to semantic-memory (formerly semantic-sidekick) will be docu
 
 ## [Unreleased]
 
-Issues #110, #106, #108, #109 (docs-tree hygiene). Ships as 1.33.0. Details: `.documentation/changelog/v1-33-0-docs-tree-hygiene.md`.
+Issues #110, #106, #108, #109 (docs-tree hygiene) and #107, #111, #108 (ranking-limit-and-diversity). Ships as 1.33.0. Details: `.documentation/changelog/v1-33-0-docs-tree-hygiene.md`.
 
 ### Fixed
 
@@ -15,11 +15,22 @@ Issues #110, #106, #108, #109 (docs-tree hygiene). Ships as 1.33.0. Details: `.d
 - #110: healthcheck `docs_server_writes` (warn) flags a docs-tree server without `--read-only`, and a legacy `<notes>/.claude/.semantic-memory/selection.jsonl` under a `--read-only` entry. It deletes nothing.
 - #106: `--reindex` and `--stats` print a `not searchable: N (...)` line; `--stats --verbose` lists each path and reason; `get_stats.unsearchable` carries the counts (omitted when all 0); lint rule `generated_but_findable` (warn) flags a `generated: true` doc that still has purpose, symptoms or keywords.
 
+- #107: a `--read-only` server's usage boost counts only selections that followed a search returning that note (`correlated: true`), so uncorrelated reads no longer re-rank it. Eval servers (`eval`, in-process and `--via mcp`) run with telemetry off, so no usage boost: the `via` server is launched with env `SEMANTIC_MEMORY_NO_TELEMETRY=1` (any server honours it; not a flag, so `--server <older build>` still launches). The `eval` report prints a `usage boost: off` line.
+
+- #111: opt-in `ranking.diversity` in `vault.schema.yml` (`enabled: true`, `threshold`, default 0.8, off by default). A result whose best chunk is at least `threshold` cosine to a higher kept result folds into that result's `also_in`, so several same-topic notes no longer push the canonical doc out of the top 3. Runs after `fold` in every search arm and each federated source; the page is topped up from the tail when it comes up short after fold and collapse, so the limit-independence above holds with it on.
+
+- #108: opt-in `corpus_stats: false` on a `path_class` rule keeps the folder searchable but out of the BM25 corpus statistics (df, chunk count, mean length), so a large generated-table folder no longer shifts unrelated keyword scores. A term only that folder holds scores with the highest idf. Off unless set; the flag set is part of the parser inputs, so toggling it re-parses.
+
+### Changed
+
+- #107: a search is limit-independent up to 30. The first docs always come from the fixed 24-candidate pool (so a limit up to 8 ranks as before); a limit the head cannot fill appends the docs of a fixed 90-candidate pool the head lacks, scaled to score below it. `search(q, k)` is the first k of `search(q, 30)` for `search_hybrid`, `search_semantic` and CLI `search`, reranker and federation included. Past 30 results the guarantee stops. The default limit (10) no longer widens the pool.
+
 ### Documentation
 
+- #107, #111, #108: tuning guide, configuration and MCP references, schema defaults and help topics cover the limit guarantee to 30, `ranking.diversity` and `corpus_stats: false`; new KB gotcha on `path_class` and corpus statistics; details in `.documentation/changelog/v1-33-0-ranking-limit-and-diversity.md`.
 - #108, #109: how `path_class` and `load_priority` multipliers interact with BM25 stats and the candidate pool, and a recipe for a reference tree that mirrors the code.
 
-Ranking is unchanged by this plan.
+Default ranking at limit 8 is unchanged by the ranking entries: `BAND=1 bash scripts/gate-release.sh 1.32.0` shows every count identical. Diversity and `corpus_stats` are opt-in; limits above 8 now rank limit-independently (#107), and a `--read-only` server's usage boost is narrower (correlated reads only).
 
 ## [1.32.0] - 2026-11-14 — gaps facets
 

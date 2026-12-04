@@ -715,6 +715,8 @@ program
       pooling: opts.pooling,
       queryPrompt: opts.queryPrompt,
       readOnly: opts.readOnly,
+      // env, not a flag: `eval --via mcp --server <older build>` must still launch
+      telemetry: process.env.SEMANTIC_MEMORY_NO_TELEMETRY ? false : undefined,
     });
   });
 

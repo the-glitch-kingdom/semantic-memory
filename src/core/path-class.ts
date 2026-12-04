@@ -19,6 +19,8 @@ import { DEFAULT_EXCLUDE_HUBS } from "./graph.js";
 export interface PathClassRule {
   glob: string;
   multiplier: number;
+  /** `false`: the folder stays searchable but its chunks do not count in BM25 df, chunk count or mean length (#108) */
+  corpus_stats?: boolean;
 }
 
 export interface PathClassConfig {
@@ -47,6 +49,15 @@ export function pathClassMultiplier(path: string, config: PathClassConfig): numb
     if (minimatch(path, rule.glob, MM)) return rule.multiplier;
   }
   return 1;
+}
+
+/** False when the first matching rule says `corpus_stats: false`: the doc is kept out of the BM25 corpus statistics. */
+export function inCorpusStats(path: string, config: PathClassConfig): boolean {
+  if (!config.enabled) return true;
+  for (const rule of config.rules) {
+    if (typeof rule.multiplier === "number" && minimatch(path, rule.glob, MM)) return rule.corpus_stats !== false;
+  }
+  return true;
 }
 
 export function isExcludedPath(path: string, config: PathClassConfig): boolean {

@@ -420,6 +420,9 @@ path_class:
   rules:
     - glob: "**/archive/**"
       multiplier: 0.3
+    # - glob: "tables/**"      # v1.33: searchable, but out of BM25 corpus statistics
+    #   multiplier: 0.7
+    #   corpus_stats: false
   exclude:
     - "**/archive/**"
 ```
@@ -427,7 +430,8 @@ path_class:
 - **`enabled`** — master switch for path-class down-weighting.
 - **`rules`** — ordered list of `{ glob, multiplier }`. `glob` matches against the note's vault-relative path; `multiplier` scales the ranking score the same way `decay`'s multiplier does. **First matching rule wins** — rules are evaluated in list order and later rules are not consulted once one matches (no stacking multiple rules on one note).
 - **`exclude`** (v1.9.0; indexing since v1.9.1) — globs whose notes are never indexed (no chunks, vectors or BM25 entries; they stay graph-only nodes so `supersedes` edges resolve) and are dropped from `search_semantic`, `search_hybrid`, `search_graph` and `search_text` (unless it is given an explicit `pathGlob`). Editing the list re-parses the corpus on the next start. Default `**/archive/**`; set `exclude: []` to keep archived notes (down-weighted by `rules`). Globs match with `dot: true`, so `.documentation/archive/` is covered; the pre-1.9 default `archive/**` matched only a top-level folder.
-- **What a multiplier does not do (`path_class` rules and `load_priority`).** Both scale a doc's score after retrieval; a down-weighted doc still counts in BM25 corpus statistics (document frequency, average chunk length) and still competes for candidate-pool slots, so adding a large folder can move unrelated queries even at a low weight. On one real corpus, adding a code-mirroring reference folder cost 2 questions at @1 and 1 at @3 of 155 (#108); which of the two mechanisms caused it is not yet measured. Only `generated: true` and `path_class.exclude` docs are outside both, and they are not searchable at all. A setting to keep a folder out of the BM25 statistics is not available (tracked in #108). See the [recipe for a reference tree](../operational/retrieval-tuning-guide.md#adding-a-reference-tree-that-mirrors-the-code-109).
+- **`corpus_stats`** (v1.33, #108; optional on a rule, default true) — `corpus_stats: false` keeps the folder out of BM25 corpus statistics (document frequency, chunk count, mean chunk length). Its docs stay searchable and are scored with the corpus idf; a term only they hold gets the highest idf. The flag set is part of the parser inputs, so toggling it re-parses on the next start. It removes the statistics shift only: a doc that matches a query on content still ranks, down-weighted by `multiplier`.
+- **What a multiplier does not do (`path_class` rules and `load_priority`).** Both scale a doc's score after retrieval; a down-weighted doc still counts in BM25 corpus statistics (document frequency, average chunk length) unless its rule sets `corpus_stats: false`, and still competes for candidate-pool slots, so adding a large folder can move unrelated queries even at a low weight. On one real corpus, adding a code-mirroring reference folder cost 2 questions at @1 and 1 at @3 of 155 (#108). On our fixture the statistics explain the move and pool slots do not. Only `generated: true` and `path_class.exclude` docs are outside both, and they are not searchable at all. See the [recipe for a reference tree](../operational/retrieval-tuning-guide.md#adding-a-reference-tree-that-mirrors-the-code-109).
 - **Related env var:** `SEMANTIC_MEMORY_INJECT_MIN_SCORE` (default `0.35`) score-gates the `<vault-context>` hook injection — results scoring below this threshold, after decay + `path_class` + `load_priority` are applied, are not injected into the prompt/session-start context regardless of the hook's top-K limit. See [Environment variables](#environment-variables) above.
 
 See [mcp-tools-reference.md](./mcp-tools-reference.md) for the search tools this affects.
@@ -487,6 +491,9 @@ ranking:
   link_prior: 1            # score *= link_prior for notes with >= link_prior_min_links outgoing links
   link_prior_min_links: 5
   lexical_agreement: 0     # 🆕 v1.31.1: a note's BM25 share *= min(1, cosine / best cosine) ^ lexical_agreement
+  diversity:               # 🆕 v1.33 (#111), off by default
+    enabled: false         # true: a result >= threshold cosine to a higher kept result folds into its also_in
+    threshold: 0.8         # a bad value falls back to 0.8
 ```
 
 Applied to fused `search_hybrid` candidates, in MCP and CLI alike. Off by default: neither gained an answer on our train splits (see the [tuning guide](../operational/retrieval-tuning-guide.md)). Try 0.3 / 1.1 and measure before enabling; 0.6 over-weights checklists. `lexical_agreement` (non-negative) keeps a note that matches one clause of a two-part question by wording from outranking the one that holds the whole answer; 0.4 fixed the repro but lost the held-out gate (hybrid @1 -2 without an export), so it is off.

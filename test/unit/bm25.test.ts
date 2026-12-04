@@ -133,3 +133,45 @@ describe("spelling variants are present, never scored (#78)", () => {
     expect(i.hasJoined("autofill")).toBe(false);
   });
 });
+
+describe("Bm25Index stats: false (#108)", () => {
+  const base = () => {
+    const i = new Bm25Index();
+    i.addDoc("a.md", ["the harbor dlq receives poison messages"]);
+    i.addDoc("b.md", ["messages are routed by topic"]);
+    return i;
+  };
+  const table = ["messages messages harbor lookup zork-9 zork-9 zork-9"];
+
+  it("leaves every other doc's score and the self-top unchanged, while the doc is still found", () => {
+    const plain = base();
+    const withTable = base();
+    withTable.addDoc("t.md", table, "", true, false);
+    expect(withTable.search("harbor dlq messages").filter((x) => x.path !== "t.md")).toEqual(plain.search("harbor dlq messages"));
+    const counted = base();
+    counted.addDoc("t.md", table);
+    expect(counted.search("harbor dlq messages").find((x) => x.path === "a.md")!.score).not.toBe(plain.search("harbor dlq messages")[0].score);
+    expect(withTable.search("zork").map((x) => x.path)).toEqual(["t.md"]);
+    expect(bm25SelfTop(withTable, [{ path: "a.md", title: "harbor dlq" }, { path: "t.md", title: "zork" }])).toBe(bm25SelfTop(plain, [{ path: "a.md", title: "harbor dlq" }]));
+  });
+
+  it("removeDoc is symmetric and a re-add with the flag flipped counts the doc", () => {
+    const plain = base();
+    const i = base();
+    i.addDoc("t.md", table, "", true, false);
+    i.removeDoc("t.md");
+    expect(i.search("harbor messages")).toEqual(plain.search("harbor messages"));
+    i.addDoc("t.md", table, "", true, false);
+    i.addDoc("t.md", table, "", true, true);
+    expect(i.inStats("t.md")).toBe(true);
+    i.removeDoc("t.md");
+    expect(i.search("harbor messages")).toEqual(plain.search("harbor messages"));
+    expect(i.search("zork")).toEqual([]);
+  });
+
+  it("an index holding only stats-less docs still searches", () => {
+    const i = new Bm25Index();
+    i.addDoc("t.md", table, "", true, false);
+    expect(i.search("zork").map((x) => x.path)).toEqual(["t.md"]);
+  });
+});

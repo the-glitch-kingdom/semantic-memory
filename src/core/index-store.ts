@@ -33,6 +33,8 @@ export interface IndexMeta {
 /** Which docs are indexed and which fields feed them: the inputs of `ignoreGlobsHash`. `meta_weight` is a search-time knob and is not one. */
 export const parserInputs = (pathClass: PathClassConfig, fields: IndexFields): string[] => [
   ...indexExclude(pathClass),
+  // the cached bm25SelfTop depends on which docs count in the corpus statistics
+  ...(pathClass.enabled ? pathClass.rules.filter((r) => r.corpus_stats === false).map((r) => `corpus_stats:false:${r.glob}`) : []),
   JSON.stringify([fields.lexical, fields.vector, fields.symptom_keys]),
 ];
 

@@ -15,7 +15,7 @@ purpose: Complete listing of changelog documentation
 
 ## Overview
 
-- **Total Documents:** 50
+- **Total Documents:** 51
 - **Domain:** `changelog/`
 - **Category:** development
 - **Load Priority:** 5/10
@@ -64,6 +64,7 @@ purpose: Complete listing of changelog documentation
 | [v1.31.1 - two-part questions and bare refs](v1-31-1-two-part-and-bare-refs.md) | active | 2026-11-14 | 194 | What v1.31.1 changed (opt-in ranking.lexical_agreement for |
 | [v1.32.0 - gaps facets](v1-32-0-gaps-facets.md) | active | 2026-11-14 | 143 | What v1.32.0 changed (richer eval --gaps-out, nearest-doc diagnosis lines, code-line facet warning) for issue |
 | [v1.33.0 - docs-tree hygiene](v1-33-0-docs-tree-hygiene.md) | active | 2026-12-04 | 109 | What v1.33.0 changed for a git docs tree (self-ignoring index folder, docs_server_writes healthcheck, not-searchable reporting) for issues |
+| [v1.33.0 - ranking limit and diversity](v1-33-0-ranking-limit-and-diversity.md) | active | 2026-12-04 | 246 | What the ranking-limit-and-diversity plan changed for issues |
 | [v1.4.0 — resident-expert bridge (lexicon, symptom capture, query expansion)](v1-4-0-resident-bridge.md) | active | 2026-07-10 | 961 | What v1.4.0 added — a golden eval harness, archive path-class down-weighting, injection hygiene for the vault-context block, a learned human-to-artifact lexicon with propose-and-confirm capture, verbatim symptom capture, two-tier query expansion, and a token-frugal tool surface. Tool count 41→42 (manage_lexicon). |
 | [v1.5.0 — the expert-character layer (dossiers, usage-feedback ranking, session paging, speaker profile)](v1-5-0-expert-character.md) | active | 2026-07-11 | 2,127 | What v1.5.0 added — entity dossiers with two-hop retrieval and lexicon-alias fold-in, usage-feedback ranking that consumes the v1.3.1 selection log plus a decoys lint, Stop/SessionStart session paging (digest-as-proposal), and a speaker profile learned via correction cues. Tool count 42→44 (manage_dossier, manage_profile). |
 | [v1.5.2 — docs index freshness (issue](v1-5-2-docs-index-freshness.md) | active | 2026-10-24 | 521 | What v1.5.2 fixed: stale cached index rebuilt at startup, watcher working under chokidar 5, one bad doc no longer failing the whole index, hooks searching every semantic-* notes path, capture-pending kept per session, and the dependency audit. |

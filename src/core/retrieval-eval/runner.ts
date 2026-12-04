@@ -50,7 +50,7 @@ export async function openEval(notes: string, via?: EvalVia) {
   const timing: { firstAnswerMs?: number } = {};
   const client = new Client({ name: "retrieval-eval", version: "1.0.0" });
   if (via) {
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [via.cli, "--notes", notes, "--read-only", ...(via.waitForReady ? ["--wait-for-ready"] : [])], cwd: via.cwd, stderr: "ignore" }));
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [via.cli, "--notes", notes, "--read-only", ...(via.waitForReady ? ["--wait-for-ready"] : [])], cwd: via.cwd, stderr: "ignore", env: { ...(process.env as Record<string, string>), SEMANTIC_MEMORY_NO_TELEMETRY: "1" } }));
   } else {
     const server = await createServer(notes, {
       watch: false, waitForReady: true, readOnly: true, telemetry: false,

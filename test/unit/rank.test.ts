@@ -76,7 +76,10 @@ describe("loadRanking", () => {
       await writeFile(join(dir, "vault.schema.yml"), "ranking:\n  lexical_agreement: 0\n");
       expect(loadRanking(dir).lexical_agreement).toBe(0);
       await writeFile(join(dir, "vault.schema.yml"), "ranking:\n  coverage_weight: 0.3\n  link_prior: -2\n  link_prior_min_links: 8\n");
-      expect(loadRanking(dir)).toEqual({ coverage_weight: 0.3, link_prior: DEFAULT_RANKING.link_prior, link_prior_min_links: 8, clause_weight: DEFAULT_RANKING.clause_weight, lexical_agreement: DEFAULT_RANKING.lexical_agreement });
+      expect(loadRanking(dir)).toEqual({ coverage_weight: 0.3, link_prior: DEFAULT_RANKING.link_prior, link_prior_min_links: 8, clause_weight: DEFAULT_RANKING.clause_weight, lexical_agreement: DEFAULT_RANKING.lexical_agreement, diversity: DEFAULT_RANKING.diversity });
+      await writeFile(join(dir, "vault.schema.yml"), "ranking:\n  diversity:\n    enabled: true\n    threshold: -1\n");
+      expect(loadRanking(dir).diversity).toEqual({ enabled: true, threshold: DEFAULT_RANKING.diversity.threshold });
+      expect(DEFAULT_RANKING.diversity.enabled).toBe(false);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   pathClassMultiplier,
+  inCorpusStats,
   isExcludedPath,
   loadPathClassConfig,
   DEFAULT_PATH_CLASS_CONFIG,
@@ -137,5 +138,20 @@ describe("unsearchable docs (#106)", () => {
     expect(listUnsearchable([], cfg).items).toEqual([]);
     expect(unsearchableLine({ generated: 0, exclude: 0, resultsExclude: 0 })).toBeNull();
     expect(listUnsearchable(docs, { ...cfg, enabled: false }).counts).toEqual({ generated: 2, exclude: 0, resultsExclude: 1 });
+  });
+});
+
+describe("corpus_stats (#108)", () => {
+  const cfg = { ...DEFAULT_PATH_CLASS_CONFIG, rules: [{ glob: "tables/**", multiplier: 0.7, corpus_stats: false }, { glob: "ref/**", multiplier: 0.9 }] };
+  it("is false only for a matching rule that says false; first match wins", () => {
+    expect(inCorpusStats("tables/a.md", cfg)).toBe(false);
+    expect(inCorpusStats("ref/a.md", cfg)).toBe(true);
+    expect(inCorpusStats("other.md", cfg)).toBe(true);
+    expect(inCorpusStats("tables/a.md", { ...cfg, enabled: false })).toBe(true);
+  });
+  it("is part of the parser inputs, so a toggle re-parses and drops the cached self-top", async () => {
+    const { parserInputs } = await import("../../src/core/index-store.js");
+    const f = { lexical: [], vector: [], symptom_keys: [] } as never;
+    expect(parserInputs(cfg, f).join()).not.toBe(parserInputs({ ...cfg, rules: [{ glob: "tables/**", multiplier: 0.7 }] }, f).join());
   });
 });

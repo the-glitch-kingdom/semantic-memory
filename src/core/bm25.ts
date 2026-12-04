@@ -51,6 +51,10 @@ export class Bm25Index {
   /** df over searchable docs only: what `has` reads, so a doc a search can never return does not make a name present */
   private presenceDf = new Map<string, number>();
   private unsearchable = new Set<string>();
+  /** docs kept out of df, chunkCount and totalLen (`path_class` `corpus_stats: false`): still scored, with the corpus statistics of the other docs */
+  private statless = new Set<string>();
+  /** df over those docs, only so a term held by nothing else is still a query term (its idf is then the rarest: df 0) */
+  private statlessDf = new Map<string, number>();
   /** presence-only spelling variants over searchable docs (`auto-fill`, `retry_budget`, `Smart Retry` -> `autofill`, `retrybudget`, `smartretry`); never scored */
   private joinedDf = new Map<string, number>();
   private joinedByDoc = new Map<string, Set<string>>();
@@ -63,6 +67,8 @@ export class Bm25Index {
     this.df.clear();
     this.presenceDf.clear();
     this.unsearchable.clear();
+    this.statless.clear();
+    this.statlessDf.clear();
     this.joinedDf.clear();
     this.joinedByDoc.clear();
     this.chunkCount = 0;
@@ -73,6 +79,7 @@ export class Bm25Index {
     const chunks = this.byDoc.get(docPath);
     if (!chunks) return;
     const searchable = !this.unsearchable.delete(docPath);
+    const stats = !this.statless.delete(docPath);
     const dec = (m: Map<string, number>, t: string) => {
       const n = (m.get(t) ?? 1) - 1;
       if (n <= 0) m.delete(t);
@@ -80,11 +87,13 @@ export class Bm25Index {
     };
     for (const c of chunks) {
       for (const t of c.tf.keys()) {
-        dec(this.df, t);
+        dec(stats ? this.df : this.statlessDf, t);
         if (searchable) dec(this.presenceDf, t);
       }
-      this.chunkCount--;
-      this.totalLen -= c.len;
+      if (stats) {
+        this.chunkCount--;
+        this.totalLen -= c.len;
+      }
     }
     this.byDoc.delete(docPath);
     this.docTerms.delete(docPath);
@@ -97,19 +106,23 @@ export class Bm25Index {
   }
 
   /** `fields` (title, purpose, path words) is indexed with every chunk but is not part of the chunk text returned. */
-  addDoc(docPath: string, texts: string[], fields = "", searchable = true): void {
+  addDoc(docPath: string, texts: string[], fields = "", searchable = true, stats = true): void {
     this.removeDoc(docPath);
     if (!searchable) this.unsearchable.add(docPath);
+    if (!stats) this.statless.add(docPath);
     const chunks = texts.map((text): Chunk => {
       const tokens = tokenize(`${fields} ${text}`);
       const tf = new Map<string, number>();
       for (const t of tokens) tf.set(t, (tf.get(t) ?? 0) + 1);
       for (const t of tf.keys()) {
-        this.df.set(t, (this.df.get(t) ?? 0) + 1);
+        const m = stats ? this.df : this.statlessDf;
+        m.set(t, (m.get(t) ?? 0) + 1);
         if (searchable) this.presenceDf.set(t, (this.presenceDf.get(t) ?? 0) + 1);
       }
-      this.chunkCount++;
-      this.totalLen += tokens.length;
+      if (stats) {
+        this.chunkCount++;
+        this.totalLen += tokens.length;
+      }
       return { docPath, text, tf, len: tokens.length };
     });
     this.byDoc.set(docPath, chunks);
@@ -166,13 +179,18 @@ export class Bm25Index {
     return all > 0 ? hit / all : 0;
   }
 
+  /** True when the doc counts in the corpus statistics (every doc but a `corpus_stats: false` one). */
+  inStats(docPath: string): boolean {
+    return !this.statless.has(docPath);
+  }
+
   /** One result per doc, its best chunk, best first. */
   search(query: string, k = 10): SearchResult[] {
-    const terms = [...new Set(tokenize(query))].filter((t) => this.df.has(t));
-    if (terms.length === 0 || this.chunkCount === 0) return [];
+    const terms = [...new Set(tokenize(query))].filter((t) => this.df.has(t) || this.statlessDf.has(t));
+    if (terms.length === 0 || this.byDoc.size === 0) return [];
     const avgLen = this.totalLen / this.chunkCount || 1;
     const idf = new Map(terms.map((t) => {
-      const n = this.df.get(t)!;
+      const n = this.df.get(t) ?? 0;
       return [t, Math.log(1 + (this.chunkCount - n + 0.5) / (n + 0.5))] as const;
     }));
 
@@ -202,12 +220,30 @@ export class Bm25Index {
 
 /**
  * Candidates each list (vector, BM25) contributes before fusion. A pool sized by `limit` made scores and order depend on it
- * (#85): a doc in one list but outside the other lost that share. A fixed floor keeps search(q, k) the first k of search(q, 8)
- * for every k <= 8 (24 is the old pool at limit 8, so the default limit ranks as 1.26.0 did). Above 8 the pool grows
- * (`limit * 3`), so the guarantee stops there. A larger pool waits for a coverage-boost fix (it raised dominance).
+ * (#85, #107): a doc in one list but outside the other lost that share. The head of every answer is ranked from this fixed
+ * pool (24 is the old pool at limit 8, so a limit up to 8 ranks as 1.26.0 did). A limit the head cannot fill appends a tail, below.
  */
 export const CANDIDATE_POOL = 24;
-export const candidatePool = (limit: number): number => Math.max(CANDIDATE_POOL, limit * 3);
+/** Pool of the tail (a limit the head cannot fill): fixed, so the tail does not move with `limit` up to TAIL_CEILING. */
+const TAIL_POOL = 90;
+/** Documented ceiling of the prefix property: search(q, k) is the first k of search(q, 30) for k <= 30 (TAIL_POOL / 3). */
+export const TAIL_CEILING = TAIL_POOL / 3;
+export const tailPool = (limit: number): number => Math.max(TAIL_POOL, limit * 3);
+
+/**
+ * `head` (ranked from the fixed pool) followed by the docs of `wide` (ranked from the bigger pool) that it does not hold.
+ * The tail is normalised over a different pool, so it is scaled to sit below the head's last score: scores stay sorted.
+ */
+export function appendTail<T extends { path: string; score: number }>(head: T[], wide: T[]): T[] {
+  const seen = new Set(head.map((r) => r.path));
+  const tail = wide.filter((r) => !seen.has(r.path));
+  const last = head.at(-1)?.score ?? Infinity;
+  const top = Math.max(0, ...tail.map((r) => r.score));
+  if (!(top > last)) return [...head, ...tail];
+  // a non-positive `last` (decay or a multiplier on a low cosine) cannot be scaled to: shift the tail instead
+  const place = last > 0 ? (s: number) => s * (last / top) : (s: number) => s - (top - last);
+  return [...head, ...tail.map((r) => ({ ...r, score: place(r.score) }))];
+}
 
 /** Weight of the vector cosine in the fused score; BM25 (scaled to its best candidate) gets the rest. Tuned on the train splits only. */
 export const COSINE_WEIGHT = 0.7;
@@ -252,8 +288,8 @@ export const BM25_FRACTION = 0.8;
  * (an evenly spaced sample of titled docs). BM25 magnitudes depend on the corpus (idf, chunk lengths), so a constant
  * cannot transfer between vaults; the same share of this median does. Null when no doc has a scoring title.
  */
-export function bm25SelfTop(index: Bm25Index, docs: { title?: string }[]): number | null {
-  const titled = docs.filter((d) => typeof d.title === "string" && d.title); // an old index may hold a number or Date title
+export function bm25SelfTop(index: Bm25Index, docs: { path: string; title?: string }[]): number | null {
+  const titled = docs.filter((d) => typeof d.title === "string" && d.title && index.inStats(d.path)); // a stats-less doc is not part of the scale // an old index may hold a number or Date title
   const step = Math.max(1, Math.ceil(titled.length / SELF_QUERY_MAX));
   const tops = titled.filter((_, i) => i % step === 0).map((d) => index.search(d.title!, 1)[0]?.score ?? 0).filter((s) => s > 0).sort((a, b) => a - b);
   return tops.length ? tops[Math.floor(tops.length / 2)] : null;

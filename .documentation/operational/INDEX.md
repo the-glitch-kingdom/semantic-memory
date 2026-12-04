@@ -44,7 +44,7 @@ purpose: Complete listing of operational documentation
 | [Sessions guide — verification-gated work units](sessions-guide.md) | active | 2026-05-09 | 1,375 | Operational guide to the v1.1 session loop. When to open a session, how to run verification commands, how `session_finish`'s hard gate works, what session_state contains, and how the Stop hook surfaces open sessions. |
 | [The skill loop — learned skills between sessions](skill-loop.md) | active | 2026-11-03 | 1,427 | What the skill loop does, how to turn it on and off, how drafts are made, deduplicated, scoped, reviewed, landed, evaluated and retired, what auto mode applies by itself, how hand-written skills get suggestions, what the background reviewer can and cannot touch, what it costs, and what turning it off leaves behind. |
 | [State migration — moving legacy .sidekick-* files to .semantic-memory/](state-migration.md) | active | 2026-10-24 | 1,443 | Operational guide for v1.2's state-file consolidation. What's moving, when to run migrate-state, what conflicts mean, and what's deferred to v2.0. |
-| [Usage-Feedback Ranking & Decoys — Operating Guide](usage-feedback-guide.md) | active | 2026-07-11 | 995 | How to operate v1.5.0 usage-feedback ranking day to day — how citations become a bounded rank boost, how it composes with decay and path-class, reading the usage block, running the decoys lint, and disabling the feature. |
+| [Usage-Feedback Ranking & Decoys — Operating Guide](usage-feedback-guide.md) | active | 2026-07-11 | 1,073 | How to operate v1.5.0 usage-feedback ranking day to day — how citations become a bounded rank boost, how it composes with decay and path-class, reading the usage block, running the decoys lint, and disabling the feature. |
 
 ### References
 

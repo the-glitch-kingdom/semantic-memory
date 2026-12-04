@@ -2,11 +2,12 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ServerContext } from "../context.js";
 import { applyClauses, applyCoverage } from "../../core/rank.js";
-import { candidatePool, fuseScores } from "../../core/bm25.js";
+import { CANDIDATE_POOL, appendTail, fuseScores, tailPool } from "../../core/bm25.js";
 import { identifierTier, missingTerms, passingTerms } from "../../core/identifiers.js";
 import { entityCard, knownToCode, splitUndocumented } from "../../core/code-graph.js";
 import { RERANK_TOP } from "../../core/reranker.js";
 import { fold } from "../../core/fold.js";
+import { collapseNearDuplicates } from "../../core/diversity.js";
 import { classifyQuery, type QueryType } from "../../core/query-type.js";
 import { readingPath } from "../../core/reading-path.js";
 import { sectionFields } from "../../core/section-fields.js";
@@ -43,13 +44,19 @@ function relatedTo(ctx: ServerContext, path: string, scored: (SearchResult & { c
     .map((r) => ({ path: r.path, title: ctx.enrichResult(r).title, confidence: standaloneConfidence(r) }));
 }
 
+/** The list the page is cut from: copies folded into their owners, then (opt-in) near-duplicates collapsed (#111). */
+function settle<T extends SearchResult>(ctx: ServerContext, ranked: T[], granularity: Granularity, cosine?: (a: string, b: string) => number) {
+  const folded = granularity === "section" ? fold(ranked, ctx.getDocByPath(), ctx.getCode()) : ranked;
+  return ctx.ranking.diversity.enabled && cosine ? collapseNearDuplicates(folded, cosine, ctx.ranking.diversity.threshold) : folded;
+}
+
 /**
  * Confidence on the whole ranked list, then the page. Default payload is trimmed to path/title/score/confidence
  * and a ~600-char excerpt around the match; `full` keeps the whole enriched result. A weak top result marks every
  * returned result `no_strong_match` (the response is an array, so the flag rides on its items).
  */
-function shape(ctx: ServerContext, ranked: SearchResult[], query: string, limit: number, full: boolean, bm25Min: number | null, granularity: Granularity = "section", queryType?: QueryType, bestChunk?: (path: string) => string | undefined, allowed: (path: string) => boolean = () => true) {
-  const scored = withConfidence(granularity === "section" ? fold(ranked, ctx.getDocByPath(), ctx.getCode()) : ranked);
+function shape(ctx: ServerContext, ranked: SearchResult[], query: string, limit: number, full: boolean, bm25Min: number | null, granularity: Granularity = "section", queryType?: QueryType, bestChunk?: (path: string) => string | undefined, allowed: (path: string) => boolean = () => true, cosine?: (a: string, b: string) => number) {
+  const scored = withConfidence(settle(ctx, ranked, granularity, cosine));
   const page = scored.slice(0, limit);
   const absent = missingTerms(query, ctx.bm25, ctx.searchablePaths(), knownToCode(ctx.getCode()));
   const { missing, undocumented } = splitUndocumented(absent, ctx.getCode());
@@ -104,16 +111,21 @@ interface SemanticArgs {
 async function semanticRun(ctx: ServerContext, vectorIndex: NonNullable<ReturnType<ServerContext["getVectorIndex"]>>, queryEmbed: Float32Array, a: SemanticArgs) {
   const { query, limit, modifiedAfter, modifiedBefore, status, tier, domain } = a;
   await ctx.refreshUsageBoost();
-  let results = vectorIndex.search(queryEmbed, candidatePool(limit));
-  results = results.map((r) => ctx.applyUsageBoost(ctx.applyPathClass(ctx.applyDecay({ ...r, score: ctx.applyPriorityBoost(r.score, r.path) }))));
-  results.sort((a, b) => b.score - a.score);
-  results = ctx.filterPathClass(results);
-  results = ctx.applyDateFilter(results, modifiedAfter, modifiedBefore);
   const docByPath = ctx.getDocByPath();
-  if (status) results = results.filter((r) => docByPath.get(r.path)?.status === status);
-  if (tier) results = results.filter((r) => docByPath.get(r.path)?.tier === tier);
-  if (domain) results = results.filter((r) => docByPath.get(r.path)?.domains?.includes(domain));
-  return { ranked: results, items: shape(ctx, results, query, limit, a.full, null, a.granularity) }; // no lexical arm here: the cosine alone decides
+  // the filters run inside the pool, as in hybridRanked, so the tail decision sees the page the caller will get
+  const pooled = (pool: number) => {
+    let r = ctx.filterPathClass(vectorIndex.search(queryEmbed, pool).map((x) => ctx.applyUsageBoost(ctx.applyPathClass(ctx.applyDecay({ ...x, score: ctx.applyPriorityBoost(x.score, x.path) })))).sort((a, b) => b.score - a.score));
+    r = ctx.applyDateFilter(r, modifiedAfter, modifiedBefore);
+    if (status) r = r.filter((x) => docByPath.get(x.path)?.status === status);
+    if (tier) r = r.filter((x) => docByPath.get(x.path)?.tier === tier);
+    if (domain) r = r.filter((x) => docByPath.get(x.path)?.domains?.includes(domain));
+    return r;
+  };
+  let results = pooled(CANDIDATE_POOL);
+  const cosine = (x: string, y: string) => vectorIndex.bestChunkCosine(x, y, queryEmbed);
+  // the tail is added when the page would come up short after fold and collapse, so the prefix holds with them on
+  if (settle(ctx, results, a.granularity, cosine).length < limit) results = appendTail(results, pooled(tailPool(limit)));
+  return { ranked: results, items: shape(ctx, results, query, limit, a.full, null, a.granularity, undefined, undefined, undefined, cosine) }; // no lexical arm here: the cosine alone decides
 }
 
 interface TextArgs {
@@ -179,21 +191,25 @@ async function hybridRanked(ctx: ServerContext, vectorIndex: NonNullable<ReturnT
     rs
       .map((r) => ctx.applyUsageBoost(ctx.applyPathClass(ctx.applyDecay({ ...r, score: ctx.applyPriorityBoost(r.score, r.path) }))))
       .sort((a, b) => b.score - a.score);
-  const semanticResults = adjust(vectorIndex.search(queryEmbed, candidatePool(limit)));
-  let hybrid = applyCoverage(fuseScores(semanticResults, adjust(ctx.bm25.search(query, candidatePool(limit))), ctx.ranking.lexical_agreement), query, ctx.bm25, ctx.graph, ctx.ranking, ctx.isExcluded);
-  hybrid = await applyClauses(hybrid, query, vectorIndex, (t) => ctx.embedder.embedQuery(t), ctx.ranking);
-  hybrid = ctx.filterPathClass(hybrid);
-
-  hybrid = ctx.applyDateFilter(hybrid, modifiedAfter, modifiedBefore);
   const docByPath = ctx.getDocByPath();
-  if (status) hybrid = hybrid.filter((r) => docByPath.get(r.path)?.status === status);
-  if (tier) hybrid = hybrid.filter((r) => docByPath.get(r.path)?.tier === tier);
-  if (domain) hybrid = hybrid.filter((r) => docByPath.get(r.path)?.domains?.includes(domain));
+  const pooled = async (pool: number) => {
+    let hybrid = applyCoverage(fuseScores(adjust(vectorIndex.search(queryEmbed, pool)), adjust(ctx.bm25.search(query, pool)), ctx.ranking.lexical_agreement), query, ctx.bm25, ctx.graph, ctx.ranking, ctx.isExcluded);
+    hybrid = await applyClauses(hybrid, query, vectorIndex, (t) => ctx.embedder.embedQuery(t), ctx.ranking);
+    hybrid = ctx.filterPathClass(hybrid);
+    hybrid = ctx.applyDateFilter(hybrid, modifiedAfter, modifiedBefore);
+    if (status) hybrid = hybrid.filter((r) => docByPath.get(r.path)?.status === status);
+    if (tier) hybrid = hybrid.filter((r) => docByPath.get(r.path)?.tier === tier);
+    if (domain) hybrid = hybrid.filter((r) => docByPath.get(r.path)?.domains?.includes(domain));
+    return identifierTier(hybrid, query, ctx.bm25, knownToCode(ctx.getCode()));
+  };
+  let hybrid = await pooled(CANDIDATE_POOL);
+  const headLen = hybrid.length;
+  const cosine = (x: string, y: string) => vectorIndex.bestChunkCosine(x, y, queryEmbed);
+  if (settle(ctx, hybrid, a.granularity, cosine).length < limit) hybrid = appendTail(hybrid, await pooled(tailPool(limit)));
 
-  hybrid = identifierTier(hybrid, query, ctx.bm25, knownToCode(ctx.getCode()));
-
-  // reranks max(RERANK_TOP, limit): independent of limit for limit <= RERANK_TOP
-  if (ctx.reranker) hybrid = [...(await ctx.reranker.rerank(query, hybrid.slice(0, Math.max(RERANK_TOP, limit)))), ...hybrid.slice(Math.max(RERANK_TOP, limit))];
+  // reranks the head's top RERANK_TOP (all of it if shorter), whatever the limit; a limit past RERANK_TOP reranks that many
+  const rerankN = limit > RERANK_TOP ? limit : Math.min(RERANK_TOP, headLen);
+  if (ctx.reranker) hybrid = [...(await ctx.reranker.rerank(query, hybrid.slice(0, rerankN))), ...hybrid.slice(rerankN)];
   // path members that were not hits must pass the same filters as the hits
   const allowed = (p: string) => {
     const d = docByPath.get(p);
@@ -204,7 +220,7 @@ async function hybridRanked(ctx: ServerContext, vectorIndex: NonNullable<ReturnT
 
 async function hybridSearch(ctx: ServerContext, vectorIndex: NonNullable<ReturnType<ServerContext["getVectorIndex"]>>, queryEmbed: Float32Array, a: HybridArgs) {
   const { hybrid, allowed } = await hybridRanked(ctx, vectorIndex, queryEmbed, a);
-  const items = shape(ctx, hybrid, a.query, a.limit, a.full, ctx.bm25Min(), a.granularity, a.queryType, (p) => vectorIndex.bestChunk(p, queryEmbed), allowed);
+  const items = shape(ctx, hybrid, a.query, a.limit, a.full, ctx.bm25Min(), a.granularity, a.queryType, (p) => vectorIndex.bestChunk(p, queryEmbed), allowed, (x, y) => vectorIndex.bestChunkCosine(x, y, queryEmbed));
   return { ranked: hybrid, items };
 }
 
