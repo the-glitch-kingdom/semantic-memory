@@ -49,8 +49,8 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
   - [x] Apply in all three BM25 build sites: server context, CLI `openSearch` (`src/cli/search.ts` ~142) and federated sources.
   - [x] Measure on the fixture and the real corpus. Default unchanged (flag absent = today).
 - [x] Phase 6: Release prep: NO version bump (orchestrator, 2026-12-03); all five version fields stay 1.32.0 (`vault-docs-federation` bumps). Entries go under CHANGELOG `## [Unreleased]`. Done: CHANGELOG [Unreleased] header and closing note cover #107, #111, #108; all five version fields verified at 1.32.0.
-- [ ] Phase 7: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
-  - [ ] `repro/r107.mjs` is folded into the Phase 2 test or deleted; abandoned pool/MMR variants removed.
+- [x] Phase 7: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+  - [x] (deleted: probe superseded by the Phase 2 tests; no MMR/pool variants exist in src) `repro/r107.mjs` is folded into the Phase 2 test or deleted; abandoned pool/MMR variants removed.
 - [ ] Phase 8: Validate success through comprehensive testing (MANDATORY)
   - [ ] Every Phase 2 test passes as plain `it`.
   - [ ] **Unit:**
@@ -124,7 +124,7 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
 - `telemetry: false` now also turns the usage boost off in `buildContext` (it only skipped logging before). Federated source contexts pass `telemetry: false`, so a source's own old log no longer boosts its hits (sources never wrote a log; effect only where a legacy log pre-exists). Held-out gate for correlated-only: Phase 8 fresh gate/no-slippage (eval corpora have no selection log).
 
 ## Status
-**Phase 6** done (release prep, no bump; CHANGELOG [Unreleased] complete). Next: Phase 7 (cleanup).
+**Phase 7** done (cleanup: repro/r107.mjs deleted; no dead code, debug logging or abandoned variants found in the branch diff). Next: Phase 8 (validation).
 
 ---
 
