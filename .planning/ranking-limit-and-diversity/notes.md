@@ -1,0 +1,47 @@
+# Notes: ranking-limit-and-diversity (#107, #111, #108 setting)
+
+## Key Findings (2026-12-03, main 59ddf7f, v1.32.0)
+
+### #107: ranking changes with limit
+- Pool: `candidatePool = max(CANDIDATE_POOL=24, limit*3)` (`src/core/bm25.ts`, after `Bm25Index`). It is used for both arms in `hybridRanked` (`src/mcp/tools/search.ts:182-183`), `semanticRun` (~107) and CLI `openSearch` (`src/cli/search.ts` ~156, 172).
+  - Pool 24 for limit ≤ 8; 30 at limit 10 (the `search_hybrid` default, `search.ts` ~336); 90 at limit 30.
+- The fusion lexical share is normalised by the best BM25 score in the pool (`fuseScores`), so scores move once the pool grows.
+- Reranker slice: `max(RERANK_TOP=30, limit)` (`search.ts:196`), independent of limit up to 30.
+- The existing guard `test/retrieval-eval/limit-stable.test.ts` checks only k ∈ {1,3,5} against 8.
+- **Sweep (repro/r107.mjs):** 1.32.0 stdio `--read-only` over a copy of this repo's `.documentation`, 15 queries, `search_hybrid`:
+  - limit 4 vs 8: **0/15 differ** (the reporter's 4-vs-8 case does not reproduce);
+  - 8 vs 10: **5/15**;
+  - 10 vs 30: **13/15**;
+  - 4 vs 30: 7/15. Example: "what does the freshness check do on a warm start": @4 tests-and-validation, indices-and-storage, …; @30 troubleshooting, v1-9-0-…, tests-and-validation.
+- Usage-boost drift (reads feed `usage_boost`, on by default):
+  - **Confirmed.** The first check (0/15) was invalid: it re-searched within the 15 s citation TTL (`CITATION_TTL_MS`, `src/mcp/context.ts:716`).
+  - Re-run (repro/r107.mjs plus a 16 s wait; the variant was r107b.mjs in the scratchpad): after 3 rounds of `read_note` on each query's #3 hit (45 reads), **14/15 orders changed at the same limit 8**, several #1s included. Examples:
+    - "index lock is stale": troubleshooting → v1-11-0-boost-decay-fallback at #1;
+    - "how are semantic and keyword scores combined": how-it-works → configuration-reference.
+  - `loadCitationCounts` (`src/core/usage-boost.ts`) counts every `selection` event, correlated or not. A `--read-only` server logs to its index dir and `readSelectionLog` reads it back, so the boost applies.
+  - The eval runner's `via` mode spawns `--read-only` with telemetry on (`src/core/retrieval-eval/runner.ts:53`).
+  - **This is the likeliest cause of #107's 4-vs-8 report:** measurements taken at different times in a search-and-read loop.
+- #87 (closed, not planned) has the prescribed order: normalise coverage against the pool so it stops rewarding breadth, gate on dominance, then raise `CANDIDATE_POOL`. Pool 60 raised dominance 36→38; on train, pool 40/60/100 gave dominance 14/14/16 vs 11. `coverage_weight` now defaults to 0 (`src/core/rank.ts:27`), so re-check whether breadth still leaks in (`applyCoverage`).
+
+### #111: same-topic crowding
+- The slot effect (down-weighted docs taking candidate-pool slots before `adjust`) may contribute too; Phase 5's mechanism check records it.
+- `fold` (`src/core/fold.ts`) already merges marked copies, pointers and identical-hash sections ≥ 300 chars into an owner's `also_in`, but only exact or declared duplicates. Near-duplicate same-topic notes are not merged.
+- No diversity step anywhere in the pipeline. `ranking` options: `coverage_weight`, `link_prior`, `clause_weight`, `lexical_agreement` (`src/core/rank.ts:8-18`).
+
+### #108 setting: corpus statistics
+- `Bm25Index.addDoc` (`src/core/bm25.ts` ~95-125): every chunk updates `df`, `chunkCount` and `totalLen`. The `searchable` flag only affects `presenceDf` and the joined forms. `search()` reads `df`, `chunkCount` and `totalLen`.
+- `bm25SelfTop` is cached in `meta.json` (`src/mcp/context.ts:313,356,556`). `parserInputs` (`src/core/index-store.ts:34`) holds only exclude globs and fields, so a new flag must invalidate the self-top.
+
+## Docs to touch (non-archive)
+- `.documentation/operational/retrieval-tuning-guide.md`
+- `.documentation/reference/configuration-reference.md`
+- `.documentation/reference/mcp-tools-reference.md`
+- `src/core/help/topics.ts`
+- KB facts `a-candidate-pool-sized-by-limit-makes-ranking-depend-on-limit.md` and `exact-vector-search-must-return-k-chunks-not-k-docs.md` (re-read; update if the pool story changes)
+
+## Append-Only Log
+### 2026-12-03
+- Sweep and drift check run; repro saved as repro/r107.mjs (temp copy of `.documentation` under os.tmpdir, index copied, so no rebuild).
+
+### 2026-12-04: decay drifts the semantic/lexical balance with the calendar (found on PR #112)
+- `adjust` applies decay to both arms before `fuseScores`, but BM25 is normalized by its top score there, so a near-uniform decay cancels on the BM25 side and shrinks only the cosine side. As `last_verified` dates age, hybrid ranking tilts toward BM25. It tipped `two-part-fixture` R91-A between 2026-11-15 and 2026-12-03 (passes with `decay.enabled: false`). The test now pins fixture ages (`pinAges`). Other fixture-based floors can tip the same way later. Not in this plan's scope unless Phase 3's fusion work touches it; consider normalizing after decay, or applying decay after fusion, in a later plan, gated.
