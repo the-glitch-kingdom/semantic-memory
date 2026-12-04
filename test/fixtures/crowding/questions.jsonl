@@ -1,0 +1,6 @@
+{"id": "C1", "tier": "paraphrase", "q": "How do I rotate the webhook signing secret?", "facets": ["hooks/signing/next"]}
+{"id": "C2", "tier": "paraphrase", "q": "What are the steps to replace the signing secret for webhooks?", "facets": ["hooks/signing/next"]}
+{"id": "C3", "tier": "paraphrase", "q": "How do we retire the old webhook secret safely?", "facets": ["hooks/signing/current"]}
+{"id": "C4", "tier": "paraphrase", "q": "Rotating the webhook signing secret: what is the procedure?", "facets": ["hooks/signing/next"]}
+{"id": "C5", "tier": "paraphrase", "q": "how to switch to a new webhook signing secret", "facets": ["hooks/signing/next"]}
+{"id": "C6", "tier": "paraphrase", "q": "Which steps do I follow to rotate the signing secret for webhooks?", "facets": ["hooks/signing/next"]}
