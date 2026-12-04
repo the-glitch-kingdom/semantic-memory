@@ -205,7 +205,7 @@ Before changing any setting, run `semantic-memory eval` on a blind set and read 
 A folder of per-file or per-module notes that mirrors the source can crowd out the guides people actually need. To add one:
 
 1. Run `semantic-memory eval` on your sets with a cold build before adding the folder, and keep the numbers.
-2. Add a `path_class` rule for the folder with `multiplier` about `0.8` (see [configuration reference](../reference/configuration-reference.md#path_class-vaultschemayml--v14)), rebuild cold, and re-run the same sets.
+2. Add a `path_class` rule for the folder with `multiplier` about `0.8` (see [configuration reference](../reference/configuration-reference.md#path_class-vaultschemayml---v14)), rebuild cold, and re-run the same sets.
 3. Expect roughly half of the guide-caused losses back, not all: a multiplier scales scores after retrieval, so the folder still counts in BM25 statistics and still takes candidate-pool slots. In the report behind this recipe (155 questions), the folder cost 2 questions at @1 and 1 at @3.
 4. If the folder must never be returned, use `path_class.exclude` or `generated: true` instead: those docs are not searchable at all.
 

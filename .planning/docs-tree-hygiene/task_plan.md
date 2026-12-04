@@ -68,17 +68,17 @@ The docs written here point at those issues and do not promise the setting.
   - [x] Lint, build, `npm test`, `npm run eval`, fresh `BAND=1 bash scripts/gate-release.sh 1.32.0`: every count identical. (Identical: gate PASS, no-export and export, cli and mcp, 0 of 186 differ. `npm run eval` keeps the 2 R91-A failures, which also fail on 1.32.0 main; see Errors Encountered.)
   - [x] **No slippage (user, 2026-12-03):** a fresh (no `--cache`) same-run `scripts/eval-against-release.sh 1.32.0 local` and the gate's table: every count for local (hybrid/semantic @1 @3, multi @1 @3 @8, cov, negatives flagged) is >= 1.32.0's and dominance is <= 1.32.0's, on every set and arm. The gate's one-question band is not enough here: any drop, even one question, is re-measured once fresh, then investigated and either fixed or recorded under "Errors Encountered" with the question ids and cause. Put the full table in notes.md under "## Eval results: no-slippage check".
   - [x] Independent review of `git diff main...HEAD` (`claude -p --setting-sources "" --tools ""`, given the code, not our conclusions). Fix what it confirms; record rejections. (Confirmed and fixed: non-string `docs_root` crashed `docs_server_writes`, test added. Rejected: `get_stats.unsearchable` mid-index, since totalNotes is equally partial and `indexState` rides along.)
-- [ ] Phase 9: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
-  - [ ] `.documentation/knowledge-base/facts/read-only-server-selection-log-location.md`: the index dir now ignores itself; the legacy-location healthcheck.
-  - [ ] `.documentation/architecture/indices-and-storage.md`: the index dir's own `.gitignore`.
-  - [ ] `.documentation/troubleshooting/troubleshooting.md`: "searching left the docs tree dirty" → healthcheck; "a doc never shows up" → `--stats --verbose` / `generated: true`.
-  - [ ] `.documentation/reference/cli-reference.md` (`--stats --verbose`, reindex summary) and `.documentation/reference/mcp-tools-reference.md` (`get_stats.unsearchable`).
-  - [ ] Lint rule docs wherever lint rules are listed (find with `grep -rl decay_candidates .documentation src/core/help`).
-  - [ ] `src/core/help/topics.ts` if a topic covers stats/lint; `test/unit/help-coverage.test.ts` and `test/unit/cli-help.test.ts` pass.
-  - [ ] `src/core/schema-default.ts` comments if they describe the selection-log location (line ~192 says `.claude/.semantic-memory/selection.jsonl`; add "index dir for --read-only").
-  - [ ] KB gotcha fact: "`generated: true` silently removes a doc from search". `## Instead`: leave it off a doc meant to be found; check `--stats --verbose`. `verify_command`: `semantic-memory --notes <tree> --stats --verbose`.
-  - [ ] `CHANGELOG.md` `## [Unreleased]` entries and `.documentation/changelog/v1-33-0-docs-tree-hygiene.md`.
-  - [ ] `npx hewtd maintain --quick`; never hand-edit INDEX.md or REGISTRY.md.
+- [x] Phase 9: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+  - [x] `.documentation/knowledge-base/facts/read-only-server-selection-log-location.md`: the index dir now ignores itself; the legacy-location healthcheck.
+  - [x] `.documentation/architecture/indices-and-storage.md`: the index dir's own `.gitignore`.
+  - [x] `.documentation/troubleshooting/troubleshooting.md`: "searching left the docs tree dirty" → healthcheck; "a doc never shows up" → `--stats --verbose` / `generated: true`.
+  - [x] `.documentation/reference/cli-reference.md` (`--stats --verbose`, reindex summary) and `.documentation/reference/mcp-tools-reference.md` (`get_stats.unsearchable`).
+  - [x] Lint rule docs wherever lint rules are listed (find with `grep -rl decay_candidates .documentation src/core/help`).
+  - [x] `src/core/help/topics.ts` if a topic covers stats/lint; `test/unit/help-coverage.test.ts` and `test/unit/cli-help.test.ts` pass.
+  - [x] `src/core/schema-default.ts` comments if they describe the selection-log location (line ~192 says `.claude/.semantic-memory/selection.jsonl`; add "index dir for --read-only").
+  - [x] KB gotcha fact: "`generated: true` silently removes a doc from search". `## Instead`: leave it off a doc meant to be found; check `--stats --verbose`. `verify_command`: `semantic-memory --notes <tree> --stats --verbose`.
+  - [x] `CHANGELOG.md` `## [Unreleased]` entries and `.documentation/changelog/v1-33-0-docs-tree-hygiene.md`.
+  - [x] `npx hewtd maintain --quick`; never hand-edit INDEX.md or REGISTRY.md.
 
 ## Key Questions
 1. Does #110 reproduce at all on 1.32.0? Not in the standard layout (notes.md "Repro"). Ask the reporter for the exact `.mcp.json` entry, and whether the tracked file predates 1.9.1. Ship the self-ignoring index dir and the healthcheck either way.
@@ -96,11 +96,14 @@ The docs written here point at those issues and do not promise the setting.
 - Phase 4: helper `listUnsearchable` / `unsearchableLine` in `src/core/path-class.ts` (precedence generated > path_class.exclude > results.exclude). `--verbose` is a new CLI flag (only meaningful with `--stats`). `createServer`'s return gains `unsearchable()` so `--reindex` prints the line without re-indexing; `ServerContext.getPathClass()` added. The lint rule is part of the default report (`byRule.generated_but_findable`, one `warn` per offending field), so the `lint_vault` golden snapshot gained that key, deliberately. `get_stats.unsearchable` is omitted when all counts are 0.
 
 ## Errors Encountered
+- Phase 9: `src/core/help/topics.ts` has no stats/lint topic, so no help change. AGENTS.md regenerated from branch code: only `last_generated` changed (tool inventory unchanged), so reverted. The `path_class` anchor in retrieval-tuning-guide.md was broken (hewtd slug is `path_class-vaultschemayml---v14`); fixed. `hewtd maintain` still reports 11 pre-existing errors / other broken anchors, none in this plan's docs.
 - Phase 8: independent review found one real bug (non-string `docs_root` in `.claude/hit-em-with-the-docs.json` threw inside `checkDocsServers`); fixed and tested. `npm run eval` R91-A still fails on this machine, also on main 1.32.0; no floor changed.
 - Phase 2 validation: `test/retrieval-eval/two-part-fixture.test.ts` R91-A (search_hybrid and cli) fails on this machine (rank 2, expected 1). Not caused by this branch: Phase 2 changes no `src/`, and it fails identically at 789a648 (the 1.31.1 release commit, built in a throwaway worktree) and when run alone, 4 of 4 runs. Suspect environment drift (`~/.semantic-sidekick/models/sentence-transformers--all-MiniLM-L6-v2` was rewritten 2026-12-03 13:32; the test's own comment calls the window narrow). Must be resolved or explained before Phase 8's no-slippage table. RESOLVED (Phase 8): main at 1.32.0 (59ddf7f, built in a throwaway worktree) fails the same two R91-A tests, so it is environment drift (model cache) and not this branch. Floors untouched; the test itself stays red on this machine until the cache or the window is revisited.
 
 ## Status
-**Phase 9** next (Phase 8 done: no slippage, gate PASS)
+**Plan complete** (Phase 9 docs done; run /plan-status)
+
+Old status: Phase 9 next (Phase 8 done: no slippage, gate PASS)
 
 Old status: Phase 8 next: validation. Phases 1-7 done (Phase 7: deleted repro/r110.mjs, nothing else found) (Phase 6: CHANGELOG [Unreleased] only) (Phase 5: docs only, three docs edited) (Phase 4: #106 reporting, all 8 Phase 2 `it.fails` are plain `it` now). Phase 2: `test/integration/docs-tree-hygiene.test.ts`, 8 `it.fails` (stdio, federated, reindex, `--stats`, `get_stats`, 3 lint triggers) and 4 plain guards; each `it.fails` was checked to fail on its own assertion.
 

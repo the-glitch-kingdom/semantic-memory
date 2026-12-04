@@ -59,8 +59,8 @@ semantic-memory --notes <path> [--reindex] [--stats] [--wait-for-ready] [--read-
                                [--no-quantized] [--no-watch (deprecated)]
 ```
 
-- `--reindex` — force full reindex and exit.
-- `--stats` — print note/chunk/wikilink/tag counts and exit.
+- `--reindex` — force full reindex and exit. Ends with a `not searchable: N (generated 1, path_class.exclude 2, results.exclude 0)` line when search can never return some docs (v1.33, #106); no line when every doc is searchable.
+- `--stats` — print note/chunk/wikilink/tag counts and exit, plus the same `not searchable` line. With `--verbose` (v1.33), each such doc follows as `  <path>  <reason>`, reason being `generated`, `path_class.exclude` or `results.exclude` (first match wins in that order).
 - `--wait-for-ready` — block until index fully built (default: lazy; search tools return "Indexing in progress" until ready).
 - `--read-only` — suppress write tools. Read-only mode exposes 20 tools (search × 4, read × 3, get_frontmatter, `log_query`, lint × 5, graph × 4, system × 2). `verify_note`, `manage_lexicon`, `manage_dossier`, `manage_profile` and, since v1.6.1, `log_event` are write-gated (21 before 1.6.1). Write-mode exposes 44 (v1.5+; was 42 in v1.4, 41 in v1.3, 40 in v1.2).
 - `--model <name>` — override the embedding model (default: `all-MiniLM-L6-v2`). Switching models invalidates the existing index — startup detects mismatch and forces a reindex.

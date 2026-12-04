@@ -96,3 +96,6 @@ Per question: outcomes (rank of each of the 352 ids) compared for eval and eval-
 Gate (`BAND=1 bash scripts/gate-release.sh 1.32.0`, held-out, fresh): PASS. no export: hyb@1 91/91, multi@1/3/8 19/28/31 both, cov@3 0.817 both, dom 34 both, neg 43/43, false flags 7/7; export: hyb@1 95, multi 20/28/32, dom 24, neg 43, false 7, all equal; mcp vs cli 0 of 186 differ; titled #1 139/139; first answer ~1.23 s (slow git 0.96 s). p95 12-17 ms both.
 
 R91-A (two-part-fixture, search_hybrid and cli, rank 2 vs 1): fails the same on main 1.32.0 (59ddf7f) on this machine, so not slippage from this branch.
+
+## Eval results: Phase 9
+Docs only (plus one comment in schema-default.ts); no ranking numbers measured. `vitest related` over-selects: real-corpus-eval hook timed out under load twice, passed alone (16 passed, 1 expected fail; real-heldout @1=18/27 @3=25/27); R91-A red as before. Ranking unchanged (Phase 8 gate PASS vs 1.32.0).

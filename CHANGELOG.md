@@ -4,7 +4,7 @@ All notable changes to semantic-memory (formerly semantic-sidekick) will be docu
 
 ## [Unreleased]
 
-Issues #110, #106, #108, #109 (docs-tree hygiene). Ships as 1.33.0.
+Issues #110, #106, #108, #109 (docs-tree hygiene). Ships as 1.33.0. Details: `.documentation/changelog/v1-33-0-docs-tree-hygiene.md`.
 
 ### Fixed
 

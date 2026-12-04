@@ -3,7 +3,7 @@ title: Changelog Registry
 tier: reference
 domains: [changelog]
 status: active
-last_updated: '2026-11-15'
+last_updated: '2026-12-04'
 version: '1.0.0'
 generated: true
 purpose: Quick reference for changelog documentation
@@ -17,7 +17,7 @@ purpose: Quick reference for changelog documentation
 
 | Metric | Value |
 |--------|-------|
-| Documents | 49 |
+| Documents | 50 |
 | Category | development |
 | Load Priority | 5/10 |
 
@@ -36,17 +36,17 @@ purpose: Quick reference for changelog documentation
 
 ## Recently Updated
 
+- [v1.33.0 - docs-tree hygiene](v1-33-0-docs-tree-hygiene.md) - 2026-12-04
 - [v1.30.1 - small fixes](v1-30-1-small-fixes.md) - 2026-11-14
 - [v1.31.0 - operating targets](v1-31-0-operating-targets.md) - 2026-11-14
 - [v1.31.1 - two-part questions and bare refs](v1-31-1-two-part-and-bare-refs.md) - 2026-11-14
 - [v1.32.0 - gaps facets](v1-32-0-gaps-facets.md) - 2026-11-14
-- [v1.29.0 - long-term memory](v1-29-0-long-term-memory.md) - 2026-11-11
 
 ## By Status
 
 | Status | Count |
 |--------|-------|
-| active | 49 |
+| active | 50 |
 | draft | 0 |
 | deprecated | 0 |
 | archived | 0 |
@@ -62,4 +62,4 @@ purpose: Quick reference for changelog documentation
 
 ---
 
-*Last updated: 2026-11-15*
+*Last updated: 2026-12-04*

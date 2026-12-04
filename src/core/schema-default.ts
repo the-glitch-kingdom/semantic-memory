@@ -189,7 +189,8 @@ tools:
 
 # Selection-logging telemetry (v1.3.1). Records what search returned and which
 # note the answer used, to a LOCAL append-only JSONL at
-# .claude/.semantic-memory/selection.jsonl (gitignored). Never leaves the machine.
+# .claude/.semantic-memory/selection.jsonl (gitignored; for a --read-only server
+# it is in the index dir, .semantic-sidekick-index/). Never leaves the machine.
 # Feeds the decay_candidates lint and (later) usage-feedback ranking. Set
 # enabled: false to disable all logging.
 telemetry:
