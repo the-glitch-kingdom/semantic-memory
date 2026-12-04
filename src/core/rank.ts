@@ -15,6 +15,8 @@ export interface RankingConfig {
   clause_weight: number;
   /** a doc's BM25 share in fusion *= min(1, cosine / topCosine) ^ lexical_agreement (#91 part 2); 0 is off */
   lexical_agreement: number;
+  /** opt-in (#111): a result whose best chunk is at least `threshold` cosine to a higher kept result folds into its `also_in` */
+  diversity: { enabled: boolean; threshold: number };
 }
 
 /**
@@ -24,12 +26,15 @@ export interface RankingConfig {
  * clause_weight is off too: 1 flips the multi-clause fixture and gains train answers, but failed the held-out gate against
  * 1.27.1 (hybrid @1 -1, export -2, BAND 1; whole-answer-ranking Phase 5), so #91 part 2 ships off. Opt in per vault.
  */
-export const DEFAULT_RANKING: RankingConfig = { coverage_weight: 0, link_prior: 1, link_prior_min_links: 5, clause_weight: 0, lexical_agreement: LEXICAL_AGREEMENT };
+/** Chosen on the train splits and the crowding fixture only: 0.85 no longer collapses the fixture's notes, 0.75 and below cost train answers (diversity-opt-in notes.md). */
+export const DIVERSITY_THRESHOLD = 0.8;
+
+export const DEFAULT_RANKING: RankingConfig = { coverage_weight: 0, link_prior: 1, link_prior_min_links: 5, clause_weight: 0, lexical_agreement: LEXICAL_AGREEMENT, diversity: { enabled: false, threshold: DIVERSITY_THRESHOLD } };
 
 /** `ranking` from vault.schema.yml; a missing file, block or bad value gives the default. */
 export function loadRanking(vaultPath: string): RankingConfig {
   try {
-    const r = (parseYaml(readFileSync(join(vaultPath, "vault.schema.yml"), "utf-8")) as { ranking?: Partial<RankingConfig> } | null)?.ranking;
+    const r = (parseYaml(readFileSync(join(vaultPath, "vault.schema.yml"), "utf-8")) as { ranking?: Partial<Omit<RankingConfig, "diversity">> & { diversity?: Partial<RankingConfig["diversity"]> } } | null)?.ranking;
     const num = (v: unknown, d: number, min: number) => (typeof v === "number" && v >= min ? v : d);
     return {
       coverage_weight: num(r?.coverage_weight, DEFAULT_RANKING.coverage_weight, 0),
@@ -37,6 +42,7 @@ export function loadRanking(vaultPath: string): RankingConfig {
       link_prior_min_links: num(r?.link_prior_min_links, DEFAULT_RANKING.link_prior_min_links, 1),
       clause_weight: num(r?.clause_weight, DEFAULT_RANKING.clause_weight, 0),
       lexical_agreement: num(r?.lexical_agreement, DEFAULT_RANKING.lexical_agreement, 0),
+      diversity: { enabled: r?.diversity?.enabled === true, threshold: num(r?.diversity?.threshold, DIVERSITY_THRESHOLD, 0) },
     };
   } catch {
     return DEFAULT_RANKING;

@@ -62,3 +62,15 @@
 - Prior archive (limit-stable-ranking): pool 60 raised dominance (36->38, train 11->14..16); the head is left at 24, so no dominance risk. `coverage_weight` is 0 by default.
 - Tests: limit-stable.test.ts 36/36 as plain `it` (all six former `it.fails`, incl. reranker and federated; the vault source's contribution to the federated arm was not separately verified). New test/unit/append-tail.test.ts.
 - `BAND=1 bash scripts/gate-release.sh 1.32.0` (fresh, local == 1.32.0 on every row): no export hyb@1 90/139, hyb@3 115, multi 19/28/31, cov .60/.82/.87, dom 34, neg 43/47; export 92/139, multi 20/28/32, dom 29; mcp vs cli 0 of 186; PASS. p95 12-15 ms both sides (one run).
+
+## Eval results: Phase 4 (opt-in diversity)
+Method: a throwaway docs-only copy of `.documentation` (plus long-section and multi-hub fixtures) indexed once, `eval` in-process with `vault.schema.yml` `ranking.diversity` on/off (schema is read from the notes dir). Train = real-corpus + real-hub; held-out = the `-heldout` files, run once at the chosen threshold, never used to choose it.
+- Crowding fixture (6 questions, canonical expected): off 5 5 4 5 5 5. Collapse threshold: 0.5/0.6 fold the canonical itself into a note (canonical gone), 0.7/0.75 canonical #2 for all 6, 0.8 canonical #2-#3 for all 6, 0.85 #4 for all 6, 0.9 nothing collapses.
+- Train real (n 39; hyb@1/@3, sem@1/@3, dom): off 27/37, 23/31, 11. 0.7 27/38, 23/31, 11. 0.75 27/37, 23/30, 12. 0.8 27/37, 23/30, 13. 0.85 and 0.9 equal off.
+- Train multi-hub + whole-answer (n 41; hyb@3, sem@3, multi@3/@8, dom): off 33, 31, 23/25, 7. 0.7 31, 29, 21/23, 8. 0.75 32, 30, 22/24, 8. 0.8 and 0.85 equal off.
+- Chosen 0.8 (smallest value that fixes the fixture without a train multi-facet loss). It still costs real train sem@3 -1 and dom +2 (11 -> 13).
+- Held-out at 0.8 (as measured): real-corpus-heldout + real-hub-heldout identical to off (hyb 24/33, sem 17/28, dom 17); long-section + long-section-heldout identical (29/29); multi-hub-heldout + whole-answer-heldout: hyb@3 29 -> 28, sem@3 28 -> 27, multi@3 20 -> 19, @8 24 -> 23, dom 5 = 5. For 0.7, the same held-out sets lost hyb@3 -2 (real) and -4 on multi-hub train+heldout, so 0.7 was not shipped.
+- Gate verdict: NOT clean at 0.8 (one multi-facet question lost at @3 on held-out, within BAND 1; sem@3 -1 and dom +2 on real train). Ships opt-in only; do not default on. Reason it costs: multi-facet questions want several related docs in the top 3, which the collapse folds together.
+- Default off: `BAND=1 bash scripts/gate-release.sh 1.32.0` after the tail-trigger change: PASS, every row identical to 1.32.0 (hyb@1 90/139, hyb@3 115, multi 19/28/31, dom 34; export 92/139, dom 29; mcp vs cli 0 of 186). p95 12-15 ms.
+- Slot effect (plan asks Phase 5 to record it for #111): not separated here; collapse acts after the pool and does not return slots to it.
+- Full validation (once): lint, build, `npm test` 1386 passed / 1 skipped; `npm run eval` 281 passed, 6 expected fail, real-corpus-eval beforeAll timed out at 600 s under host load (same as Phase 3a); alone it passes (16 passed, 1 expected fail).

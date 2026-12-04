@@ -34,14 +34,14 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
   - [x] **Alternative to measure against it:** one fixed pool `max(50, ...)` for everything (the reporter's proposal). It changes k ≤ 8 and, per #87, raised dominance. Adopt it only if it passes the gate.
   - [x] Implement in both pipelines: `hybridRanked` (`src/mcp/tools/search.ts:174-200`), `semanticRun` (~105-116), and the CLI twin `openSearch` (`src/cli/search.ts` ~153-176). Plus `candidatePool` / `CANDIDATE_POOL` (`src/core/bm25.ts`). The reranker slice `max(RERANK_TOP, limit)` (search.ts:196) must stay limit-independent up to the ceiling.
   - [x] Measure: `npm run eval` + fresh `BAND=1 bash scripts/gate-release.sh 1.32.0`: PASS, every count identical at limit 8 (notes.md). Limit 10: the gate has no limit option, so not measured; ranks 1-8 equal limit 8 by construction.
-- [ ] Phase 4: #111: opt-in diversity
-  - [ ] `ranking.diversity` in `vault.schema.yml` (`src/core/rank.ts` `RankingConfig` + `loadRanking`), off by default. Options to measure on the fixture, train splits only:
+- [x] Phase 4: #111: opt-in diversity
+  - [x] `ranking.diversity` in `vault.schema.yml` (`src/core/rank.ts` `RankingConfig` + `loadRanking`), off by default (`diversity: {enabled, threshold}`, threshold 0.8). Chose (a). Options to measure on the fixture, train splits only:
     - (a) **near-duplicate collapse:** a lower-ranked result whose best-chunk embedding has cosine ≥ τ with a higher-ranked result on the same topic folds into that result's `also_in`, and the higher result keeps its position. Reuses `fold` (`src/core/fold.ts`), which already merges copies and pointers into `also_in`.
     - (b) **MMR** over the candidate pool, with λ.
     Recommend (a): it never drops an answer (the note stays reachable via `also_in`), and it matches the issue's "also:" proposal.
-  - [ ] The step runs where `fold` runs, on the limit-independent ranked list, in every arm (MCP section and doc granularity, CLI, each federated source before merge), so it cannot reintroduce #107.
-  - [ ] Which doc owns a collapsed group: the higher-ranked one by default. Optionally prefer the longer or more-linked doc as "canonical"; measure, don't assume.
-  - [ ] Gate: held-out sets and real-corpus eval with it on. If it passes (no @1/@3 loss, dominance not up), record that; it still ships opt-in in 1.33.0 (orchestrator, 2026-12-03) (defaulting it on is a later decision). Either way it ships opt-in, like `lexical_agreement`.
+  - [x] The step runs where `fold` runs, on the limit-independent ranked list, in every arm (MCP section and doc granularity, CLI, each federated source before merge), so it cannot reintroduce #107. Done in `shape` (MCP, per source before merge) and the CLI twin; the tail trigger now counts the page after fold and collapse. MMR not built.
+  - [x] Which doc owns a collapsed group: the higher-ranked one by default. Optionally prefer the longer or more-linked doc as "canonical"; measure, don't assume. Higher-ranked owns: the 4 notes collapse into the best-ranked note, the canonical keeps its own slot (collapsed notes are in that note's `also_in`, not the canonical's). Longer-doc preference not built.
+  - [x] Gate: held-out sets and real-corpus eval with it on. If it passes (no @1/@3 loss, dominance not up), record that; it still ships opt-in in 1.33.0 (orchestrator, 2026-12-03) (defaulting it on is a later decision). Numbers: notes.md "Eval results: Phase 4". The gate is NOT clean: multi-hub held-out loses 1 at @3. Either way it ships opt-in, like `lexical_agreement`.
 - [ ] Phase 5: #108: `corpus_stats: false` on a `path_class` rule
   - [ ] **First, find the mechanism on the fixture.** Down-weighted docs move other docs two ways: they shift corpus statistics (idf, avgLen), and they take candidate-pool slots, since `adjust` runs after `vectorIndex.search(…, pool)` and `bm25.search(…, pool)`. Measure each: (1) statistics only: build BM25 with the folder's chunks in the statistics but never returned; (2) slots only: return the folder but compute the statistics without it. Build `corpus_stats` only if (1) explains the losses; if (2) does, the fix is to apply `path_class` before pool truncation. The same slot effect may bear on #111: record it.
   - [ ] `PathClassRule` gains `corpus_stats?: boolean` (`src/core/path-class.ts:19-22`, loader). `Bm25Index.addDoc` takes a `stats` flag: such a doc's chunks don't count in `df`, `chunkCount` or `totalLen` (`src/core/bm25.ts` ~95-125, and `removeDoc`). They are still scored, with the corpus idf (unseen terms use df 0 → max idf; decide whether to floor it, and test). `presenceDf` / `has` are unchanged (the doc is still searchable).
@@ -106,6 +106,10 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
 - Phase 3 first design (head 8 + tail from pool 90) dropped before commit: fold runs after the cut and could pull the pool-24 ranks 9+ into the page at k<=8, breaking the prefix. Final: head = the whole pool-24 list, tail only when the head has fewer docs than `limit`.
 - search_semantic's head is 7 docs on the first failing query (24 chunks fold to 7 docs), so a fixed `limit > 8` trigger broke the prefix; the trigger is `head.length < limit`.
 
+## Phase 4 decisions
+- Collapse (a), higher-ranked owns, greedy in rank order. `VectorIndex.bestChunkCosine` compares the two docs' best body chunks for the query. Threshold 0.8 chosen on train splits and the crowding fixture only: 0.85 leaves the fixture's canonical at #4; 0.75 and below lose train answers (multi-hub train @3 -1 at 0.75, -2 at 0.7; real train sem@3 -1).
+- The Phase 3 tail trigger (`head.length < limit`) broke the prefix once collapse shrank the page (crowding fixture, k=8 vs 30): it now counts docs after fold and collapse. This also covers the fold corner noted in Phase 3.
+
 ## Phase 3 decisions
 - Coverage: `coverage_weight` defaults to 0 so #87's breadth leak is off by default; the tail does not touch the head, so dominance at limit 8 cannot move (gate: 34 vs 34 / 29 vs 29).
 - The reranker reranks `min(RERANK_TOP, head length)` docs for limit <= 30 (as before for a head under 30), so the head's order does not depend on the tail.
@@ -115,7 +119,7 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
 - `telemetry: false` now also turns the usage boost off in `buildContext` (it only skipped logging before). Federated source contexts pass `telemetry: false`, so a source's own old log no longer boosts its hits (sources never wrote a log; effect only where a legacy log pre-exists). Held-out gate for correlated-only: Phase 8 fresh gate/no-slippage (eval corpora have no selection log).
 
 ## Status
-**Phase 3** done (head = pool-24 list; tail = pool-90 docs the head lacks, scaled below it, appended only when the head is shorter than `limit`; ceiling 30). Next: Phase 4.
+**Phase 4** done (`ranking.diversity`, opt-in, threshold 0.8, collapse into `also_in`). Next: Phase 5.
 
 ---
 

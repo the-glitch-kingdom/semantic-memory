@@ -12,6 +12,7 @@ import { applyClauses, applyCoverage, loadRanking } from "../core/rank.js";
 import { Bm25Index, BM25_FRACTION, bm25Fields, bm25SelfTop, CANDIDATE_POOL, appendTail, fuseScores, tailPool } from "../core/bm25.js";
 import { identifierTier, identifiers, missingTerms, passingTerms } from "../core/identifiers.js";
 import { entityCard, knownToCode, loadCodeData, loadExport, splitUndocumented, type CodeData, type EntityCard } from "../core/code-graph.js";
+import { collapseNearDuplicates } from "../core/diversity.js";
 import { fold } from "../core/fold.js";
 import { sectionFields } from "../core/section-fields.js";
 import { excerpt, isWeak, withConfidence } from "../core/confidence.js";
@@ -172,9 +173,14 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
           pathClass
         ), query, bm25, knownToCode(code));
       };
+      // fold, then the opt-in near-duplicate collapse (#111); the tail is added when the page would come up short after both
+      const settle = (rs: typeof filtered) => {
+        const folded = opts.granularity === "doc" ? rs : fold(rs, docByPath, exported());
+        return ranking.diversity.enabled ? collapseNearDuplicates(folded, (a, b) => vectorIndex.bestChunkCosine(a, b, queryEmbed), ranking.diversity.threshold) : folded;
+      };
       let filtered = await pooled(CANDIDATE_POOL);
-      if (filtered.length < limit) filtered = appendTail(filtered, await pooled(tailPool(limit)));
-      const all = withConfidence(opts.granularity === "doc" ? filtered : fold(filtered, docByPath, exported()));
+      if (settle(filtered).length < limit) filtered = appendTail(filtered, await pooled(tailPool(limit)));
+      const all = withConfidence(settle(filtered));
       const absent = missingTerms(query, bm25, paths, knownToCode(code));
       const { missing, undocumented } = splitUndocumented(absent, code);
       const passing = passingTerms(query, bm25, paths, all.slice(0, 3).map((r) => r.path), knownToCode(code));
