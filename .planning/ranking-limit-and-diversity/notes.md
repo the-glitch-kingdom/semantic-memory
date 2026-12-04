@@ -84,3 +84,25 @@ Fixture: multi-hub plus 4000 table rows, rule `tables/** 0.7`, 12 unrelated quer
 - Release gate, fresh `BAND=1 gate-release.sh 1.32.0`: PASS, every count identical to 1.32.0 (no-export hyb@1 90, @3 115, sem@1 76, multi 19/28/31, dom 34, neg 43/47; export 92/115/79, 20/28/32, dom 29). p95 25-33 ms both. Default (flag absent) is byte-identical by construction.
 - Not measured: the flag on the real corpus (no table-like folder there; the issue's 155-question tree is not available).
 - Validation once: lint, build, `npm test` (1390 passed; stdin-eof load flake passed alone), `npm run eval` (298 passed, 6 expected fail).
+
+## Eval results: no-slippage check (Phase 8, fresh, no --cache)
+Default settings, same run, `scripts/eval-against-release.sh` 1.32.0 vs local, all 8 train + 8 held-out sets (real-corpus, real-hub, long-section, long-section-hard, absent-terms, multi-hub, whole-answer, identifier-tier), cli and mcp arms. Run twice: before and after the two review fixes below; identical both times.
+
+| run | hyb@1 | hyb@3 | sem@1 | multi@1/3/8 | cov@1/3/8 | dom | #1+rel | neg flagged | p95 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1.32.0 cli | 188/282 | 242 | 166/282 | 40/64/68 of 85 | 0.63/0.87/0.91 | 60 | 211 | 88/101 | 13 ms |
+| 1.32.0 mcp | 188/282 | 242 | 166/282 | 40/64/68 of 85 | 0.63/0.87/0.91 | 60 | 211 | 88/101 | 13 ms |
+| local cli | 188/282 | 242 | 166/282 | 40/64/68 of 85 | 0.63/0.87/0.91 | 60 | 211 | 88/101 | 11 ms |
+| local mcp | 188/282 | 242 | 166/282 | 40/64/68 of 85 | 0.63/0.87/0.91 | 60 | 211 | 88/101 | 13 ms |
+
+Per set (16 sets, each run alone, pre-review-fix): all 16 sets x 2 arms have the identical count string for 1.32.0 and local (script compare: 0 diffs). No question dropped, so no re-measure or investigation was needed.
+
+Fresh `BAND=1 bash scripts/gate-release.sh 1.32.0` (after the fixes): PASS, every row identical (plain: hyb@1 90/139, hyb@3 115, sem@1 76, multi 19/28/31 of 41, dom 34, neg 43/47; export: 92/139, 115, 79, 20/28/32, dom 29; mcp vs cli 0 of 186 differ). p95 13-15 ms both sides (the larger tail pool costs nothing measurable: the tail is built only when the page is short).
+
+Opt-in settings (not covered by the default no-slippage run; numbers from Phase 4/5, measured on the branch, held-out as measured):
+- `ranking.diversity` threshold 0.8: crowding fixture canonical in top 3 for 6/6 (off: 5 5 4 5 5 5). Train real: sem@3 -1, dom 11 -> 13. Held-out: real/long-section identical; multi-hub + whole-answer hyb@3 29 -> 28, sem@3 28 -> 27, multi@3 20 -> 19, @8 24 -> 23. Not clean, ships opt-in only.
+- `path_class[].corpus_stats: false`: the multi-hub + 4000-row table fixture's top-3 non-table docs equal the tree without the folder for all 12 unrelated queries (today 3 of 12 move, 2 of them being tables ranking on content). Not measured on the real corpus (no table-like folder).
+
+## Phase 8 review (claude -p, no tools, given `git diff main...HEAD -- src`)
+Confirmed and fixed: (1) `semanticRun` decided on the tail before the date/status/tier/domain filters, so a filtered search_semantic page at limit 8 could come up short where limit 30 did not; filters now run inside `pooled`, as in `hybridRanked`. (3) `appendTail` scaled by last/top, which zeroes or flips a tail when the head's last score is <= 0; it now shifts the tail instead (unit test added).
+Rejected: (2) rerank window growing with limit: RERANK_TOP is 30, so for limit <= 30 the window is fixed (`min(30, head length)`); only limit > 30 grows, which is outside the guarantee. (4) correlated-only boost on read-only servers: deliberate (Phase 3a, documented); legacy selection events without `correlated` are not counted on a read-only server, so a read-only server loses that history. (5) `corpus_stats` reaching `inCorpusStats`: the corpus-stats tests go through the loader and pass; a rule needs a numeric `multiplier` like every path_class rule.

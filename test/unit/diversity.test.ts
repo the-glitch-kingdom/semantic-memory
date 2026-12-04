@@ -30,3 +30,11 @@ describe("collapseNearDuplicates", () => {
     expect(collapseNearDuplicates(input.slice(0, 2), cos, 0.8)[0].path).toBe(full[0].path);
   });
 });
+
+describe("collapseNearDuplicates edge cases", () => {
+  it("every candidate in one near-duplicate group leaves one result owning the rest", () => {
+    const out = collapseNearDuplicates([r("a"), r("b"), r("c"), r("d")], () => 0.95, 0.8);
+    expect(out.map((x) => x.path)).toEqual(["a"]);
+    expect(out[0].also_in).toEqual(["b", "c", "d"]);
+  });
+});

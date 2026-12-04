@@ -239,8 +239,10 @@ export function appendTail<T extends { path: string; score: number }>(head: T[],
   const tail = wide.filter((r) => !seen.has(r.path));
   const last = head.at(-1)?.score ?? Infinity;
   const top = Math.max(0, ...tail.map((r) => r.score));
-  const k = top > last && top > 0 ? last / top : 1;
-  return [...head, ...tail.map((r) => (k === 1 ? r : { ...r, score: r.score * k }))];
+  if (!(top > last)) return [...head, ...tail];
+  // a non-positive `last` (decay or a multiplier on a low cosine) cannot be scaled to: shift the tail instead
+  const place = last > 0 ? (s: number) => s * (last / top) : (s: number) => s - (top - last);
+  return [...head, ...tail.map((r) => ({ ...r, score: place(r.score) }))];
 }
 
 /** Weight of the vector cosine in the fused score; BM25 (scaled to its best candidate) gets the rest. Tuned on the train splits only. */

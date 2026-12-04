@@ -51,31 +51,31 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
 - [x] Phase 6: Release prep: NO version bump (orchestrator, 2026-12-03); all five version fields stay 1.32.0 (`vault-docs-federation` bumps). Entries go under CHANGELOG `## [Unreleased]`. Done: CHANGELOG [Unreleased] header and closing note cover #107, #111, #108; all five version fields verified at 1.32.0.
 - [x] Phase 7: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [x] (deleted: probe superseded by the Phase 2 tests; no MMR/pool variants exist in src) `repro/r107.mjs` is folded into the Phase 2 test or deleted; abandoned pool/MMR variants removed.
-- [ ] Phase 8: Validate success through comprehensive testing (MANDATORY)
-  - [ ] Every Phase 2 test passes as plain `it`.
-  - [ ] **Unit:**
+- [x] Phase 8: Validate success through comprehensive testing (MANDATORY)
+  - [x] Every Phase 2 test passes as plain `it`.
+  - [x] **Unit:**
     - pool head/tail split (head == today at k ≤ 8; tail independent of limit; head docs never repeated in the tail);
     - `Bm25Index` with `stats: false` (df/chunkCount/totalLen unchanged by the doc; the doc still scored; `removeDoc` symmetric; re-add with a changed flag);
     - the diversity collapse (τ boundary; chains A≈B≈C fold into one owner; an owner outside the list never absorbs; off == identity);
     - `loadRanking` / path-class loader validation (bad values fall back to defaults with a warning).
-  - [ ] **Integration / e2e:**
+  - [x] **Integration / e2e:**
     - prefix property over stdio, with the built CLI as an MCP server (not only in-process);
     - CLI `search --limit 4/8/10/30` on this repo's `.documentation`;
     - federated merge still prefix-stable (`mergeSources`, `src/core/federation-merge.ts`).
-  - [ ] **Regression:**
+  - [x] **Regression:**
     - the #85 example shape (a doc that moved with the limit);
     - #87's dominance count at limit 8 unchanged;
     - `lexical_agreement` and `clause_weight` interplay unchanged when off;
     - `fold`'s existing `also_in` tests.
-  - [ ] **Edge cases:**
+  - [x] **Edge cases:**
     - a vault with fewer docs than the head;
     - limit > the ceiling (documented behaviour, no crash);
     - every candidate in one near-duplicate group;
     - a flagged folder holding the only doc with a query term;
     - a flag toggled between restarts (warm start must not reuse a stale self-top).
-  - [ ] Lint, build, `npm test`, `npm run eval`, fresh `BAND=1 bash scripts/gate-release.sh 1.32.0`, real-corpus eval; p95 latency measured fresh (a larger tail pool costs time: record it).
-  - [ ] Independent review of `git diff main...HEAD` (`claude -p --setting-sources "" --tools ""`, given the code, not our conclusions). Fix what it confirms; record rejections.
-  - [ ] **No slippage (user, 2026-12-03):** a fresh (no `--cache`) same-run `scripts/eval-against-release.sh 1.32.0 local` and the gate's table: every count for local (hybrid/semantic @1 @3, multi @1 @3 @8, cov, negatives flagged) is >= 1.32.0's and dominance is <= 1.32.0's, on every set and arm. The gate's one-question band is not enough here: any drop, even one question, is re-measured once fresh, then investigated and either fixed or recorded under "Errors Encountered" with the question ids and cause. Put the full table in notes.md under "## Eval results: no-slippage check".
+  - [x] Lint, build, `npm test`, `npm run eval`, fresh `BAND=1 bash scripts/gate-release.sh 1.32.0`, real-corpus eval; p95 latency measured fresh (a larger tail pool costs time: record it).
+  - [x] Independent review of `git diff main...HEAD` (`claude -p --setting-sources "" --tools ""`, given the code, not our conclusions). Fix what it confirms; record rejections.
+  - [x] **No slippage (user, 2026-12-03):** a fresh (no `--cache`) same-run `scripts/eval-against-release.sh 1.32.0 local` and the gate's table: every count for local (hybrid/semantic @1 @3, multi @1 @3 @8, cov, negatives flagged) is >= 1.32.0's and dominance is <= 1.32.0's, on every set and arm. The gate's one-question band is not enough here: any drop, even one question, is re-measured once fresh, then investigated and either fixed or recorded under "Errors Encountered" with the question ids and cause. Put the full table in notes.md under "## Eval results: no-slippage check".
 - [ ] Phase 9: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
   - [ ] `.documentation/operational/retrieval-tuning-guide.md`:
     - the new prefix ceiling;
@@ -105,6 +105,8 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
 ## Errors Encountered
 - Phase 3 first design (head 8 + tail from pool 90) dropped before commit: fold runs after the cut and could pull the pool-24 ranks 9+ into the page at k<=8, breaking the prefix. Final: head = the whole pool-24 list, tail only when the head has fewer docs than `limit`.
 - search_semantic's head is 7 docs on the first failing query (24 chunks fold to 7 docs), so a fixed `limit > 8` trigger broke the prefix; the trigger is `head.length < limit`.
+- Phase 8: real-corpus-eval's beforeAll timed out at 600 s in the full `npm run eval` (host load 11-22 during the run; known load flake); alone it passes (16 passed, 1 expected fail).
+- Phase 8: the warm-start flag-toggle edge is covered at the mechanism (`parserInputs` includes flagged globs, unit-tested in path-class.test.ts), not by a restart test with a real warm index.
 
 ## Phase 5 decisions
 - Mechanism: of the 3 Phase 2 moves, 1 is a statistics move and 2 are tables legitimately matching (the generated rows reuse the tree's words). A rule with `results.exclude` (statistics kept, never returned) reproduces the statistics move and not the other 2; the flag fixes it with the tables still taking pool slots, so slots are not a mechanism here and `path_class` stays after pool truncation. The test now compares the top 3 non-table docs (limit 8, tables filtered), which isolates statistics.
@@ -124,7 +126,7 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
 - `telemetry: false` now also turns the usage boost off in `buildContext` (it only skipped logging before). Federated source contexts pass `telemetry: false`, so a source's own old log no longer boosts its hits (sources never wrote a log; effect only where a legacy log pre-exists). Held-out gate for correlated-only: Phase 8 fresh gate/no-slippage (eval corpora have no selection log).
 
 ## Status
-**Phase 7** done (cleanup: repro/r107.mjs deleted; no dead code, debug logging or abandoned variants found in the branch diff). Next: Phase 8 (validation).
+**Phase 8** done (validation: no slippage vs 1.32.0 on all 16 sets, cli and mcp; fresh gate PASS; two review fixes). Next: Phase 9 (documentation pass).
 
 ---
 

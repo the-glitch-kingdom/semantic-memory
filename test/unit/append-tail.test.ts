@@ -16,4 +16,8 @@ describe("appendTail", () => {
     expect(appendTail([r("a", 0.9)], [r("c", 0.3)])[1].score).toBe(0.3);
     expect(appendTail([], [r("c", 0.3)])).toEqual([r("c", 0.3)]);
   });
+  it("shifts rather than scales when the head's last score is not positive", () => {
+    const out = appendTail([r("a", 0.2), r("b", -0.1)], [r("c", 0.5), r("d", 0.3)]);
+    expect(out.map((x) => x.score).map((x) => +x.toFixed(6))).toEqual([0.2, -0.1, -0.1, -0.3]);
+  });
 });

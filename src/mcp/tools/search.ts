@@ -111,17 +111,20 @@ interface SemanticArgs {
 async function semanticRun(ctx: ServerContext, vectorIndex: NonNullable<ReturnType<ServerContext["getVectorIndex"]>>, queryEmbed: Float32Array, a: SemanticArgs) {
   const { query, limit, modifiedAfter, modifiedBefore, status, tier, domain } = a;
   await ctx.refreshUsageBoost();
-  const pooled = (pool: number) =>
-    ctx.filterPathClass(vectorIndex.search(queryEmbed, pool).map((r) => ctx.applyUsageBoost(ctx.applyPathClass(ctx.applyDecay({ ...r, score: ctx.applyPriorityBoost(r.score, r.path) })))).sort((a, b) => b.score - a.score));
+  const docByPath = ctx.getDocByPath();
+  // the filters run inside the pool, as in hybridRanked, so the tail decision sees the page the caller will get
+  const pooled = (pool: number) => {
+    let r = ctx.filterPathClass(vectorIndex.search(queryEmbed, pool).map((x) => ctx.applyUsageBoost(ctx.applyPathClass(ctx.applyDecay({ ...x, score: ctx.applyPriorityBoost(x.score, x.path) })))).sort((a, b) => b.score - a.score));
+    r = ctx.applyDateFilter(r, modifiedAfter, modifiedBefore);
+    if (status) r = r.filter((x) => docByPath.get(x.path)?.status === status);
+    if (tier) r = r.filter((x) => docByPath.get(x.path)?.tier === tier);
+    if (domain) r = r.filter((x) => docByPath.get(x.path)?.domains?.includes(domain));
+    return r;
+  };
   let results = pooled(CANDIDATE_POOL);
   const cosine = (x: string, y: string) => vectorIndex.bestChunkCosine(x, y, queryEmbed);
   // the tail is added when the page would come up short after fold and collapse, so the prefix holds with them on
   if (settle(ctx, results, a.granularity, cosine).length < limit) results = appendTail(results, pooled(tailPool(limit)));
-  results = ctx.applyDateFilter(results, modifiedAfter, modifiedBefore);
-  const docByPath = ctx.getDocByPath();
-  if (status) results = results.filter((r) => docByPath.get(r.path)?.status === status);
-  if (tier) results = results.filter((r) => docByPath.get(r.path)?.tier === tier);
-  if (domain) results = results.filter((r) => docByPath.get(r.path)?.domains?.includes(domain));
   return { ranked: results, items: shape(ctx, results, query, limit, a.full, null, a.granularity, undefined, undefined, undefined, cosine) }; // no lexical arm here: the cosine alone decides
 }
 

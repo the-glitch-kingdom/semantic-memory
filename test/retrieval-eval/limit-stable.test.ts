@@ -126,3 +126,31 @@ describe.skipIf(!rerankModel)("limit does not change the reranked ranking", () =
     }
   }, 900_000);
 });
+
+describe("limit edge cases (#107)", () => {
+  let env: Awaited<ReturnType<typeof startEval>>;
+  beforeAll(async () => {
+    env = await startEval(join(import.meta.dirname, "..", "fixtures", "crowding"), "sp-limit-edge-", undefined, "docs");
+  }, 600_000);
+  afterAll(async () => {
+    await env?.client.close();
+    if (env) await cleanupTempDir(env.dir);
+  });
+  const hits = async (q: string, limit: number) => (await env.call("search_hybrid", { query: q, limit })).parsed as Hit[];
+
+  it("a vault with fewer docs than the head: every doc once, same order at any limit", async () => {
+    const small = await hits("release checklist", 5);
+    for (const k of [10, 30]) {
+      const got = await hits("release checklist", k);
+      expect(new Set(got.map((h) => h.path)).size).toBe(got.length);
+      expect(got.slice(0, small.length).map((h) => h.path)).toEqual(small.map((h) => h.path));
+    }
+  }, 120_000);
+
+  it("a limit above the ceiling does not crash, repeats no doc and keeps the first 30 as the limit-30 list", async () => {
+    const at30 = await hits("release checklist", 30);
+    const at50 = await hits("release checklist", 50);
+    expect(new Set(at50.map((h) => h.path)).size).toBe(at50.length);
+    expect(at50.slice(0, at30.length).map((h) => h.path)).toEqual(at30.map((h) => h.path));
+  }, 120_000);
+});
