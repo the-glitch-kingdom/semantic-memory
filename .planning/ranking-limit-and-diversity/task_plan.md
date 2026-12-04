@@ -76,20 +76,20 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
   - [x] Lint, build, `npm test`, `npm run eval`, fresh `BAND=1 bash scripts/gate-release.sh 1.32.0`, real-corpus eval; p95 latency measured fresh (a larger tail pool costs time: record it).
   - [x] Independent review of `git diff main...HEAD` (`claude -p --setting-sources "" --tools ""`, given the code, not our conclusions). Fix what it confirms; record rejections.
   - [x] **No slippage (user, 2026-12-03):** a fresh (no `--cache`) same-run `scripts/eval-against-release.sh 1.32.0 local` and the gate's table: every count for local (hybrid/semantic @1 @3, multi @1 @3 @8, cov, negatives flagged) is >= 1.32.0's and dominance is <= 1.32.0's, on every set and arm. The gate's one-question band is not enough here: any drop, even one question, is re-measured once fresh, then investigated and either fixed or recorded under "Errors Encountered" with the question ids and cause. Put the full table in notes.md under "## Eval results: no-slippage check".
-- [ ] Phase 9: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
-  - [ ] `.documentation/operational/retrieval-tuning-guide.md`:
+- [x] Phase 9: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+  - [x] `.documentation/operational/retrieval-tuning-guide.md`:
     - the new prefix ceiling;
     - `ranking.diversity`, and when to use it (the #109 crowding case);
     - `corpus_stats: false` (the #108 case), replacing the "not available" line written in 1.33.0.
-  - [ ] `.documentation/reference/configuration-reference.md`: `ranking.diversity` and `path_class[].corpus_stats`.
-  - [ ] `.documentation/reference/mcp-tools-reference.md`: the `limit` guarantee; `also_in` from diversity collapse.
-  - [ ] `src/core/schema-default.ts`: commented examples for both settings.
-  - [ ] `src/core/help/topics.ts` (the candidate-pool mention); `test/unit/help-coverage.test.ts` passes.
-  - [ ] KB facts:
+  - [x] `.documentation/reference/configuration-reference.md`: `ranking.diversity` and `path_class[].corpus_stats`.
+  - [x] `.documentation/reference/mcp-tools-reference.md`: the `limit` guarantee; `also_in` from diversity collapse.
+  - [x] `src/core/schema-default.ts`: commented examples for both settings.
+  - [x] `src/core/help/topics.ts` (the candidate-pool mention); `test/unit/help-coverage.test.ts` passes.
+  - [x] KB facts:
     - update `.documentation/knowledge-base/facts/a-candidate-pool-sized-by-limit-makes-ranking-depend-on-limit.md` (the guarantee now reaches the ceiling);
     - new gotcha: "`path_class` does not protect corpus statistics". `## Instead`: `corpus_stats: false`.
-  - [ ] Add to `CHANGELOG.md` `## [Unreleased]`; add `.documentation/changelog/v1-33-0-ranking-limit-and-diversity.md`.
-  - [ ] `npx hewtd maintain --quick`; never hand-edit INDEX.md or REGISTRY.md. Re-run `npm run eval` after the docs (our own docs are a gate corpus).
+  - [x] Add to `CHANGELOG.md` `## [Unreleased]`; add `.documentation/changelog/v1-33-0-ranking-limit-and-diversity.md`.
+  - [x] `npx hewtd maintain --quick`; never hand-edit INDEX.md or REGISTRY.md. Re-run `npm run eval` after the docs (our own docs are a gate corpus).
 
 ## Key Questions
 1. Head/tail split or one bigger pool? Head/tail gives no change at k ≤ 8 and no dominance risk, but scores may not be monotone across the join (Phase 3 wrinkle). Open: decide on Phase 3 numbers and the consumer check.
@@ -126,7 +126,7 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
 - `telemetry: false` now also turns the usage boost off in `buildContext` (it only skipped logging before). Federated source contexts pass `telemetry: false`, so a source's own old log no longer boosts its hits (sources never wrote a log; effect only where a legacy log pre-exists). Held-out gate for correlated-only: Phase 8 fresh gate/no-slippage (eval corpora have no selection log).
 
 ## Status
-**Phase 8** done (validation: no slippage vs 1.32.0 on all 16 sets, cli and mcp; fresh gate PASS; two review fixes). Next: Phase 9 (documentation pass).
+**Phase 9** done (documentation pass). Plan COMPLETE; next: /archive-plan ranking-limit-and-diversity.
 
 ---
 

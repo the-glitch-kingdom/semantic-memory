@@ -119,6 +119,10 @@ path_class:
   rules:
     - glob: "**/archive/**"
       multiplier: 0.3
+    # Keep a large generated-table folder searchable but out of BM25 corpus statistics (#108):
+    # - glob: "tables/**"
+    #   multiplier: 0.7
+    #   corpus_stats: false
   exclude:
     - "**/archive/**"
 
@@ -161,6 +165,12 @@ ranking:
   clause_weight: 0
   # a note's BM25 share in the fused score *= min(1, cosine / best cosine) ^ lexical_agreement, so a note that matches one clause's wording but is weak on meaning cannot outrank the one holding the whole answer (#91); 0 (the default) is off, 0.4 fixes the repro but lost the held-out gate
   lexical_agreement: 0
+  # Fold a result whose best chunk is >= threshold cosine to a higher kept result into that result's also_in, so
+  # several same-topic notes stop crowding the canonical doc out of the top 3 (#111). Off by default: it lost a
+  # multi-facet question on the held-out gate. A bad threshold falls back to 0.8.
+  # diversity:
+  #   enabled: true
+  #   threshold: 0.8
 
 # Cross-encoder rerank of the top 30 fused search_hybrid results (v1.9). Off by default: it
 # adds ~0.7 s per search on CPU and the model (~90 MB) downloads on first use. See the

@@ -27,6 +27,7 @@ Issues #110, #106, #108, #109 (docs-tree hygiene) and #107, #111, #108 (ranking-
 
 ### Documentation
 
+- #107, #111, #108: tuning guide, configuration and MCP references, schema defaults and help topics cover the limit guarantee to 30, `ranking.diversity` and `corpus_stats: false`; new KB gotcha on `path_class` and corpus statistics; details in `.documentation/changelog/v1-33-0-ranking-limit-and-diversity.md`.
 - #108, #109: how `path_class` and `load_priority` multipliers interact with BM25 stats and the candidate pool, and a recipe for a reference tree that mirrors the code.
 
 Default ranking at limit 8 is unchanged by the ranking entries: `BAND=1 bash scripts/gate-release.sh 1.32.0` shows every count identical. Diversity and `corpus_stats` are opt-in; limits above 8 now rank limit-independently (#107), and a `--read-only` server's usage boost is narrower (correlated reads only).
