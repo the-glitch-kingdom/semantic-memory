@@ -15,17 +15,17 @@ The docs written here point at those issues and do not promise the setting.
 - [x] Phase 1: Verify and plan (notes.md holds the findings and repro)
   - [x] Issue comments deferred to the single release comment (orchestrator, 2026-12-03): repro results for #110/#106, the #110 questions in notes.md "Ask the reporter", and the #108/#109 note.
   - [x] Branch `fix/docs-tree-hygiene` from synced main; force-add this plan (`.planning/` is gitignored); archive `.planning/gaps-facets` on this branch (COMPLETE, left over from 1.32.0).
-- [ ] Phase 2: Acceptance as failing tests first (`it.fails` until fixed)
-  - [ ] **#110, stdio, real entry point:** `node dist/cli/index.js --notes <repo>/.documentation --read-only --wait-for-ready` over `StdioClientTransport`. The repo's own `.gitignore` does NOT list `.semantic-sidekick-index/`, so the index dir must ignore itself. Run `search_hybrid`, `search_semantic`, `search_text`, `read_note` and `get_stats`. Expect:
+- [x] Phase 2: Acceptance as failing tests first (`it.fails` until fixed)
+  - [x] **#110, stdio, real entry point:** `node dist/cli/index.js --notes <repo>/.documentation --read-only --wait-for-ready` over `StdioClientTransport`. The repo's own `.gitignore` does NOT list `.semantic-sidekick-index/`, so the index dir must ignore itself. Run `search_hybrid`, `search_semantic`, `search_text`, `read_note` and `get_stats`. Expect:
     - `git status --porcelain --untracked-files=all` is empty;
     - no `.claude/` under the notes root.
     (The in-process `test/integration/read-only-clean-tree.test.ts` stays; it writes its own `.gitignore`.)
-  - [ ] **#110, the same with a federated source:** a source's index under the primary's `sources/` dir is also self-ignoring.
-  - [ ] **#106 reindex:** the `--reindex` summary on a fixture with 1 `generated: true` doc, 1 `path_class.exclude` doc and 1 `results.exclude` doc prints one line per reason with counts, e.g. `not searchable: 3 (generated 1, path_class.exclude 1, results.exclude 1)`.
-  - [ ] **#106 `--stats`:** prints the same line. `--stats --verbose` lists each path with its reason.
-  - [ ] **#106 `get_stats`:** gains `unsearchable: {generated, exclude, resultsExclude}` counts. Paths are omitted (cap) or listed: decide and record. `test/regression/tool-outputs.test.ts` is updated deliberately.
-  - [ ] **#106 lint:** a `generated: true` doc that also has `purpose`, `symptoms` or `keywords` gets one warning (rule name e.g. `generated_but_findable`) naming the field. A `generated: true` doc without them gets none (generated hubs stay quiet).
-  - [ ] Guard (plain `it`): `BAND=1 bash scripts/gate-release.sh 1.32.0` counts identical (no ranking change).
+  - [x] **#110, the same with a federated source:** a source's index under the primary's `sources/` dir is also self-ignoring.
+  - [x] **#106 reindex:** the `--reindex` summary on a fixture with 1 `generated: true` doc, 1 `path_class.exclude` doc and 1 `results.exclude` doc prints one line per reason with counts, e.g. `not searchable: 3 (generated 1, path_class.exclude 1, results.exclude 1)`.
+  - [x] **#106 `--stats`:** prints the same line. `--stats --verbose` lists each path with its reason.
+  - [x] **#106 `get_stats`:** gains `unsearchable: {generated, exclude, resultsExclude}` counts. Paths are omitted (cap) or listed: decide and record. `test/regression/tool-outputs.test.ts` is updated deliberately.
+  - [x] **#106 lint:** a `generated: true` doc that also has `purpose`, `symptoms` or `keywords` gets one warning (rule name e.g. `generated_but_findable`) naming the field. A `generated: true` doc without them gets none (generated hubs stay quiet).
+  - [x] Guard (plain `it`): the gate itself is a 6-minute script, not a vitest case, so it runs in Phase 8 (this phase changes no `src/`, so ranking is untouched by construction). The plain-`it` guards in the test file pin that `--stats` keeps its four lines, `get_stats` keeps its fields, `search_hybrid` content[0] stays a JSON array without the unsearchable docs, and a generated hub without fields gets no lint warning.
 - [ ] Phase 3: #110 fix
   - [ ] Wherever an index dir is created, write `<index dir>/.gitignore` containing `*` if absent. That covers `context.ts:166-167` (`mkdir(indexPath)`), source index dirs (`src/mcp/sources.ts` `sourceIndexPath`), and the CLI `--reindex` path. This is the issue's own fallback, and it makes the dir ignore itself whatever the repo's `.gitignore` says. Never write a `.gitignore` anywhere else in the notes tree.
   - [ ] Keep read-only telemetry in the index dir (`context.ts:758` `telemetryDir`). Don't move it to a user cache: `readSelectionLog` / usage-boost read it there, and the dir is derived state, now self-ignored. Record the decision.
@@ -88,13 +88,14 @@ The docs written here point at those issues and do not promise the setting.
 - Self-ignoring index dir (`.gitignore` = `*`) rather than moving telemetry to a user cache: one write, covers the index files too, keeps usage-boost's reader unchanged.
 - One release for all three plans (orchestrator, 2026-12-03), reading the user's "we will publish the release after the last one": **1.33.0**, published after `vault-docs-federation` merges. Main stays at 1.32.0 until then, because `claude plugin update` reads the marketplace version from main: `docs-tree-hygiene` and `ranking-limit-and-diversity` write CHANGELOG entries under `## [Unreleased]`, and `vault-docs-federation` Phase 6 bumps all five fields and turns `[Unreleased]` into 1.33.0. Every gate compares against 1.32.0, the last published release, passed explicitly.
 - Issue comments deferred to the single release comment (orchestrator, 2026-12-03): it carries the verification results, the #110 questions for the reporter, and the note that the tester must measure with `usage_boost.enabled: false` until 1.33.0 is installed.
+- `get_stats.unsearchable` carries counts only (decided Phase 2): paths come from `--stats --verbose`, so the MCP payload stays small and fixed-shape. Lint rule name `generated_but_findable`, severity `warn`.
 - #108's corpus-stats setting goes to `ranking-limit-and-diversity`, because it changes BM25 scoring and needs the gate. Only its docs half ships here.
 
 ## Errors Encountered
-(none yet)
+- Phase 2 validation: `test/retrieval-eval/two-part-fixture.test.ts` R91-A (search_hybrid and cli) fails on this machine (rank 2, expected 1). Not caused by this branch: Phase 2 changes no `src/`, and it fails identically at 789a648 (the 1.31.1 release commit, built in a throwaway worktree) and when run alone, 4 of 4 runs. Suspect environment drift (`~/.semantic-sidekick/models/sentence-transformers--all-MiniLM-L6-v2` was rewritten 2026-12-03 13:32; the test's own comment calls the window narrow). Must be resolved or explained before Phase 8's no-slippage table.
 
 ## Status
-**Phase 2** next: acceptance tests. Phase 1 done (branch cut, plan committed, gaps-facets archived).
+**Phase 3** next: #110 fix. Phases 1-2 done. Phase 2: `test/integration/docs-tree-hygiene.test.ts`, 8 `it.fails` (stdio, federated, reindex, `--stats`, `get_stats`, 3 lint triggers) and 4 plain guards; each `it.fails` was checked to fail on its own assertion.
 
 ---
 

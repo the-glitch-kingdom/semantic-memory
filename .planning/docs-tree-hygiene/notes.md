@@ -59,3 +59,6 @@
 ## Append-Only Log
 ### 2026-12-03
 - Investigated all 7 open issues; this plan takes #110, #106, #108 (docs), #109. Repro script saved in repro/r110.mjs (temp tree under os.tmpdir).
+
+## Eval results: Phase 2
+Test-only phase, no ranking measured. Full validation: lint, build, `npm test` (165 files, 1359 passed, 8 expected fail) green; `npm run eval` 281 passed, 6 expected fail, 2 failed: two-part-fixture R91-A (search_hybrid, cli), rank 2 vs 1. Same failure at 789a648 in a worktree and alone: pre-existing on this machine, see plan Errors Encountered. Phase 8 must re-check it before the no-slippage claim.
