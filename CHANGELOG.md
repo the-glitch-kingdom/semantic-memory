@@ -2,6 +2,25 @@
 
 All notable changes to semantic-memory (formerly semantic-sidekick) will be documented here.
 
+## [Unreleased]
+
+Issues #110, #106, #108, #109 (docs-tree hygiene). Ships as 1.33.0.
+
+### Fixed
+
+- #110: the index dir (`.semantic-sidekick-index/`) now writes its own `.gitignore` (`*`) on first use, so a read-only server on a git docs tree no longer leaves an untracked folder. An existing older index dir gains the file on the next start.
+
+### Added
+
+- #110: healthcheck `docs_server_writes` (warn) flags a docs-tree server without `--read-only`, and a legacy `<notes>/.claude/.semantic-memory/selection.jsonl` under a `--read-only` entry. It deletes nothing.
+- #106: `--reindex` and `--stats` print a `not searchable: N (...)` line; `--stats --verbose` lists each path and reason; `get_stats.unsearchable` carries the counts (omitted when all 0); lint rule `generated_but_findable` (warn) flags a `generated: true` doc that still has purpose, symptoms or keywords.
+
+### Documentation
+
+- #108, #109: how `path_class` and `load_priority` multipliers interact with BM25 stats and the candidate pool, and a recipe for a reference tree that mirrors the code.
+
+Ranking is unchanged by this plan.
+
 ## [1.32.0] - 2026-11-14 — gaps facets
 
 Issue #101. Details: `.documentation/changelog/v1-32-0-gaps-facets.md`.

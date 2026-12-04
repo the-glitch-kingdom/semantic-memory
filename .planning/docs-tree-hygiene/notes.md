@@ -71,3 +71,6 @@ No ranking code touched (reporting only; `isSearchableDoc` unchanged). No eval n
 
 ## Eval results: Phase 5
 Docs only (no src/, no ranking change); no numbers measured. #108's -2 @1 / -1 @3 over 155 questions quoted from the report, unattributed.
+
+## Eval results: Phase 6
+No ranking numbers measured: CHANGELOG-only phase (no src changes, no version bump).
