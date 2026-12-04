@@ -643,6 +643,7 @@ program
   .requiredOption("--notes <path>", "Markdown notes folder (required), e.g. .documentation")
   .option("--reindex", "Force full reindex and exit")
   .option("--stats", "Show vault statistics and exit")
+  .option("--verbose", "With --stats: list each document search can never return, with its reason")
   .option("--wait-for-ready", "Block startup until index is fully built before serving (default: index in background; tools return 'Indexing in progress' until ready)")
   .option("--read-only", "Suppress write tools (create_note, update_note, delete_note, move_note, update_frontmatter, manage_tags, rename_tag, log_event, ...) — use for shared docs vaults owned by another tool")
   .option("--model <name>", "Embedding model to use (default: all-MiniLM-L6-v2, fast; use nomic-ai/nomic-embed-text-v1.5 for higher quality)")
@@ -672,12 +673,17 @@ program
       console.log(`Chunks: ${docs.reduce((n: number, d: any) => n + d.chunks.length, 0)}`);
       console.log(`Wikilinks: ${docs.reduce((n: number, d: any) => n + d.wikilinks.length, 0)}`);
       console.log(`Tags: ${new Set(docs.flatMap((d: any) => d.tags)).size} unique`);
+      const { listUnsearchable, loadPathClassConfig, unsearchableLine } = await import("../core/path-class.js");
+      const { items, counts } = listUnsearchable(docs, loadPathClassConfig(notesPath));
+      const line = unsearchableLine(counts);
+      if (line) console.log(line);
+      if (opts.verbose) for (const i of items) console.log(`  ${i.path}  ${i.reason}`);
       process.exit(0);
     }
 
     if (opts.reindex) {
       const { createServer } = await import("../mcp/server.js");
-      await createServer(notesPath, {
+      const server = await createServer(notesPath, {
         waitForReady: true,
         forceReindex: true,
         model: opts.model,
@@ -692,6 +698,9 @@ program
       });
       process.stderr.write("\n");
       console.log("Reindex complete.");
+      const { unsearchableLine } = await import("../core/path-class.js");
+      const line = unsearchableLine(server.unsearchable().counts);
+      if (line) console.log(line);
       process.exit(0);
     }
 

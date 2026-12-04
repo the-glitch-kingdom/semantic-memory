@@ -57,6 +57,35 @@ export function isExcludedPath(path: string, config: PathClassConfig): boolean {
 export const isSearchableDoc = (d: { path: string; generated?: boolean }, config: PathClassConfig): boolean =>
   !d.generated && !isExcludedPath(d.path, config) && !config.resultsExclude.some((g) => minimatch(d.path, g, MM));
 
+export type UnsearchableReason = "generated" | "path_class.exclude" | "results.exclude";
+
+/** Why a search can never return the doc, or null. Same tests as `isSearchableDoc`; precedence generated > exclude > results.exclude. */
+export function unsearchableReason(d: { path: string; generated?: boolean }, config: PathClassConfig): UnsearchableReason | null {
+  if (d.generated) return "generated";
+  if (isExcludedPath(d.path, config)) return "path_class.exclude";
+  return config.resultsExclude.some((g) => minimatch(d.path, g, MM)) ? "results.exclude" : null;
+}
+
+/** Every doc search can never return, with its reason, and the counts per reason (`get_stats.unsearchable`). */
+export function listUnsearchable(docs: { path: string; generated?: boolean }[], config: PathClassConfig) {
+  const items: { path: string; reason: UnsearchableReason }[] = [];
+  const counts = { generated: 0, exclude: 0, resultsExclude: 0 };
+  for (const d of docs) {
+    const reason = unsearchableReason(d, config);
+    if (!reason) continue;
+    items.push({ path: d.path, reason });
+    counts[reason === "generated" ? "generated" : reason === "path_class.exclude" ? "exclude" : "resultsExclude"]++;
+  }
+  return { items, counts };
+}
+
+/** `not searchable: 3 (generated 1, path_class.exclude 1, results.exclude 1)`; null when every doc is searchable. */
+export function unsearchableLine(counts: { generated: number; exclude: number; resultsExclude: number }): string | null {
+  const parts = [["generated", counts.generated], ["path_class.exclude", counts.exclude], ["results.exclude", counts.resultsExclude]].filter(([, n]) => n);
+  const total = counts.generated + counts.exclude + counts.resultsExclude;
+  return total ? `not searchable: ${total} (${parts.map(([k, n]) => `${k} ${n}`).join(", ")})` : null;
+}
+
 /** The globs whose docs are kept out of the index (graph-only nodes): what `isExcludedPath` tests. */
 export const indexExclude = (config: PathClassConfig): string[] => (config.enabled ? config.exclude : []);
 

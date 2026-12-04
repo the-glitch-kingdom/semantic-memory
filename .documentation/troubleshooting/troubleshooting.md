@@ -137,6 +137,18 @@ load_priority: 9
 - **Check:** `get_stats` `codeGraph.behind_head` and `files_changed_since`.
 - **Fix:** `npx hewtd index` (writes the export at HEAD; semantic-memory never does). Then the finding clears and `stale` goes away. See [code-graph](../architecture/code-graph.md).
 
+## v1.33.0 docs-tree hygiene (issues #110, #106)
+
+### Searching left the docs tree dirty (`.semantic-sidekick-index/` or `selection.jsonl` untracked or modified)
+- **Cause:** the index folder had no `.gitignore` before 1.33, or a server without `--read-only` writes `.claude/.semantic-memory/selection.jsonl` into the tree.
+- **Check:** `semantic-memory healthcheck` and look for `docs_server_writes`.
+- **Fix:** update to 1.33 (the index folder then ignores itself on the next start); add `--read-only` to the docs server's `.mcp.json` entry; if git tracks a legacy log, `git rm --cached <path>` (the healthcheck prints it). Nothing is deleted for you.
+
+### A doc never shows up in search
+- **Cause:** it is not searchable by design: `generated: true`, `path_class.exclude` or `results.exclude`.
+- **Check:** `semantic-memory --notes <tree> --stats --verbose` lists each such doc with its reason; `--reindex` and `get_stats.unsearchable` give the counts. Lint warns `generated_but_findable` when a `generated: true` doc still has `purpose`, `symptoms` or `keywords`.
+- **Fix:** remove `generated: true` (or the exclude glob) from a doc meant to be found. See [the fact](../knowledge-base/facts/generated-true-silently-removes-a-doc-from-search.md).
+
 ## v1.1+ session issues
 
 ### `session_finish` refuses with "no verification commands recorded"

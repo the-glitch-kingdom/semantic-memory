@@ -22,6 +22,7 @@ export interface LintReport {
     decay_candidates: LintFinding[];
     alias_conflicts: LintFinding[];
     decoys: LintFinding[];
+    generated_but_findable: LintFinding[];
     /** only present when the opt-in secrets check ran */
     secrets?: LintFinding[];
     /** only present when the opt-in skills check ran */
@@ -129,6 +130,7 @@ export async function lintVault(
       findings.push(...validateNote(rel, raw, schema, { todayIso: opts.todayIso }));
     }
     findings.push(...findBrokenLinks(rel, raw, knownNames));
+    findings.push(...findGeneratedButFindable(rel, raw));
     if (codeRoot) findings.push(...findCodeSymbolDrift(rel, raw, codeRoot));
     if (opts.checkSecrets) {
       for (const s of findSecrets(raw)) {
@@ -180,6 +182,7 @@ export async function lintVault(
     decay_candidates: findings.filter((f) => f.rule === "decay_candidates"),
     alias_conflicts: findings.filter((f) => f.rule === "alias_conflicts"),
     decoys: findings.filter((f) => f.rule === "decoys"),
+    generated_but_findable: findings.filter((f) => f.rule === "generated_but_findable"),
     ...(opts.checkSecrets ? { secrets: findings.filter((f) => f.rule === "secrets") } : {}),
     ...(opts.checkSkills ? { skills: findings.filter((f) => f.rule === "skills") } : {}),
   };
@@ -192,6 +195,24 @@ export async function lintVault(
     byRule,
     counts: { errors, warnings, filesLinted: files.length, noLastVerified },
   };
+}
+
+/** `generated: true` removes a doc from search, so a purpose / symptoms / keywords block on it is written for a search that never comes (#106). */
+function findGeneratedButFindable(rel: string, raw: string): LintFinding[] {
+  let fm: Record<string, unknown>;
+  try {
+    fm = matter(raw).data;
+  } catch {
+    return [];
+  }
+  if (fm.generated !== true) return [];
+  const fields = ["purpose", "symptoms", "keywords"].filter((k) => fm[k] != null && fm[k] !== "" && !(Array.isArray(fm[k]) && fm[k].length === 0));
+  return fields.map((f) => ({
+    path: rel,
+    rule: "generated_but_findable",
+    severity: "warn" as const,
+    message: `generated: true removes this doc from search, but it has ${f}; drop generated: true to make it findable, or drop ${f}`,
+  }));
 }
 
 /**

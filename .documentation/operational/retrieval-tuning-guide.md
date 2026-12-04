@@ -200,6 +200,17 @@ Grounding ranks by dead refs only (`drift_penalty` 1); `drift_penalty: 0.97` or 
 
 Before changing any setting, run `semantic-memory eval` on a blind set and read the Diagnosis section ([eval guide](./retrieval-eval-guide.md#operating-targets-and-blind-sets-v1310), [measure and tune](../../docs/measure-and-tune.md)). Tune only for `ranking` misses, on the train split. `coverage` misses are missing docs (`--gaps-out`, `/reconcile --gaps`), and `grounding` misses are unverified or stale docs (`/reconcile --changed`); no ranking setting fixes either.
 
+## Adding a reference tree that mirrors the code (#109)
+
+A folder of per-file or per-module notes that mirrors the source can crowd out the guides people actually need. To add one:
+
+1. Run `semantic-memory eval` on your sets with a cold build before adding the folder, and keep the numbers.
+2. Add a `path_class` rule for the folder with `multiplier` about `0.8` (see [configuration reference](../reference/configuration-reference.md#path_class-vaultschemayml---v14)), rebuild cold, and re-run the same sets.
+3. Expect roughly half of the guide-caused losses back, not all: a multiplier scales scores after retrieval, so the folder still counts in BM25 statistics and still takes candidate-pool slots. In the report behind this recipe (155 questions), the folder cost 2 questions at @1 and 1 at @3.
+4. If the folder must never be returned, use `path_class.exclude` or `generated: true` instead: those docs are not searchable at all.
+
+Per-note crowding (several small notes on one topic filling the top results) is not fixed by `path_class`, and merging notes does not fix it either. That is tracked in #111.
+
 ## See also
 
 - [Retrieval eval guide](./retrieval-eval-guide.md)

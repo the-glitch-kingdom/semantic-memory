@@ -4,15 +4,17 @@ tier: fact
 domains:
   - troubleshooting
 status: active
-last_updated: '2026-11-07'
+last_updated: '2026-12-04'
 id: read-only-server-selection-log-location
 confidence: high
-last_verified: '2026-11-07'
+last_verified: '2026-12-04'
 verify_command: grep -n "indexSelectionLogPath" src/core/telemetry.ts
 provenance:
   - 'https://github.com/the-glitch-kingdom/semantic-memory/issues/59'
 sources:
   - src/core/telemetry.ts
+  - src/core/index-store.ts
+  - src/core/healthcheck.ts
 tags:
   - gotcha
   - telemetry
@@ -25,7 +27,7 @@ invalidated_by:
 # A read-only server writes selection.jsonl under the index folder
 
 ## Claim
-A server started with `--read-only` logs to `<vault>/.semantic-sidekick-index/selection.jsonl`, not `.claude/.semantic-memory/selection.jsonl`, so the notes tree stays clean. `readSelectionLog` reads both. The usage log (`usage.jsonl`) is separate and always under `<repo>/.claude/.semantic-memory/`.
+A server started with `--read-only` logs to `<vault>/.semantic-sidekick-index/selection.jsonl`, not `.claude/.semantic-memory/selection.jsonl`, so the notes tree stays clean. `readSelectionLog` reads both. Since 1.33 the index folder carries its own `.gitignore` (`*`), so it is never untracked in a git docs tree (#110), and the healthcheck `docs_server_writes` flags a legacy log in the tree. The usage log (`usage.jsonl`) is separate and always under `<repo>/.claude/.semantic-memory/`.
 
 ## Instead
 When `selection-stats` looks empty for a read-only docs server, look under the index folder. Do not copy the file; use `gaps` for the hook's usage log.

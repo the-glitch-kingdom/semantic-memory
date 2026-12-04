@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import { groundDocs, loadCodeData, type CodeData } from "../core/code-graph.js";
@@ -20,7 +20,7 @@ import { gitBlobId, gitBodyDates, gitCommitDates } from "../core/git-dates.js";
 import { pathClassMultiplier, filterPathClass as filterPathClassBy, isExcludedPath, isSearchableDoc, type PathClassConfig } from "../core/path-class.js";
 import { computeUsageBoost, loadUsageBoostConfig, loadCitationCounts, type UsageBoostConfig } from "../core/usage-boost.js";
 import { reconcile, sha256, type Manifest } from "../core/reconcile.js";
-import { commitIndex, filesMatchMeta, ignoreGlobsHash, metaMtime, parserInputs, parserMatches, readMeta } from "../core/index-store.js";
+import { commitIndex, ensureIndexDir, filesMatchMeta, ignoreGlobsHash, metaMtime, parserInputs, parserMatches, readMeta } from "../core/index-store.js";
 import type { IndexedDocument, IndexState } from "../core/types.js";
 
 export interface ServerOptions {
@@ -99,6 +99,7 @@ export interface ServerContext {
   sessions: SessionManager;
 
   getDocuments(): IndexedDocument[];
+  getPathClass(): PathClassConfig;
   getDocByPath(): Map<string, IndexedDocument>;
   /** lowercased paths of the searchable docs, joined: the path half of the presence test */
   searchablePaths(): string;
@@ -164,7 +165,7 @@ export interface ServerContext {
 
 export async function buildContext(notesPath: string, options: ServerOptions = {}): Promise<ServerContext> {
   const indexPath = options.indexPath ?? join(notesPath, ".semantic-sidekick-index");
-  await mkdir(indexPath, { recursive: true });
+  await ensureIndexDir(indexPath);
 
   const rules = { skip: options.skipFiles, keepArchive: options.locked };
   const indexer = new Indexer(notesPath, rules);
@@ -775,6 +776,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     tagManager,
     sessions,
     getDocuments: () => documents,
+    getPathClass: getPathClassConfig,
     getDocByPath: () => docByPath,
     searchablePaths: () => {
       if (searchablePathsFor !== docByPath) {

@@ -3,7 +3,7 @@ title: Operational Registry
 tier: reference
 domains: [operational]
 status: active
-last_updated: '2026-11-15'
+last_updated: '2026-12-04'
 version: '1.0.0'
 generated: true
 purpose: Quick reference for operational documentation
@@ -62,4 +62,4 @@ purpose: Quick reference for operational documentation
 
 ---
 
-*Last updated: 2026-11-15*
+*Last updated: 2026-12-04*

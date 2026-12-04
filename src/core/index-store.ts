@@ -131,6 +131,15 @@ export async function withLock(indexPath: string, fn: () => Promise<void>): Prom
 }
 
 /**
+ * Create the index dir and make it ignore itself (`*`), so a git-tracked docs tree stays clean whatever its own
+ * .gitignore says (#110). Never overwrites an existing file; a failed write (read-only fs) is not an error.
+ */
+export async function ensureIndexDir(indexPath: string): Promise<void> {
+  await mkdir(indexPath, { recursive: true });
+  await writeFile(join(indexPath, ".gitignore"), "*\n", { flag: "wx" }).catch(() => {});
+}
+
+/**
  * Commit a new generation: `write(stageDir)` produces the commit files in a staging dir, then (under the
  * lock) each is renamed into place and meta.json goes last. Returns the new meta, or null when the lock is
  * busy or another process committed since `expectedGeneration` (the caller reloads instead of overwriting).
@@ -142,6 +151,7 @@ export async function commitIndex(
   write: (stageDir: string) => Promise<void>
 ): Promise<IndexMeta | null> {
   const stage = join(indexPath, `.stage-${process.pid}-${Math.random().toString(36).slice(2)}`);
+  await ensureIndexDir(indexPath);
   await mkdir(stage, { recursive: true });
   let result: IndexMeta | null = null;
   try {

@@ -9,6 +9,8 @@ import {
   DEFAULT_PATH_CLASS_CONFIG,
   filterPathClass,
   indexExclude,
+  listUnsearchable,
+  unsearchableLine,
   type PathClassConfig,
 } from "../../src/core/path-class.js";
 
@@ -111,5 +113,29 @@ describe("results.exclude", () => {
   it("indexExclude is empty when path_class is disabled", () => {
     expect(indexExclude(DEFAULT_PATH_CLASS_CONFIG)).toEqual(["**/archive/**"]);
     expect(indexExclude({ ...DEFAULT_PATH_CLASS_CONFIG, enabled: false })).toEqual([]);
+  });
+});
+
+describe("unsearchable docs (#106)", () => {
+  const cfg: PathClassConfig = { ...DEFAULT_PATH_CLASS_CONFIG, exclude: ["x/**"], resultsExclude: ["r/**"] };
+  const docs = [
+    { path: "a.md" },
+    { path: "g.md", generated: true },
+    { path: "x/g.md", generated: true }, // generated wins over exclude
+    { path: "x/b.md" },
+    { path: "r/c.md" },
+  ];
+
+  it("counts by reason with precedence generated > exclude > results.exclude", () => {
+    const { items, counts } = listUnsearchable(docs, cfg);
+    expect(counts).toEqual({ generated: 2, exclude: 1, resultsExclude: 1 });
+    expect(items.map((i) => i.path)).toEqual(["g.md", "x/g.md", "x/b.md", "r/c.md"]);
+    expect(unsearchableLine(counts)).toBe("not searchable: 4 (generated 2, path_class.exclude 1, results.exclude 1)");
+  });
+
+  it("is empty for an empty vault, and path_class disabled drops only the exclude reason", () => {
+    expect(listUnsearchable([], cfg).items).toEqual([]);
+    expect(unsearchableLine({ generated: 0, exclude: 0, resultsExclude: 0 })).toBeNull();
+    expect(listUnsearchable(docs, { ...cfg, enabled: false }).counts).toEqual({ generated: 2, exclude: 0, resultsExclude: 1 });
   });
 });

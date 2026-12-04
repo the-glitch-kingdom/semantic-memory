@@ -121,6 +121,8 @@ export interface VaultStats {
   codeGraph?: { source: "export" | "fallback" | "none"; loadMs: number };
   /** share of searchable notes carrying each indexed frontmatter field (index_fields.lexical) */
   fieldCoverage?: { docs: number; fields: Record<string, number> };
+  /** docs search can never return, by reason: `generated: true`, `path_class.exclude`, `results.exclude`; absent when none (paths: `--stats --verbose`) */
+  unsearchable?: { generated: number; exclude: number; resultsExclude: number };
   indexState: IndexState;
   indexProgress?: { embedded: number; total: number };
 }

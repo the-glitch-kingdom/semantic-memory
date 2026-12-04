@@ -1,3 +1,4 @@
+import { listUnsearchable } from "../core/path-class.js";
 import { relative } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -91,7 +92,7 @@ export async function createServer(notesPath: string, options: ServerOptions = {
   }
 
   // startServer flushes a pending debounced save on the way out
-  return Object.assign(server, { flushIndex: () => ctx.flushIndex() });
+  return Object.assign(server, { flushIndex: () => ctx.flushIndex(), unsearchable: () => listUnsearchable(ctx.getDocuments(), ctx.getPathClass()) });
 }
 
 // Claude Code loads server instructions at session start even while the tools are deferred (v1.7.2)
