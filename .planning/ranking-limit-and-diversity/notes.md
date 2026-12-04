@@ -74,3 +74,13 @@ Method: a throwaway docs-only copy of `.documentation` (plus long-section and mu
 - Default off: `BAND=1 bash scripts/gate-release.sh 1.32.0` after the tail-trigger change: PASS, every row identical to 1.32.0 (hyb@1 90/139, hyb@3 115, multi 19/28/31, dom 34; export 92/139, dom 29; mcp vs cli 0 of 186). p95 12-15 ms.
 - Slot effect (plan asks Phase 5 to record it for #111): not separated here; collapse acts after the pool and does not return slots to it.
 - Full validation (once): lint, build, `npm test` 1386 passed / 1 skipped; `npm run eval` 281 passed, 6 expected fail, real-corpus-eval beforeAll timed out at 600 s under host load (same as Phase 3a); alone it passes (16 passed, 1 expected fail).
+
+## Eval results: Phase 5
+
+Fixture: multi-hub plus 4000 table rows, rule `tables/** 0.7`, 12 unrelated queries, top 3 (limit 3) and non-table top 3 (limit 8, tables filtered). Arms: base (no folder), tables (rule only), flagged (`corpus_stats: false`), statsOnly (`results.exclude: tables/**`: folder in the statistics, never returned), slotsOnly (flag + `results.exclude`).
+- Top 3 as returned, tables vs base: 3 of 12 move. "schema registry compatibility mode" and "which environments exist": tables themselves take ranks 2-3 in tables AND flagged arms; statsOnly equals base. That is content matching (rows reuse the tree's words), not statistics. "single sign on setup": a statistics move (statsOnly moves the same as tables; flagged equals base).
+- Mechanism: statistics explain 1 of 3; slots explain 0 (the flagged arm keeps the tables in the pools and equals base on the non-table docs). So no change to where `path_class` applies (still after pool truncation). #111 slot question: not measured separately; diversity collapse acts after the pool.
+- After the flag: non-table top 3 equals base for 12 of 12 (was 1 of 12 moved). Table query returns a table. Test expectation changed from raw top 3 to non-table top 3 for this reason (Phase 2's expectation assumed all 3 moves were statistics).
+- Release gate, fresh `BAND=1 gate-release.sh 1.32.0`: PASS, every count identical to 1.32.0 (no-export hyb@1 90, @3 115, sem@1 76, multi 19/28/31, dom 34, neg 43/47; export 92/115/79, 20/28/32, dom 29). p95 25-33 ms both. Default (flag absent) is byte-identical by construction.
+- Not measured: the flag on the real corpus (no table-like folder there; the issue's 155-question tree is not available).
+- Validation once: lint, build, `npm test` (1390 passed; stdin-eof load flake passed alone), `npm run eval` (298 passed, 6 expected fail).

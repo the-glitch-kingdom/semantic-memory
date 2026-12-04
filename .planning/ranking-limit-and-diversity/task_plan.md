@@ -42,12 +42,12 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
   - [x] The step runs where `fold` runs, on the limit-independent ranked list, in every arm (MCP section and doc granularity, CLI, each federated source before merge), so it cannot reintroduce #107. Done in `shape` (MCP, per source before merge) and the CLI twin; the tail trigger now counts the page after fold and collapse. MMR not built.
   - [x] Which doc owns a collapsed group: the higher-ranked one by default. Optionally prefer the longer or more-linked doc as "canonical"; measure, don't assume. Higher-ranked owns: the 4 notes collapse into the best-ranked note, the canonical keeps its own slot (collapsed notes are in that note's `also_in`, not the canonical's). Longer-doc preference not built.
   - [x] Gate: held-out sets and real-corpus eval with it on. If it passes (no @1/@3 loss, dominance not up), record that; it still ships opt-in in 1.33.0 (orchestrator, 2026-12-03) (defaulting it on is a later decision). Numbers: notes.md "Eval results: Phase 4". The gate is NOT clean: multi-hub held-out loses 1 at @3. Either way it ships opt-in, like `lexical_agreement`.
-- [ ] Phase 5: #108: `corpus_stats: false` on a `path_class` rule
-  - [ ] **First, find the mechanism on the fixture.** Down-weighted docs move other docs two ways: they shift corpus statistics (idf, avgLen), and they take candidate-pool slots, since `adjust` runs after `vectorIndex.search(…, pool)` and `bm25.search(…, pool)`. Measure each: (1) statistics only: build BM25 with the folder's chunks in the statistics but never returned; (2) slots only: return the folder but compute the statistics without it. Build `corpus_stats` only if (1) explains the losses; if (2) does, the fix is to apply `path_class` before pool truncation. The same slot effect may bear on #111: record it.
-  - [ ] `PathClassRule` gains `corpus_stats?: boolean` (`src/core/path-class.ts:19-22`, loader). `Bm25Index.addDoc` takes a `stats` flag: such a doc's chunks don't count in `df`, `chunkCount` or `totalLen` (`src/core/bm25.ts` ~95-125, and `removeDoc`). They are still scored, with the corpus idf (unseen terms use df 0 → max idf; decide whether to floor it, and test). `presenceDf` / `has` are unchanged (the doc is still searchable).
-  - [ ] `bm25SelfTop` is computed from the statistics docs only. The cached `meta.bm25SelfTop` is invalidated when the flag set changes: add the flagged globs to `parserInputs` (`src/core/index-store.ts:34`) or to the self-top cache key; decide and test.
-  - [ ] Apply in all three BM25 build sites: server context, CLI `openSearch` (`src/cli/search.ts` ~142) and federated sources.
-  - [ ] Measure on the fixture and the real corpus. Default unchanged (flag absent = today).
+- [x] Phase 5: #108: `corpus_stats: false` on a `path_class` rule
+  - [x] **First, find the mechanism on the fixture.** Down-weighted docs move other docs two ways: they shift corpus statistics (idf, avgLen), and they take candidate-pool slots, since `adjust` runs after `vectorIndex.search(…, pool)` and `bm25.search(…, pool)`. Measure each (done: notes.md "Eval results: Phase 5"; statistics explain 1 of the 3 moves, table content matching explains 2, slots none): (1) statistics only: build BM25 with the folder's chunks in the statistics but never returned; (2) slots only: return the folder but compute the statistics without it. Build `corpus_stats` only if (1) explains the losses; if (2) does, the fix is to apply `path_class` before pool truncation. The same slot effect may bear on #111: record it.
+  - [x] `PathClassRule` gains `corpus_stats?: boolean` (`src/core/path-class.ts:19-22`, loader). `Bm25Index.addDoc` takes a `stats` flag: such a doc's chunks don't count in `df`, `chunkCount` or `totalLen` (`src/core/bm25.ts` ~95-125, and `removeDoc`). They are still scored, with the corpus idf (unseen terms use df 0 → max idf; decide whether to floor it, and test). `presenceDf` / `has` are unchanged (the doc is still searchable).
+  - [x] `bm25SelfTop` is computed from the statistics docs only. The cached `meta.bm25SelfTop` is invalidated when the flag set changes: add the flagged globs to `parserInputs` (`src/core/index-store.ts:34`) or to the self-top cache key; decide and test.
+  - [x] Apply in all three BM25 build sites: server context, CLI `openSearch` (`src/cli/search.ts` ~142) and federated sources.
+  - [x] Measure on the fixture and the real corpus. Default unchanged (flag absent = today).
 - [ ] Phase 6: Release prep: NO version bump (orchestrator, 2026-12-03); all five version fields stay 1.32.0 (`vault-docs-federation` bumps). Entries go under CHANGELOG `## [Unreleased]`.
 - [ ] Phase 7: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [ ] `repro/r107.mjs` is folded into the Phase 2 test or deleted; abandoned pool/MMR variants removed.
@@ -106,6 +106,11 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
 - Phase 3 first design (head 8 + tail from pool 90) dropped before commit: fold runs after the cut and could pull the pool-24 ranks 9+ into the page at k<=8, breaking the prefix. Final: head = the whole pool-24 list, tail only when the head has fewer docs than `limit`.
 - search_semantic's head is 7 docs on the first failing query (24 chunks fold to 7 docs), so a fixed `limit > 8` trigger broke the prefix; the trigger is `head.length < limit`.
 
+## Phase 5 decisions
+- Mechanism: of the 3 Phase 2 moves, 1 is a statistics move and 2 are tables legitimately matching (the generated rows reuse the tree's words). A rule with `results.exclude` (statistics kept, never returned) reproduces the statistics move and not the other 2; the flag fixes it with the tables still taking pool slots, so slots are not a mechanism here and `path_class` stays after pool truncation. The test now compares the top 3 non-table docs (limit 8, tables filtered), which isolates statistics.
+- Stats-less docs are scored with the corpus idf; a term only they hold has df 0 (idf at its maximum), kept as a query term through a separate `statlessDf`. No idf floor: the maximum is log(2N+1), bounded. `cover()` ignores such terms (it reads the statistics df).
+- The flag set is in `parserInputs`, so a toggle re-parses and drops the cached `bm25SelfTop`; `bm25SelfTop` samples only docs in the statistics.
+
 ## Phase 4 decisions
 - Collapse (a), higher-ranked owns, greedy in rank order. `VectorIndex.bestChunkCosine` compares the two docs' best body chunks for the query. Threshold 0.8 chosen on train splits and the crowding fixture only: 0.85 leaves the fixture's canonical at #4; 0.75 and below lose train answers (multi-hub train @3 -1 at 0.75, -2 at 0.7; real train sem@3 -1).
 - The Phase 3 tail trigger (`head.length < limit`) broke the prefix once collapse shrank the page (crowding fixture, k=8 vs 30): it now counts docs after fold and collapse. This also covers the fold corner noted in Phase 3.
@@ -119,7 +124,7 @@ Ships in the single **1.33.0** release with `docs-tree-hygiene` and `vault-docs-
 - `telemetry: false` now also turns the usage boost off in `buildContext` (it only skipped logging before). Federated source contexts pass `telemetry: false`, so a source's own old log no longer boosts its hits (sources never wrote a log; effect only where a legacy log pre-exists). Held-out gate for correlated-only: Phase 8 fresh gate/no-slippage (eval corpora have no selection log).
 
 ## Status
-**Phase 4** done (`ranking.diversity`, opt-in, threshold 0.8, collapse into `also_in`). Next: Phase 5.
+**Phase 5** done (`path_class[].corpus_stats: false`). Next: Phase 6 (release prep, no bump).
 
 ---
 

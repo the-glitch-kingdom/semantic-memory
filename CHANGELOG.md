@@ -19,6 +19,8 @@ Issues #110, #106, #108, #109 (docs-tree hygiene). Ships as 1.33.0. Details: `.d
 
 - #111: opt-in `ranking.diversity` in `vault.schema.yml` (`enabled: true`, `threshold`, default 0.8, off by default). A result whose best chunk is at least `threshold` cosine to a higher kept result folds into that result's `also_in`, so several same-topic notes no longer push the canonical doc out of the top 3. Runs after `fold` in every search arm and each federated source; the page is topped up from the tail when it comes up short after fold and collapse, so the limit-independence above holds with it on.
 
+- #108: opt-in `corpus_stats: false` on a `path_class` rule keeps the folder searchable but out of the BM25 corpus statistics (df, chunk count, mean length), so a large generated-table folder no longer shifts unrelated keyword scores. A term only that folder holds scores with the highest idf. Off unless set; the flag set is part of the parser inputs, so toggling it re-parses.
+
 ### Changed
 
 - #107: a search is limit-independent up to 30. The first docs always come from the fixed 24-candidate pool (so a limit up to 8 ranks as before); a limit the head cannot fill appends the docs of a fixed 90-candidate pool the head lacks, scaled to score below it. `search(q, k)` is the first k of `search(q, 30)` for `search_hybrid`, `search_semantic` and CLI `search`, reranker and federation included. Past 30 results the guarantee stops. The default limit (10) no longer widens the pool.

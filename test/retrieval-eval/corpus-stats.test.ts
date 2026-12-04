@@ -46,6 +46,13 @@ const RULE = (flag: string) => `path_class:\n  rules:\n    - {glob: "tables/**",
 describe("corpus statistics (#108)", () => {
   const envs: Record<string, Awaited<ReturnType<typeof startEval>>> = {};
   const top3 = async (arm: string, q: string) => ((await envs[arm].call("search_hybrid", { query: q, limit: 3 })).parsed as { path: string }[]).map((h) => h.path);
+  /**
+   * The top 3 non-table docs. The tables reuse the tree's words, so some of them legitimately rank in a query's top 3: that is a table matching, not a statistics
+   * shift (a rule with `results.exclude` instead, which keeps the statistics, moves nothing there). Counting only the other docs isolates the statistics.
+   * Mechanism check (Phase 5): 1 of the 3 moved queries is a statistics move ("single sign on setup", equal with the folder in the statistics but never returned); 2 are table matches.
+   */
+  const plain3 = async (arm: string, q: string) =>
+    ((await envs[arm].call("search_hybrid", { query: q, limit: 8 })).parsed as { path: string }[]).map((h) => h.path).filter((p) => !p.startsWith("tables/")).slice(0, 3);
 
   beforeAll(async () => {
     const tree = (schema: string | null, tables: boolean) => async (dir: string) => {
@@ -62,15 +69,15 @@ describe("corpus statistics (#108)", () => {
     await Promise.all(Object.values(envs).map((e) => cleanupTempDir(e.dir)));
   });
 
-  it("today a down-weighted table folder still changes at least one unrelated query's top 3", async () => {
+  it("today a down-weighted table folder still changes at least one unrelated query's top 3 (non-table docs)", async () => {
     const moved: string[] = [];
-    for (const q of UNRELATED) if (JSON.stringify(await top3("tables", q)) !== JSON.stringify(await top3("base", q))) moved.push(q);
+    for (const q of UNRELATED) if (JSON.stringify(await plain3("tables", q)) !== JSON.stringify(await plain3("base", q))) moved.push(q);
     process.stderr.write(`corpus-stats moved: ${moved.length}/${UNRELATED.length} ${JSON.stringify(moved)}\n`);
     expect(moved.length).toBeGreaterThanOrEqual(1);
   });
 
-  it.fails("corpus_stats: false: every unrelated query's top 3 equals the tree without the folder", async () => {
-    for (const q of UNRELATED) expect(await top3("flagged", q), q).toEqual(await top3("base", q));
+  it("corpus_stats: false: every unrelated query's top 3 non-table docs equal the tree without the folder", async () => {
+    for (const q of UNRELATED) expect(await plain3("flagged", q), q).toEqual(await plain3("base", q));
   });
 
   it("the folder stays searchable: a table-specific query returns a table", async () => {

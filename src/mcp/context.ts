@@ -17,7 +17,7 @@ import { FrontmatterManager, TagManager } from "../core/frontmatter.js";
 import { SessionManager, deriveSessionDir } from "../core/session.js";
 import { decayForDoc, groundingBlock, loadDecayConfig, normalizeVerifiedDate, type DecayBlock, type DecayConfig } from "../core/decay.js";
 import { gitBlobId, gitBodyDates, gitCommitDates } from "../core/git-dates.js";
-import { pathClassMultiplier, filterPathClass as filterPathClassBy, isExcludedPath, isSearchableDoc, type PathClassConfig } from "../core/path-class.js";
+import { pathClassMultiplier, filterPathClass as filterPathClassBy, isExcludedPath, isSearchableDoc, inCorpusStats, type PathClassConfig } from "../core/path-class.js";
 import { computeUsageBoost, loadUsageBoostConfig, loadCitationCounts, type UsageBoostConfig } from "../core/usage-boost.js";
 import { reconcile, sha256, type Manifest } from "../core/reconcile.js";
 import { commitIndex, ensureIndexDir, filesMatchMeta, ignoreGlobsHash, metaMtime, parserInputs, parserMatches, readMeta } from "../core/index-store.js";
@@ -317,7 +317,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
   function resetBm25(docs: IndexedDocument[]) {
     selfTopCache = undefined;
     bm25.clear();
-    for (const d of docs) bm25.addDoc(d.path, d.chunks, bm25Fields(d), isSearchableDoc(d, getPathClassConfig()));
+    for (const d of docs) bm25.addDoc(d.path, d.chunks, bm25Fields(d), isSearchableDoc(d, getPathClassConfig()), inCorpusStats(d.path, getPathClassConfig()));
   }
 
   /** Adopt what another process (or an earlier run) committed. False leaves the current state alone. */
@@ -485,7 +485,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     }
     for (const doc of parsed) {
       byPath.set(doc.path, doc);
-      bm25.addDoc(doc.path, doc.chunks, bm25Fields(doc), isSearchableDoc(doc, getPathClassConfig()));
+      bm25.addDoc(doc.path, doc.chunks, bm25Fields(doc), isSearchableDoc(doc, getPathClassConfig()), inCorpusStats(doc.path, getPathClassConfig()));
       const chunks = docChunks(doc);
       vec.addChunks(chunks.map((c) => cache.get(vectorKey(c.text))!), chunks);
     }

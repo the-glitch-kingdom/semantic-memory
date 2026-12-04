@@ -17,7 +17,7 @@ import { fold } from "../core/fold.js";
 import { sectionFields } from "../core/section-fields.js";
 import { excerpt, isWeak, withConfidence } from "../core/confidence.js";
 import { decayForDoc, groundingBlock, loadDecayConfig, type DecayBlock } from "../core/decay.js";
-import { isExcludedPath, isSearchableDoc, loadPathClassConfig, pathClassMultiplier, filterPathClass } from "../core/path-class.js";
+import { inCorpusStats, isExcludedPath, isSearchableDoc, loadPathClassConfig, pathClassMultiplier, filterPathClass } from "../core/path-class.js";
 import { indexRebuilding, parserInputs, readConsistentMeta, readMeta } from "../core/index-store.js";
 import type { IndexedDocument } from "../core/types.js";
 
@@ -140,7 +140,7 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
   const docByPath = new Map(docs.map((d) => [d.path, d]));
   const pathClass = loadPathClassConfig(notesPath);
   const bm25 = new Bm25Index();
-  for (const d of docs) bm25.addDoc(d.path, d.chunks, bm25Fields(d), isSearchableDoc(d, pathClass));
+  for (const d of docs) bm25.addDoc(d.path, d.chunks, bm25Fields(d), isSearchableDoc(d, pathClass), inCorpusStats(d.path, pathClass));
   const ranking = loadRanking(notesPath);
   const decayConfig = loadDecayConfig(notesPath);
   const decayOf = (path: string) => (decayConfig.enabled && docByPath.get(path) ? decayForDoc(docByPath.get(path)!, decayConfig) : { multiplier: 1 });
