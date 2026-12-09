@@ -144,9 +144,12 @@ semantic-memory tools <name>   # show args + examples for one tool
 
 ```bash
 semantic-memory normalize-config [--dry-run]
+semantic-memory normalize-config --to-plugin [--dry-run]
 ```
 
 Rewrites `.mcp.json` entries from the fragile `npx --latest` form to stable `node ./node_modules/...` form. Backs up to `.mcp.json.bak` and verifies the binary starts before committing.
+
+`--to-plugin` (v1.34) moves the project to the plugin's own servers: it removes the `semantic-*` entries that run this package (local, global or npx form, `--read-only` allowed, no other flags) for `./.claude/.vault` or `./.documentation`, backs up to `.mcp.json.bak`, and adds `mcp__plugin_semantic-memory_<vault|docs>__…` twins of the project's permission rules (`.claude/settings.json`, `.claude/settings.local.json`) that named a removed server; the old rules stay. It refuses, writing nothing (exit 1), while any other `semantic-*` entry would remain, because the plugin's servers stand down while one exists. Needs no local install: run it as `node "${CLAUDE_PLUGIN_ROOT}/bin/semantic-memory" normalize-config --to-plugin` or `/normalize-config --to-plugin`.
 
 In v1.1.1+, recognizes both legacy `@theglitchking/semantic-sidekick` and current `@theglitchking/semantic-memory` package paths.
 

@@ -26,7 +26,7 @@ The SessionStart hook (`hooks/vault-context.js`) runs these checks in parallel. 
 
 | Check | What it looks at | When it warns |
 |---|---|---|
-| `mcp_json_entry` | `<project>/.mcp.json` | Present but has no entry whose name starts with `semantic-` (v1.7.2; before, only `semantic-vault`/`semantic-sidekick`/`semantic-memory` counted, so a repo with only `semantic-memory-docs` was flagged). Default names since v1.26.0: `semantic-memory`, `semantic-memory-docs` |
+| `mcp_json_entry` | `<project>/.mcp.json` | Never since v1.34: a `.mcp.json` with no `semantic-*` entry is reported ok, because the plugin's own servers serve that project. Before: warned when present with no `semantic-*` entry |
 | `hook_registration` | `<project>/.claude/settings.json` + the plugin's `hooks/hooks.json` (found via `CLAUDE_PLUGIN_ROOT`, else `installed_plugins.json` under `CLAUDE_CONFIG_DIR` or `~/.claude`, v1.30.1+) | Missing one of `SessionStart` / `UserPromptSubmit` / `Stop` (the opt-in `PostToolUseFailure` is not required) |
 | `hook_double_registration` (v1.3.2+) | `settings.json` × plugin `hooks/hooks.json` | Same event registered in BOTH → each hook fires twice (plugin context only) |
 | `agents_contract` | `<project>/AGENTS.md` | File exists but lacks managed-block markers |
@@ -103,18 +103,11 @@ The SessionStart fast-tier check does NOT use this cache directly — it runs it
 
 ## Per-finding remediation
 
-### `mcp_json_entry` warn
+### `mcp_json_entry`
 
-`.mcp.json` exists but has no semantic-* server entry. The plugin's MCP server isn't reachable. Any `semantic-*` name counts (v1.7.2).
-
-**Fix:**
-```bash
-/normalize-config        # rewrites .mcp.json to the stable form
-```
-or:
-```bash
-/relink                  # re-runs the postinstall that writes .mcp.json
-```
+Up to v1.33 this warned when `.mcp.json` existed with no `semantic-*` entry. Since v1.34 the plugin serves the MCP
+server itself (`plugin:semantic-memory:vault` / `docs`), so no entry is the normal state and the check reports ok.
+If the plugin server shows no tools in `/mcp`, see the troubleshooting entry "Plugin server shows no tools".
 
 ### `hook_double_registration` warn (v1.3.2+)
 
@@ -200,7 +193,7 @@ Most lint findings need **human review** — only you can decide if a stale note
 
 | Finding | Auto-fixed by `--fix`? | Action |
 |---|---|---|
-| `mcp_json_entry` | Yes | reconcile `.mcp.json` (`mcp-reconcile`) |
+| `mcp_json_entry` | No longer flagged (v1.34) | none |
 | `hook_registration` | Yes | re-link skills/hooks (`skill-link`) |
 | `skill_manifest:*` | Yes | re-link skills (`skill-link`) |
 | `index_freshness` | Yes | rebuild the vector index (`reindex`) |

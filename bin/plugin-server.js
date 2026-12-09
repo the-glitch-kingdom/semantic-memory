@@ -12,7 +12,9 @@ import { pluginSources } from "../hooks/reconcile.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-const WAIT_MS = Number(process.env.SEMANTIC_MEMORY_DEPS_WAIT_MS ?? 20_000); // under Claude Code's 30 s connect timeout
+// Claude Code gives up on a server that has not answered initialize after ~5 s (2.1.340: "version negotiation probe
+// timed out"), so a longer install leaves this start on the stub and the next start serves.
+const WAIT_MS = Number(process.env.SEMANTIC_MEMORY_DEPS_WAIT_MS ?? 3_000);
 const STALE_LOCK_MS = 10 * 60_000;
 
 const read = (p) => { try { return readFileSync(p, "utf8"); } catch { return null; } };

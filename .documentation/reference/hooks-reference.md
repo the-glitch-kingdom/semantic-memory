@@ -71,7 +71,7 @@ Composing three SessionStart hooks is safe: Claude Code merges `additionalContex
 
 ### Which notes folders the hooks use (v1.5.2+)
 
-Every `semantic-vault`, `semantic-sidekick` and `semantic-memory` entry in `.mcp.json` with an existing `--notes` folder is searched, in parallel, and the hits are merged by score. When more than one folder was searched, each hit is labelled with its server name (`guides/deploy.md (semantic-sidekick, score: 0.76)`). State and writes (log events, dossiers, session digests, the speaker profile) go to the first entry *without* `--read-only`. `SIDEKICK_VAULT_PATH` replaces the lookup with one writable path. Before 1.5.2, only the first entry was searched, so with an empty vault, docs never appeared.
+Every `semantic-*` entry in `.mcp.json` with an existing `--notes` folder is searched (v1.34: when the project has none, running as the plugin, the plugin's own servers' folders instead: `./.claude/.vault` as `plugin_semantic-memory_vault` and `./.documentation` as `plugin_semantic-memory_docs`, unless switched off in `/mcp`; the hooks then name `mcp__plugin_semantic-memory_*` tools and search with the plugin's own CLI), in parallel, and the hits are merged by score. When more than one folder was searched, each hit is labelled with its server name (`guides/deploy.md (semantic-sidekick, score: 0.76)`). State and writes (log events, dossiers, session digests, the speaker profile) go to the first entry *without* `--read-only`. `SIDEKICK_VAULT_PATH` replaces the lookup with one writable path. Before 1.5.2, only the first entry was searched, so with an empty vault, docs never appeared.
 
 All hook inputs carry `session_id`. Since 1.5.2 it keys capture-pending items, and since 1.6 the failure hook's shown-once list.
 
@@ -254,7 +254,7 @@ Why a veto and not a yes-gate: on 1,171 labelled pairs Jev's confident no's were
 - **Search**: an MCP search tool on a `semantic-*` server (matched by suffix); the result paths are kept (at most 20).
 - **Use**: a `read_note`, or a `Read` of a `.md` file under a source; the longest matching source path wins, and the rank comes from the matched search.
 - **Fallback**: Grep, Glob or a grep-style Bash call within 10 minutes of a search in the same session. Scope is `vault` if a path argument is inside a source, else `repo`.
-- **Exits, cheapest first**: `SEMANTIC_MEMORY_REVIEWER=1`, off switch, Bash that is not a grep, Read that is not `.md`, no semantic source in `.mcp.json`; only then the last 256 KB of the log is read. A non-matching Bash call costs about 2 ms over Node's start. It fails open on bad input and respects the searched vault's `telemetry.enabled`.
+- **Exits, cheapest first**: `SEMANTIC_MEMORY_REVIEWER=1`, off switch, Bash that is not a grep, Read that is not `.md`, no semantic source (in `.mcp.json`, or the plugin's own servers, v1.34); only then the last 256 KB of the log is read. A non-matching Bash call costs about 2 ms over Node's start. It fails open on bad input and respects the searched vault's `telemetry.enabled`.
 - **Off**: `SEMANTIC_MEMORY_USAGE_CAPTURE=0` or `usage_capture: off` in the [repo config](./configuration-reference.md#repo-config-file--projectclaudesemantic-memoryconfig-v17).
 
 Its tsup entries `core/usage-log` and `core/telemetry` must stay, because the plain-JS hook imports them from `dist/`.

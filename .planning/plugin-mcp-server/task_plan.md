@@ -8,7 +8,7 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
 - [x] Phase 1: Plan and research (empirical checks on Claude Code 2.1.340, see notes.md)
 - [x] Phase 2: Plugin server + dependency bootstrap
   - [x] `hooks/reconcile.js`: one shared rule `pluginSources(projectRoot, env)`: plugin hook/server env, project has no semantic-* `.mcp.json` server with `--notes`, not switched off in `~/.claude.json` `projects[root].disabledMcpServers`; vault always, docs whenever `.documentation` exists
-  - [x] `bin/plugin-server.js` (dependency-free): stand down (zero tools) when `pluginSources` leaves the server out; install deps into `${CLAUDE_PLUGIN_DATA}` (script-free package.json, lock dir, detached npm) + `node_modules` symlink in the plugin root; wait <= 20 s, else zero-tool stub whose instructions say to reconnect; then run `serve --notes … [--read-only]`, creating `.claude/.vault` if missing
+  - [x] `bin/plugin-server.js` (dependency-free): stand down (zero tools) when `pluginSources` leaves the server out; install deps into `${CLAUDE_PLUGIN_DATA}` (script-free package.json, lock dir, detached npm) + `node_modules` symlink in the plugin root; wait <= 3 s (Claude Code drops a server silent for ~5 s), else zero-tool stub whose instructions say to reconnect; then run `serve --notes … [--read-only]`, creating `.claude/.vault` if missing
   - [x] `.claude-plugin/plugin.json` `mcpServers` `vault` and `docs`
   - [x] `npm test` green, commit
 - [x] Phase 3: Hooks follow the plugin servers
@@ -24,8 +24,8 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
   - [x] `commands/normalize-config.md`: the plugin-root invocation and `--to-plugin`
   - [x] tests, `npm test` green, commit
 - [x] Phase 5: Release prep: bump 1.34.0 in all five fields + lockfile, CHANGELOG
-- [ ] Phase 6: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
-  - [ ] scratch plugin/projects under the session scratchpad (`p116/`), no `plugins/data/tplug-inline`
+- [x] Phase 6: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+  - [x] scratch plugin/projects under the session scratchpad (`p116/`), no `plugins/data/tplug-inline`
 - [ ] Phase 7: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
   - [ ] unit: `pluginSources` (own server present → none; disabled → none; docs only with hewtd + folder; no plugin env → none)
   - [ ] unit: launcher stand-down / stub responds to initialize + tools/list with zero tools
@@ -33,14 +33,14 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
   - [ ] regression: projects with an existing `.mcp.json` semantic-* entry keep their sources and reconcile output byte-for-byte
   - [ ] end-to-end: `npm pack`, fresh `CLAUDE_CONFIG_DIR`-style plugin dir with no node_modules → launcher installs deps into data dir; real `claude -p --plugin-dir` session calls `mcp__plugin_semantic-memory_vault__search_hybrid` in (a) a clean project, (b) one with a `.mcp.json` entry (plugin stands down, zero tools), (c) one disabled in `~/.claude.json`
   - [ ] `npm run lint`, `npm run build`, `npm run test:full` (hooks changed), `BAND=1 bash scripts/gate-release.sh 1.33.0`
-- [ ] Phase 8: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
-  - [ ] README.md install/upgrade section (plugin serves the MCP server; opt-out via `/mcp`; migration)
-  - [ ] `.documentation/` install / upgrade / MCP configuration docs that describe `.mcp.json` wiring (find with search)
-  - [ ] `src/core/help/topics.ts` install topic
-  - [ ] `skills/semantic-first/SKILL.md` server names
-  - [ ] `.claude/rules/operational-runbook.md` known issue: first session after install may show the stub while deps install
-  - [ ] KB facts (gotchas): Claude Code 2.1.340 installs no npm deps for npm-sourced plugins; vitest CLI `--exclude` ignored with projects
-  - [ ] CHANGELOG 1.34.0, `npx hewtd maintain --quick`
+- [x] Phase 8: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+  - [x] README.md install/upgrade section (plugin serves the MCP server; opt-out via `/mcp`; migration)
+  - [x] `.documentation/` install / upgrade / MCP configuration docs that describe `.mcp.json` wiring (find with search)
+  - [x] `src/core/help/topics.ts` install topic
+  - [x] `skills/semantic-first/SKILL.md` server names
+  - [x] `.claude/rules/operational-runbook.md` known issue: first session after install may show the stub while deps install
+  - [x] KB facts (gotchas): Claude Code 2.1.340 installs no npm deps for npm-sourced plugins; vitest CLI `--exclude` ignored with projects
+  - [x] CHANGELOG 1.34.0, `npx hewtd maintain --quick`
 
 ## Key Questions
 1. Do plugin servers get `${CLAUDE_PROJECT_DIR}`? Yes, and cwd = project dir (verified).
@@ -57,9 +57,10 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
 - reconcile never deletes `.mcp.json` entries on SessionStart; removal is the explicit `normalize-config --to-plugin`.
 
 ## Errors Encountered
+- First e2e session: Claude Code dropped the vault server after ~5 s without an initialize answer (launcher waited 20 s for deps): wait cut to 3 s.
 - redaction-write-points copies vault-context.js alone; it now imports ./reconcile.js: the test copies the sibling too.
 - Load flakes in `npm test` (pass alone): vault-docs-federation prompt-hook ordering.
 - npm token in `.env` returns 401: ask the user for a new one at publish time.
 
 ## Status
-**Currently in Phase 6**
+**Currently in Phase 7**
