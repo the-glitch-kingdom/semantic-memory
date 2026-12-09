@@ -69,7 +69,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [x] unit: prune keeps the current platform's files; tmp sweep never removes a live pid's file; prune refuses the configured model
   - [x] fresh-install smoke (`npm pack`, plugin data dir from scratch): `du -sh` of the dependency folder drops >= 500 MB, search works, `eval --via mcp` on the trimmed install identical (NOT run: search on the trimmed pack install returned the expected hit; no eval)
   - [x] `npm test` green, commit
-- [ ] Phase 9: Release prep: bump 1.35.0 in all five fields (`package.json`, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, `AGENTS.md` frontmatter) + `npm install --package-lock-only --ignore-scripts`, CHANGELOG `## [1.35.0]`
+- [x] Phase 9: Release prep: bump 1.35.0 in all five fields (`package.json`, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, `AGENTS.md` frontmatter) + `npm install --package-lock-only --ignore-scripts`, CHANGELOG `## [1.35.0]`
 - [ ] Phase 10: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [ ] memory-sampling scratch and corpus copies outside the repo; the JSON embeddings save path if nothing calls it after migration
 - [ ] Phase 11: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
@@ -132,7 +132,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - Phase 2: the default `results.exclude` already hides `**/INDEX.md` and `**/REGISTRY.md` from forwardlinks/backlinks output (`ctx.filterPathClass`), so `exclude_hubs: []` alone does not surface hand-written INDEX.md links unless `results.exclude` is also relaxed. The truth graph follows the server (results-excluded notes are not live); the report counts them separately. To confirm against the reporter's numbers in Phase 11 / the #119 comment.
 
 ## Status
-**Phases 1-8 complete.** Next: Phase 9 (release prep). Fixes 1-3 alone reach ~60 MB of settled RSS, not 100 (notes.md, Eval results: Phase 3).
+**Phases 1-9 complete.** Next: Phase 10 (cleanup). Fixes 1-3 alone reach ~60 MB of settled RSS, not 100 (notes.md, Eval results: Phase 3).
 
 ---
 
