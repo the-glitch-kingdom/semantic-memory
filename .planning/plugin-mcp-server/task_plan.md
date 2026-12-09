@@ -11,13 +11,13 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
   - [x] `bin/plugin-server.js` (dependency-free): stand down (zero tools) when `pluginSources` leaves the server out; install deps into `${CLAUDE_PLUGIN_DATA}` (script-free package.json, lock dir, detached npm) + `node_modules` symlink in the plugin root; wait <= 20 s, else zero-tool stub whose instructions say to reconnect; then run `serve --notes … [--read-only]`, creating `.claude/.vault` if missing
   - [x] `.claude-plugin/plugin.json` `mcpServers` `vault` and `docs`
   - [x] `npm test` green, commit
-- [ ] Phase 3: Hooks follow the plugin servers
-  - [ ] `findNotesSources` adds the plugin sources (names `plugin_semantic-memory_vault|docs`), so `vaultTool`, usage-capture and doc-search-redirect name the plugin tools
-  - [ ] `doc-search-redirect.js`: no longer requires `.mcp.json`
-  - [ ] `fastDriftCheck`: no `mcp_json_entry` finding when the plugin serves the project
-  - [ ] `findCliBin`: the plugin's own CLI when the vault is a plugin source (CLI matches the server that writes the index)
-  - [ ] `reconcile`: adds no `.mcp.json` entry when running as the plugin and the project has no semantic-* server of its own; never deletes entries
-  - [ ] unit tests for each, `npm test` green, commit
+- [x] Phase 3: Hooks follow the plugin servers
+  - [x] `findNotesSources` adds the plugin sources (names `plugin_semantic-memory_vault|docs`), so `vaultTool`, usage-capture and doc-search-redirect name the plugin tools
+  - [x] `doc-search-redirect.js`: no longer requires `.mcp.json`
+  - [x] `fastDriftCheck`: no `mcp_json_entry` finding when the plugin serves the project
+  - [x] `findCliBin`: the plugin's own CLI when the vault is a plugin source (CLI matches the server that writes the index)
+  - [x] `reconcile`: adds no `.mcp.json` entry when running as the plugin and the project has no semantic-* server of its own; never deletes entries
+  - [x] unit tests for each, `npm test` green, commit
 - [ ] Phase 4: Migration
   - [ ] `normalize-config --to-plugin`: remove our own entries serving `./.claude/.vault` / `./.documentation`, rewrite `mcp__<old>__` permission rules in `.claude/settings{,.local}.json` to `mcp__plugin_semantic-memory_<vault|docs>__`, backups, `--dry-run`, no local install needed
   - [ ] `healthcheck` `mcp_json_entry`: ok when there is no semantic-* entry (the plugin serves)
@@ -56,7 +56,9 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
 - reconcile never deletes `.mcp.json` entries on SessionStart; removal is the explicit `normalize-config --to-plugin`.
 
 ## Errors Encountered
+- redaction-write-points copies vault-context.js alone; it now imports ./reconcile.js: the test copies the sibling too.
+- Load flakes in `npm test` (pass alone): vault-docs-federation prompt-hook ordering.
 - npm token in `.env` returns 401: ask the user for a new one at publish time.
 
 ## Status
-**Currently in Phase 3**
+**Currently in Phase 4**

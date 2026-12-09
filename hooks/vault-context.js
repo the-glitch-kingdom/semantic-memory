@@ -16,6 +16,7 @@ import { existsSync, realpathSync, readFileSync, writeFileSync, mkdirSync, readd
 import { join, resolve, basename, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { isSemanticServer, pluginSources } from "./reconcile.js";
 
 const execFileAsync = promisify(execFile);
 const DEBUG = process.env.SIDEKICK_DEBUG === "1";
@@ -41,10 +42,8 @@ function emit(eventName, additionalContext) {
   process.stdout.write(JSON.stringify(out) + "\n");
 }
 
-// A server the hooks can search: any semantic-* entry with --notes (semantic-memory, semantic-memory-docs,
-// or the older semantic-vault, semantic-sidekick, …). The drift checks only need the semantic-* name.
-export const isSemanticServer = (name, entry) =>
-  /^semantic-/.test(name) && Array.isArray(entry?.args) && entry.args.includes("--notes");
+// A server the hooks can search: any semantic-* entry with --notes (rule shared with reconcile and the plugin server).
+export { isSemanticServer };
 
 // Every notes path the hook searches: [{ name, path, readOnly }], in .mcp.json order.
 // The standard setup has two (semantic-memory → .claude/.vault, semantic-memory-docs → .documentation --read-only; older installs: semantic-vault, semantic-sidekick).
@@ -77,8 +76,12 @@ export function findNotesSources(projectRoot, { configuredOnly = false } = {}) {
       debug(`.mcp.json parse failed: ${e.message}`);
     }
   }
+  // 3. The plugin's own servers (v1.34), when the project has no semantic server of its own
+  for (const s of pluginSources(projectRoot)) {
+    if (existsSync(s.path)) sources.push({ name: s.name, path: s.path, readOnly: s.readOnly });
+  }
   if (sources.length > 0 || configuredOnly) return sources;
-  // 3. Default
+  // 4. Default
   const def = join(projectRoot, ".claude", ".vault");
   return existsSync(def) ? [{ name: "vault", path: def, readOnly: false }] : [];
 }
@@ -96,6 +99,9 @@ export function vaultTool(projectRoot, tool) {
 }
 
 function findCliBin(projectRoot) {
+  // The plugin's servers write this project's index: search it with their CLI, not an older project-local install
+  const own = resolve(new URL("../dist/cli/index.js", import.meta.url).pathname);
+  if (pluginSources(projectRoot).length > 0 && existsSync(own)) return own;
   // Prefer local installed bin. Try the rebranded package first; fall back to the
   // legacy semantic-sidekick path for machines mid-migration.
   const candidates = [
@@ -784,7 +790,7 @@ async function fastDriftCheck(projectRoot) {
       const data = JSON.parse(readFileSync(mcpPath, "utf8"));
       const servers = (data && data.mcpServers) || {};
       const hasEntry = Object.keys(servers).some((k) => /^semantic-/.test(k));
-      if (!hasEntry) findings.push({ check: "mcp_json_entry", summary: ".mcp.json has no semantic-* server entry" });
+      if (!hasEntry && pluginSources(projectRoot).length === 0) findings.push({ check: "mcp_json_entry", summary: ".mcp.json has no semantic-* server entry" });
     }
   } catch (e) { debug(`mcp check threw: ${e.message}`); }
 

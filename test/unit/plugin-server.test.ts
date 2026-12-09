@@ -147,3 +147,58 @@ describe("bin/plugin-server.js", () => {
     expect(existsSync(join(root, "node_modules"))).toBe(false);
   });
 });
+
+describe("hooks follow the plugin servers (no .mcp.json)", () => {
+  const saved = { ...process.env };
+  beforeEach(async () => {
+    Object.assign(process.env, env());
+    await enableHewtd();
+    await mkdir(join(proj, ".claude/.vault"), { recursive: true });
+    await mkdir(join(proj, ".documentation/features"), { recursive: true });
+  });
+  afterEach(() => {
+    for (const k of ["CLAUDE_PLUGIN_ROOT", "CLAUDE_CONFIG_DIR", "HOME"]) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  });
+
+  it("findNotesSources and vaultTool name the plugin servers", async () => {
+    // @ts-expect-error plain JS hook module
+    const { findNotesSources, vaultTool } = await import("../../hooks/vault-context.js");
+    expect(findNotesSources(proj, { configuredOnly: true })).toEqual([
+      { name: "plugin_semantic-memory_vault", path: join(proj, ".claude/.vault"), readOnly: false },
+      { name: "plugin_semantic-memory_docs", path: join(proj, ".documentation"), readOnly: true },
+    ]);
+    expect(vaultTool(proj, "synthesize_note")).toBe("mcp__plugin_semantic-memory_vault__synthesize_note");
+  });
+
+  it("doc-search-redirect points a docs grep at the plugin docs server", async () => {
+    // @ts-expect-error plain JS hook module
+    const { decide } = await import("../../hooks/doc-search-redirect.js");
+    const reason = decide({ tool_name: "Grep", cwd: proj, session_id: "s1", tool_input: { pattern: "x", path: ".documentation" } }, {});
+    expect(reason).toContain("mcp__plugin_semantic-memory_docs__search_hybrid");
+  });
+
+  it("usage capture attributes a plugin search tool call to its source", async () => {
+    // @ts-expect-error plain JS hook module
+    const { classify } = await import("../../hooks/usage-capture.js");
+    // @ts-expect-error plain JS hook module
+    const { findNotesSources } = await import("../../hooks/vault-context.js");
+    const c = await classify(
+      { tool_name: "mcp__plugin_semantic-memory_vault__search_hybrid", tool_input: { query: "q" } },
+      proj,
+      findNotesSources(proj, { configuredOnly: true }),
+    );
+    expect(c?.kind).toBe("search");
+    expect(c?.source.name).toBe("plugin_semantic-memory_vault");
+  });
+
+  it("a project with its own .mcp.json semantic server keeps it, no plugin sources", async () => {
+    await writeMcp({ "semantic-vault": semantic("./.claude/.vault") });
+    // @ts-expect-error plain JS hook module
+    const { findNotesSources, vaultTool } = await import("../../hooks/vault-context.js");
+    expect(findNotesSources(proj, { configuredOnly: true }).map((s: any) => s.name)).toEqual(["semantic-vault"]);
+    expect(vaultTool(proj, "x")).toBe("mcp__semantic-vault__x");
+  });
+});

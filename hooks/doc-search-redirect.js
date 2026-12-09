@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // doc-search-redirect.js — PreToolUse (Grep|Bash): steer a search of an indexed docs folder to the MCP search (v1.7.2).
 //
-// A Grep, or a Bash grep/rg/ag/ack/git grep, whose path is a folder inside a corpus that an .mcp.json semantic-*
-// server indexes, is denied once with a reason naming that server's search_hybrid / search_text. The identical call
+// A Grep, or a Bash grep/rg/ag/ack/git grep, whose path is a folder inside a corpus that a semantic server indexes (an
+// .mcp.json semantic-* entry, or the plugin's own vault/docs server, v1.34), is denied once with a reason naming that
+// server's search_hybrid / search_text. The identical call
 // retried in the same session goes through: semantic search cannot prove a string is absent, so an exhaustive grep
 // must stay possible. Never blocks Read, Glob, find, a single named file, outage-silence mode, or a repo with no
 // server. Off: SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0, or `doc_search_redirect: off` in .claude/.semantic-memory/config.
 //
 // Fires on every Grep and Bash call, so it leaves early and never loads the embedder. Fails open.
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, statSync } from "node:fs";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -117,7 +118,6 @@ export function decide(input, env = process.env) {
   if (input.tool_name === "Bash" && !/\b(grep|rg|ag|ack)\b/.test(input.tool_input?.command || "")) return null;
   const projectRoot = input.cwd || env.CLAUDE_PROJECT_DIR || process.cwd();
   if (redirectOff(projectRoot, env) || readMode(projectRoot) === "outage-silence") return null;
-  if (!existsSync(join(projectRoot, ".mcp.json"))) return null;
   const source = searchedCorpus({ ...input, cwd: input.cwd || projectRoot }, findNotesSources(projectRoot, { configuredOnly: true }));
   if (!source || seenBefore(projectRoot, input.session_id, input)) return null;
   return reasonFor(source, projectRoot);
