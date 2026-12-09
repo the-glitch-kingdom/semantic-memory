@@ -72,7 +72,7 @@ describe("pluginSources: which plugin servers serve a project", () => {
 // Talks MCP to bin/plugin-server.js over stdio: initialize, then tools/list.
 function handshake(script: string, args: string[], extraEnv: Record<string, string>, timeoutMs = 20_000) {
   return new Promise<{ init: any; tools: any[]; stderr: string }>((res, rej) => {
-    const p = spawn("node", [script, ...args], { env: { ...process.env, ...extraEnv }, cwd: proj });
+    const p = spawn(process.execPath, [script, ...args], { env: { ...process.env, ...extraEnv }, cwd: proj });
     let out = "";
     let stderr = "";
     const timer = setTimeout(() => { p.kill(); rej(new Error(`no answer: ${stderr}`)); }, timeoutMs);
@@ -118,7 +118,7 @@ describe("bin/plugin-server.js", () => {
   it("first start: installs the dependencies into CLAUDE_PLUGIN_DATA without the package scripts, links them, starts serve", async () => {
     const root = await fakeRoot();
     const data = join(cfg, "data");
-    const p = spawn("node", [join(root, "bin/plugin-server.js"), "vault"], {
+    const p = spawn(process.execPath, [join(root, "bin/plugin-server.js"), "vault"], {
       env: { ...process.env, CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: proj, CLAUDE_CONFIG_DIR: cfg, HOME: cfg },
       cwd: proj,
     });
