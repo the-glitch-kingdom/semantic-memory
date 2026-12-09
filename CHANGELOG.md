@@ -2,6 +2,12 @@
 
 All notable changes to semantic-memory (formerly semantic-sidekick) will be documented here.
 
+## [Unreleased]
+
+### Changed
+
+- CI: every check green in under 2 minutes (was 35 min). The jobs are named for what they test: Type check, Unit tests, two Integration jobs, End-to-end and regression tests, and Fresh-install smoke test. CI runs only the fast test tier. The heavy tier (`npm run test:heavy`, tests that build real corpus indexes) and the retrieval eval (`npm run eval`) run out of band, in a plan's final validation and before every publish; `npm run test:full` runs all three in order. `npm test` is now the fast tier, about 2 min locally.
+
 ## [1.33.0] - 2026-12-08
 
 Issues #110, #106, #108, #109 (docs-tree hygiene), #107, #111, #108 (ranking-limit-and-diversity) and #105 (vault-docs-federation). Details: `.documentation/changelog/v1-33-0-docs-tree-hygiene.md`.

@@ -27,7 +27,7 @@ purpose: Quick reference for testing documentation
 
 ## Recently Updated
 
-- [Tests and Validation](tests-and-validation.md) - 2026-04-23
+- [Tests and Validation](tests-and-validation.md) - 2026-12-09
 
 ## By Status
 

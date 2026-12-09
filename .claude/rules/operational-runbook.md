@@ -24,6 +24,25 @@ _When you encounter a non-obvious problem and its solution, add it here so futur
 
 - **Stale `index.lock`** (v1.9.0+): `<notes>/.semantic-sidekick-index/index.lock` holds `{pid, at}` while a server writes the index. A dead pid or a lock older than 10 minutes is taken over automatically; only if saves keep being skipped with no live semantic-memory process for that folder, remove it with `rm <notes>/.semantic-sidekick-index/index.lock`. Never while a server runs. See `.documentation/troubleshooting/troubleshooting.md`.
 
+## Test Tiers (when to run what)
+
+Three vitest projects (`vitest.config.ts`). The heavy tiers build real corpus indexes and take ~35 min together, so they
+run **at fixed points, never on every change and never in CI** (user, 2026-12-09).
+
+| Tier | Command | What | When |
+|---|---|---|---|
+| fast | `npm test` | projects `unit`, `integration-index`, `integration`, `e2e` (everything but `HEAVY` and `test/retrieval-eval/`, ~2 min locally) | before every commit; CI runs one job per project, named for it (target: all checks green < 2 min) |
+| heavy | `npm run test:heavy` | the `HEAVY` list: real-index integration and multi-server e2e | out of band only (below) |
+| eval | `npm run eval` | retrieval eval and ranking floors | out of band only (below) |
+| all | `npm run test:full` | fast, then heavy, then eval, sequentially | out of band only (below) |
+
+- **While iterating:** only the tests for what you touched: `npx vitest run <files>` or `npx vitest related <src files> --run` (works for any tier).
+- **Once per plan, in its final validation phase:** `npm run test:full`, if the plan touched search, ranking, indexing,
+  embedding, federation, `hooks/` or the eval itself. Otherwise `npm test`.
+- **Before every publish:** `npm run test:full` and `BAND=1 bash scripts/gate-release.sh <last release>`.
+- A new test file that builds a real corpus index or runs a multi-server e2e (>= ~20 s in CI) goes on the `HEAVY` list
+  or under `test/retrieval-eval/`. `test/unit/test-tiers.test.ts` checks that every `HEAVY` entry exists.
+
 ## Deploy Procedures
 
 ### npm publish checklist

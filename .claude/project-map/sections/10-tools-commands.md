@@ -7,6 +7,8 @@
 | `build` | `npm run build` | package.json |
 | `dev` | `npm run dev` | package.json |
 | `test` | `npm run test` | package.json |
+| `test:heavy` | `npm run test:heavy` | package.json |
+| `test:full` | `npm run test:full` | package.json |
 | `test:watch` | `npm run test:watch` | package.json |
 | `eval` | `npm run eval` | package.json |
 | `lint` | `npm run lint` | package.json |
