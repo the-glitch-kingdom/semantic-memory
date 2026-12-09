@@ -27,11 +27,11 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
 - [x] Phase 6: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [x] scratch plugin/projects under the session scratchpad (`p116/`), no `plugins/data/tplug-inline`
 - [ ] Phase 7: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
-  - [ ] unit: `pluginSources` (own server present → none; disabled → none; docs only with hewtd + folder; no plugin env → none)
-  - [ ] unit: launcher stand-down / stub responds to initialize + tools/list with zero tools
-  - [ ] unit: `findNotesSources` / `vaultTool` plugin names; redirect without `.mcp.json`; reconcile skip; `normalize-config --to-plugin` entries + permission rewrite
-  - [ ] regression: projects with an existing `.mcp.json` semantic-* entry keep their sources and reconcile output byte-for-byte
-  - [ ] end-to-end: `npm pack`, fresh `CLAUDE_CONFIG_DIR`-style plugin dir with no node_modules → launcher installs deps into data dir; real `claude -p --plugin-dir` session calls `mcp__plugin_semantic-memory_vault__search_hybrid` in (a) a clean project, (b) one with a `.mcp.json` entry (plugin stands down, zero tools), (c) one disabled in `~/.claude.json`
+  - [x] unit: `pluginSources` (own server present → none; disabled → none; docs only with hewtd + folder; no plugin env → none)
+  - [x] unit: launcher stand-down / stub responds to initialize + tools/list with zero tools
+  - [x] unit: `findNotesSources` / `vaultTool` plugin names; redirect without `.mcp.json`; reconcile skip; `normalize-config --to-plugin` entries + permission rewrite
+  - [x] regression: projects with an existing `.mcp.json` semantic-* entry keep their sources and reconcile output byte-for-byte
+  - [x] end-to-end (cold start connects in 3.1 s with the installing instruction, install 25 s exit 0; clean project search_hybrid; docs project docs search_hybrid; .mcp.json project stands down and `/semantic-memory:normalize-config --to-plugin --dry-run` runs the plugin CLI via ${CLAUDE_PLUGIN_ROOT}; /mcp-off project starts no vault server): `npm pack`, fresh `CLAUDE_CONFIG_DIR`-style plugin dir with no node_modules → launcher installs deps into data dir; real `claude -p --plugin-dir` session calls `mcp__plugin_semantic-memory_vault__search_hybrid` in (a) a clean project, (b) one with a `.mcp.json` entry (plugin stands down, zero tools), (c) one disabled in `~/.claude.json`
   - [ ] `npm run lint`, `npm run build`, `npm run test:full` (hooks changed), `BAND=1 bash scripts/gate-release.sh 1.33.0`
 - [x] Phase 8: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
   - [x] README.md install/upgrade section (plugin serves the MCP server; opt-out via `/mcp`; migration)
@@ -57,6 +57,7 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
 - reconcile never deletes `.mcp.json` entries on SessionStart; removal is the explicit `normalize-config --to-plugin`.
 
 ## Errors Encountered
+- Review before PR: a standing-down vault server never linked the deps, so the plugin CLI (normalize-config --to-plugin) had none: the vault server now installs them first. Also: dangling-link-only removal, spawn error handled, failed install reported, hooks skip plugin sources when the vault server is off, /vault and /contract allow the plugin tools.
 - First e2e session: Claude Code dropped the vault server after ~5 s without an initialize answer (launcher waited 20 s for deps): wait cut to 3 s.
 - redaction-write-points copies vault-context.js alone; it now imports ./reconcile.js: the test copies the sibling too.
 - Load flakes in `npm test` (pass alone): vault-docs-federation prompt-hook ordering.

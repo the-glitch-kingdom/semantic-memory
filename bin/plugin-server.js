@@ -69,9 +69,40 @@ function startInstall(data) {
   }
   writeFileSync(join(data, "package.json"), manifest());
   rmSync(join(data, "install.status"), { force: true });
-  spawn("sh", ["-c", "npm install --omit=dev --no-audit --no-fund > install.log 2>&1; echo $? > install.status; rmdir .installing"], {
+  const child = spawn("sh", ["-c", "npm install --omit=dev --no-audit --no-fund > install.log 2>&1; echo $? > install.status; rmdir .installing"], {
     cwd: data, detached: true, stdio: "ignore",
-  }).unref();
+  });
+  child.on("error", (e) => { // no sh: record a failure instead of crashing the server
+    writeFileSync(join(data, "install.log"), `could not start sh: ${e.message}\n`);
+    writeFileSync(join(data, "install.status"), "127\n");
+    rmSync(lock, { recursive: true, force: true });
+  });
+  child.unref();
+}
+
+// null once the dependencies resolve from the plugin folder; else what the server tells Claude instead of its tools.
+async function ensureDeps(key) {
+  const link = join(root, "node_modules");
+  if (existsSync(link)) return null;
+  const data = process.env.CLAUDE_PLUGIN_DATA;
+  if (!data) return "semantic-memory: CLAUDE_PLUGIN_DATA is not set, so the plugin server cannot install its dependencies.";
+  if (!depsReady(data)) {
+    startInstall(data);
+    for (const until = Date.now() + WAIT_MS; Date.now() < until && !depsReady(data); ) await new Promise((r) => setTimeout(r, 500));
+  }
+  if (!depsReady(data)) {
+    const status = read(join(data, "install.status"))?.trim();
+    const log = join(data, "install.log");
+    return status && status !== "0"
+      ? `semantic-memory ${pkg.version} could not install its dependencies (npm exit ${status}; log: ${log}). ` +
+          `It retries on the next start: tell the user, then reconnect plugin:semantic-memory:${key} in /mcp.`
+      : `semantic-memory ${pkg.version} is installing its dependencies (first start after an install or upgrade; ` +
+          `log: ${log}). Its tools appear once that finishes: tell the user to reconnect ` +
+          `plugin:semantic-memory:${key} in /mcp in a minute or two.`;
+  }
+  if (!existsSync(link)) rmSync(link, { force: true }); // a dangling link left by a wiped data dir; re-checked, the other server may have just linked it
+  try { symlinkSync(join(data, "node_modules"), link, "dir"); } catch (e) { if (e.code !== "EEXIST") throw e; } // vault and docs start together
+  return null;
 }
 
 async function main() {
@@ -79,26 +110,12 @@ async function main() {
   const project = process.env.CLAUDE_PROJECT_DIR || process.cwd();
   const source = pluginSources(project, { ...process.env, CLAUDE_PLUGIN_ROOT: process.env.CLAUDE_PLUGIN_ROOT || root })
     .find((s) => s.key === key);
-  if (!source) return stub(); // the project's .mcp.json serves it, or (docs) there is nothing to serve
-
-  if (!existsSync(join(root, "node_modules"))) {
-    const data = process.env.CLAUDE_PLUGIN_DATA;
-    if (!data) return stub("semantic-memory: CLAUDE_PLUGIN_DATA is not set, so the plugin server cannot install its dependencies.");
-    if (!depsReady(data)) {
-      startInstall(data);
-      for (const until = Date.now() + WAIT_MS; Date.now() < until && !depsReady(data); ) await new Promise((r) => setTimeout(r, 500));
-    }
-    if (!depsReady(data)) {
-      return stub(
-        `semantic-memory ${pkg.version} is installing its dependencies (first start after an install or upgrade; ` +
-          `log: ${join(data, "install.log")}). Its tools appear once that finishes: tell the user to reconnect ` +
-          `plugin:semantic-memory:${key} in /mcp in a minute or two.`,
-      );
-    }
-    const link = join(root, "node_modules");
-    rmSync(link, { force: true }); // a dangling link left by a wiped data dir (existsSync follows links)
-    try { symlinkSync(join(data, "node_modules"), link, "dir"); } catch (e) { if (e.code !== "EEXIST") throw e; } // vault and docs start together
-  }
+  if (!source && key !== "vault") return stub(); // docs: the project's .mcp.json serves it, or there is no .documentation
+  // The vault server installs the dependencies even when standing down: the plugin's CLI needs them
+  // (normalize-config --to-plugin, the hooks' searches).
+  const notReady = await ensureDeps(key);
+  if (!source) return stub(); // the project's .mcp.json serves it
+  if (notReady) return stub(notReady);
 
   if (!source.readOnly) mkdirSync(source.path, { recursive: true });
   process.argv = [process.argv[0], join(root, "bin", "semantic-memory"), "serve", "--notes", source.path, ...(source.readOnly ? ["--read-only"] : [])];

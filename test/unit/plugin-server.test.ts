@@ -133,6 +133,33 @@ describe("bin/plugin-server.js", () => {
     expect(existsSync(join(data, ".installing"))).toBe(false);
   }, 60_000);
 
+  const launch = (root: string, data: string, extra: Record<string, string> = {}) =>
+    handshake(join(root, "bin/plugin-server.js"), ["vault"], {
+      CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: proj, CLAUDE_CONFIG_DIR: cfg, HOME: cfg, ...extra,
+    }, 30_000);
+
+  it("standing down, the vault server still installs and links the dependencies (for the plugin's CLI)", async () => {
+    const root = await fakeRoot();
+    await writeMcp({ "semantic-memory": semantic("./.claude/.vault") });
+    const r = await launch(root, join(cfg, "data"), { SEMANTIC_MEMORY_DEPS_WAIT_MS: "20000" });
+    expect(r.tools).toEqual([]);
+    expect(r.init.instructions).toBeUndefined();
+    expect((await lstat(join(root, "node_modules"))).isSymbolicLink()).toBe(true);
+    expect(existsSync(join(cfg, "argv.json"))).toBe(false); // never handed over to serve
+  });
+
+  it("a failed install is reported as failed, with npm's exit code and the log", async () => {
+    const root = await fakeRoot();
+    const bin = join(cfg, "fakebin");
+    await mkdir(bin);
+    await writeFile(join(bin, "npm"), "#!/bin/sh\necho boom\nexit 3\n", { mode: 0o755 });
+    const r = await launch(root, join(cfg, "data"), { PATH: `${bin}:/usr/bin:/bin`, SEMANTIC_MEMORY_DEPS_WAIT_MS: "5000" });
+    expect(r.tools).toEqual([]);
+    expect(r.init.instructions).toMatch(/could not install its dependencies \(npm exit 3; log: .*install\.log\)/);
+    expect(await readFile(join(cfg, "data/install.log"), "utf8")).toContain("boom");
+    expect(existsSync(join(cfg, "data/.installing"))).toBe(false);
+  });
+
   it("install still running past the wait: zero tools, instructions say to reconnect in /mcp", async () => {
     const root = await fakeRoot();
     const data = join(cfg, "data");
@@ -190,6 +217,13 @@ describe("hooks follow the plugin servers (no .mcp.json)", () => {
     );
     expect(c?.kind).toBe("search");
     expect(c?.source.name).toBe("plugin_semantic-memory_vault");
+  });
+
+  it("with the vault server switched off in /mcp the hooks use no plugin source (never the docs folder as write path)", async () => {
+    await writeFile(join(cfg, ".claude.json"), JSON.stringify({ projects: { [proj]: { disabledMcpServers: ["plugin:semantic-memory:vault"] } } }));
+    // @ts-expect-error plain JS hook module
+    const { findNotesSources } = await import("../../hooks/vault-context.js");
+    expect(findNotesSources(proj, { configuredOnly: true })).toEqual([]);
   });
 
   it("a project with its own .mcp.json semantic server keeps it, no plugin sources", async () => {

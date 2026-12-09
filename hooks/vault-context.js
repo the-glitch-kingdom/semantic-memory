@@ -76,8 +76,10 @@ export function findNotesSources(projectRoot, { configuredOnly = false } = {}) {
       debug(`.mcp.json parse failed: ${e.message}`);
     }
   }
-  // 3. The plugin's own servers (v1.34), when the project has no semantic server of its own
-  for (const s of pluginSources(projectRoot)) {
+  // 3. The plugin's own servers (v1.34), when the project has no semantic server of its own. Not with the vault server
+  // switched off in /mcp: the docs folder alone would become the write path.
+  const plugin = pluginSources(projectRoot);
+  for (const s of plugin.some((p) => p.key === "vault") ? plugin : []) {
     if (existsSync(s.path)) sources.push({ name: s.name, path: s.path, readOnly: s.readOnly });
   }
   if (sources.length > 0 || configuredOnly) return sources;
