@@ -26,13 +26,13 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
 - [x] Phase 5: Release prep: bump 1.34.0 in all five fields + lockfile, CHANGELOG
 - [x] Phase 6: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [x] scratch plugin/projects under the session scratchpad (`p116/`), no `plugins/data/tplug-inline`
-- [ ] Phase 7: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
+- [x] Phase 7: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
   - [x] unit: `pluginSources` (own server present → none; disabled → none; docs only with hewtd + folder; no plugin env → none)
   - [x] unit: launcher stand-down / stub responds to initialize + tools/list with zero tools
   - [x] unit: `findNotesSources` / `vaultTool` plugin names; redirect without `.mcp.json`; reconcile skip; `normalize-config --to-plugin` entries + permission rewrite
   - [x] regression: projects with an existing `.mcp.json` semantic-* entry keep their sources and reconcile output byte-for-byte
   - [x] end-to-end (cold start connects in 3.1 s with the installing instruction, install 25 s exit 0; clean project search_hybrid; docs project docs search_hybrid; .mcp.json project stands down and `/semantic-memory:normalize-config --to-plugin --dry-run` runs the plugin CLI via ${CLAUDE_PLUGIN_ROOT}; /mcp-off project starts no vault server): `npm pack`, fresh `CLAUDE_CONFIG_DIR`-style plugin dir with no node_modules → launcher installs deps into data dir; real `claude -p --plugin-dir` session calls `mcp__plugin_semantic-memory_vault__search_hybrid` in (a) a clean project, (b) one with a `.mcp.json` entry (plugin stands down, zero tools), (c) one disabled in `~/.claude.json`
-  - [ ] `npm run lint`, `npm run build`, `npm run test:full` (hooks changed), `BAND=1 bash scripts/gate-release.sh 1.33.0`
+  - [x] `npm run lint`, `npm run build`, `npm run test:full` (hooks changed: fast 1228, heavy 202, eval 300 + 6 expected fail, all green), `BAND=1 bash scripts/gate-release.sh 1.33.0` (PASS, every metric identical)
 - [x] Phase 8: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
   - [x] README.md install/upgrade section (plugin serves the MCP server; opt-out via `/mcp`; migration)
   - [x] `.documentation/` install / upgrade / MCP configuration docs that describe `.mcp.json` wiring (find with search)
@@ -64,4 +64,4 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
 - npm token in `.env` returns 401: ask the user for a new one at publish time.
 
 ## Status
-**Currently in Phase 7**
+**COMPLETE**: PR, merge, publish 1.34.0
