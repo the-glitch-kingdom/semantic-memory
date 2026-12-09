@@ -79,8 +79,8 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [x] compare script vs 1.34.0 (same-index, this repo's `.documentation` + federation + k8s): IDENTICAL
   - [x] CHANGELOG `## [1.35.0]`: replace the "100 MB goal not met" text with the measured result
   - [x] `npm run lint && npm run build && npm test`, commit
-- [ ] Phase 11: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
-  - [ ] after Phase 10: leftovers of the GC/BM25 profiling (scratch scripts, probe logging)
+- [x] Phase 11: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+  - [x] after Phase 10: leftovers of the GC/BM25 profiling (checked the Phase 10 diff: no probe logging, no dead code; the profiling scripts are under /tmp/claude-1000/corpus/tools only; nothing removed)
   - [x] memory-sampling scratch and corpus copies outside the repo; the JSON embeddings save path if nothing calls it after migration (checked: scratch is under /tmp only, JSON save was replaced in Phase 4, no dead exports or debug logging; nothing removed)
 - [ ] Phase 12: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
   - [ ] RE-RUN after Phase 10 (GC): `npm run lint && npm run build && npm run test:full`, `BAND=1 bash scripts/gate-release.sh 1.34.0` (no --cache), the compare script on all three corpora, and the #118 resource regression (settled, peak, cold reindex) vs 1.34.0, same run
@@ -148,7 +148,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - Phase 2: the default `results.exclude` already hides `**/INDEX.md` and `**/REGISTRY.md` from forwardlinks/backlinks output (`ctx.filterPathClass`), so `exclude_hubs: []` alone does not surface hand-written INDEX.md links unless `results.exclude` is also relaxed. The truth graph follows the server (results-excluded notes are not live); the report counts them separately. To confirm against the reporter's numbers in Phase 11 / the #119 comment.
 
 ## Status
-**Phases 1–9 done; Phase 10 (GC) added by the user 2026-12-09 after the validation phase (then Phase 11) found settled RSS unchanged; earlier "Phase 11/12" references below mean the old numbering (now 12/13).** Phase 10 done. Next: Phase 11.
+**Phases 1–9 done; Phase 10 (GC) added by the user 2026-12-09 after the validation phase (then Phase 11) found settled RSS unchanged; earlier "Phase 11/12" references below mean the old numbering (now 12/13).** Phases 10 and 11 done. Next: Phase 12.
 
 ---
 
