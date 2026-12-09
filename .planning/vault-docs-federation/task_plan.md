@@ -68,6 +68,7 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
 - Validation consolidated (user, 2026-12-08: "more time efficient without sacrificing effectiveness"): the full suite (`npm test` + `npm run eval`) runs only in Phase 3, Phase 8 and Phase 9 (Phase 9 edits `topics.ts`, skills and `.documentation`, which the real-corpus eval and the release comparison read). Phases 4, 6 and 7 run lint, build and the tests related to what they touched; Phase 5 drops its eval and gate (Phase 8 measures it fresh). Phase 8's fresh gate and no-slippage run are unchanged.
 
 ## Errors Encountered
+- PR #114 CI: `real-corpus-eval` beforeAll timed out at 600 s. On main it already took 587 s of 600 in CI, and this plan's docs grew the corpus. The hook timeout is raised to 1200 s (afterAll 60 s). It passes alone in about 80 s. This is headroom, not a regression.
 - Phase 9 full `npm run eval`, run twice: `real-corpus-eval.test.ts` beforeAll hook timed out at 600 s (index build) when the whole directory ran in parallel, 284 pass / 5 expected fail / 17 skipped. Alone the file passes in 78 s (16 pass, 1 expected fail), so no floor moved. Load flake of the real-corpus index build under the full eval; not on the known list.
 - Phase 9 `npm test`: `test/e2e/stdin-eof.test.ts` failed once under load (known flake), passes alone.
 
