@@ -29,8 +29,8 @@ export const TOPICS: HelpTopic[] = [
   {
     id: "healthcheck", title: "Check the install and troubleshoot", group: "Getting going", aliases: ["troubleshooting", "doctor", "check-install", "broken"],
     summary: "Verify the local install, detect drift, and apply safe fixes.",
-    steps: ["From the project root, run the fast check.", "Add --fix to apply the safe fixes.", "Read the troubleshooting guide for what remains."],
-    commands: ["semantic-memory healthcheck --fast", "semantic-memory healthcheck --fix"],
+    steps: ["From the project root, run the fast check.", "Add --fix to apply the safe fixes.", "Read the troubleshooting guide for what remains.", "Short on disk: models lists cached embedding models other than the configured one (--delete removes them)."],
+    commands: ["semantic-memory healthcheck --fast", "semantic-memory healthcheck --fix", "semantic-memory models"],
     verify: "a second healthcheck run reports no failures.",
     doc: ".documentation/troubleshooting/troubleshooting.md",
   },

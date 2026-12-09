@@ -638,6 +638,19 @@ program
   });
 
 program
+  .command("models")
+  .description("List the cached embedding models other than the configured one; --delete removes them (dry run by default)")
+  .option("--model <name>", "The configured model, never removed (default: all-MiniLM-L6-v2; pass the one you serve with --model or embedding.model)")
+  .option("--delete", "Remove the listed models")
+  .action(async (opts) => {
+    const { CACHE_DIR, DEFAULT_MODEL } = await import("../core/embedder.js");
+    const { pruneModels } = await import("../core/model-cache.js");
+    const rows = await pruneModels(CACHE_DIR, opts.model ?? DEFAULT_MODEL, !!opts.delete);
+    for (const r of rows) console.log(`${opts.delete ? "removed" : "would remove"} ${r.name} (${(r.bytes / 1e6).toFixed(0)} MB)`);
+    if (!rows.length) console.log("no other cached models");
+  });
+
+program
   .command("serve", { isDefault: true })
   .description("Start the MCP server (default command)")
   .requiredOption("--notes <path>", "Markdown notes folder (required), e.g. .documentation")

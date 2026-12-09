@@ -8,10 +8,11 @@ import { pipeline as streamPipeline } from "node:stream/promises";
 import { Worker } from "node:worker_threads";
 import { MODEL_CONFIG_FILES, poolAndNormalizeMany, resolveEmbedSettings, type EmbedSettings } from "./pooling.js";
 import { fileURLToPath } from "node:url";
+import { sweepTmp } from "./model-cache.js";
 
 // MiniLM-L6-v2 is the default: ~3 min to index 2,853 chunks on CPU vs ~16 min for nomic.
 // nomic-embed-text-v1.5 gives higher quality embeddings but is much slower on CPU.
-const DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2";
+export const DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2";
 export const CACHE_DIR = join(homedir(), ".semantic-sidekick", "models");
 // Default to 1 worker (serial). Worker threads only help on memory-rich machines
 // (each worker loads its own ONNX session). On typical dev machines
@@ -165,6 +166,7 @@ export class Embedder {
 
     const modelDir = this.modelDir();
     await mkdir(modelDir, { recursive: true });
+    await sweepTmp(modelDir);
 
     // Resolve ONNX runtime (native C++ or WASM fallback)
     const { ort, label } = await resolveOnnxRuntime();

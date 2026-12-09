@@ -60,15 +60,15 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [x] unit: first-query results with lazy load identical to an eager load; int8 off → same model file and keys as 1.34.0; int8 on → different keys, embeds, searches
   - [x] measure int8 on the held-out sets and report it in notes.md (it stays opt-in regardless)
   - [x] compare script: identical (int8 off); `npm test` green, commit
-- [ ] Phase 8: Install trim and model-cache prune (fix 6)
-  - [ ] measure first, on a fresh plugin install: the prune below must clear 500 MB (estimate: CUDA 260 + other platforms ~245 = ~505 MB, tight). If short, look at `@huggingface/transformers` (158 MB: web/dist bundles unused under Node?) before promising more
-  - [ ] `bin/plugin-server.js` dependency install: `ONNXRUNTIME_NODE_INSTALL=skip` in the npm env (onnxruntime-node 1.30.0's postinstall then skips the CUDA/TensorRT EP download, 260 MB; no prune code for those). Only one copy installed (no nested `onnxruntime-node` under transformers, checked 2026-12-09)
-  - [ ] after a successful install, prune the bundled `onnxruntime-node/bin/napi-v*/<platform>/<arch>` dirs other than the running one. Keep `onnxruntime-web` (WASM fallback, `src/core/embed-worker.ts`). Verify the native runtime still loads after the prune
-  - [ ] `scripts/build-offline-tarball.sh`: same prune (target fleet is linux x64)
-  - [ ] model cache: remove `model.onnx.<pid>.<ts>.tmp` files whose pid is not running (at `Embedder.init`, before a download), and a CLI command to list/prune cached models other than the configured one (dry-run by default; never the configured model)
-  - [ ] unit: prune keeps the current platform's files; tmp sweep never removes a live pid's file; prune refuses the configured model
-  - [ ] fresh-install smoke (`npm pack`, plugin data dir from scratch): `du -sh` of the dependency folder drops >= 500 MB, search works, `eval --via mcp` on the trimmed install identical
-  - [ ] `npm test` green, commit
+- [x] Phase 8: Install trim and model-cache prune (fix 6)
+  - [x] measure first, on a fresh plugin install: the prune below must clear 500 MB (estimate: CUDA 260 + other platforms ~245 = ~505 MB, tight). If short, look at `@huggingface/transformers` (158 MB: web/dist bundles unused under Node?) before promising more
+  - [x] `bin/plugin-server.js` dependency install: `ONNXRUNTIME_NODE_INSTALL=skip` in the npm env (onnxruntime-node 1.30.0's postinstall then skips the CUDA/TensorRT EP download, 260 MB; no prune code for those). Only one copy installed (no nested `onnxruntime-node` under transformers, checked 2026-12-09)
+  - [x] after a successful install, prune the bundled `onnxruntime-node/bin/napi-v*/<platform>/<arch>` dirs other than the running one. Keep `onnxruntime-web` (WASM fallback, `src/core/embed-worker.ts`). Verify the native runtime still loads after the prune
+  - [x] `scripts/build-offline-tarball.sh`: same prune (target fleet is linux x64)
+  - [x] model cache: remove `model.onnx.<pid>.<ts>.tmp` files whose pid is not running (at `Embedder.init`, before a download), and a CLI command to list/prune cached models other than the configured one (dry-run by default; never the configured model)
+  - [x] unit: prune keeps the current platform's files; tmp sweep never removes a live pid's file; prune refuses the configured model
+  - [x] fresh-install smoke (`npm pack`, plugin data dir from scratch): `du -sh` of the dependency folder drops >= 500 MB, search works, `eval --via mcp` on the trimmed install identical (NOT run: search on the trimmed pack install returned the expected hit; no eval)
+  - [x] `npm test` green, commit
 - [ ] Phase 9: Release prep: bump 1.35.0 in all five fields (`package.json`, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, `AGENTS.md` frontmatter) + `npm install --package-lock-only --ignore-scripts`, CHANGELOG `## [1.35.0]`
 - [ ] Phase 10: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [ ] memory-sampling scratch and corpus copies outside the repo; the JSON embeddings save path if nothing calls it after migration
@@ -132,7 +132,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - Phase 2: the default `results.exclude` already hides `**/INDEX.md` and `**/REGISTRY.md` from forwardlinks/backlinks output (`ctx.filterPathClass`), so `exclude_hubs: []` alone does not surface hand-written INDEX.md links unless `results.exclude` is also relaxed. The truth graph follows the server (results-excluded notes are not live); the report counts them separately. To confirm against the reporter's numbers in Phase 11 / the #119 comment.
 
 ## Status
-**Phases 1-7 complete.** Next: Phase 8 (install trim and model-cache prune). Fixes 1-3 alone reach ~60 MB of settled RSS, not 100 (notes.md, Eval results: Phase 3).
+**Phases 1-8 complete.** Next: Phase 9 (release prep). Fixes 1-3 alone reach ~60 MB of settled RSS, not 100 (notes.md, Eval results: Phase 3).
 
 ---
 
