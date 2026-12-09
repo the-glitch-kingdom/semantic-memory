@@ -30,23 +30,23 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
   - [x] By hand on this repo (vault `../sidekick-test-vault` per `.mcp.json`, docs `.documentation`): 10 questions, merged list vs the two separate lists. Record where the merge helps or hurts. Also record the extra cost: the docs tree is indexed a second time under the vault's index dir; note disk and first-build time.
 - [x] Phase 6: Release prep for the single release: bump all five version fields to 1.33.0 (package.json, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, AGENTS.md frontmatter) and the lockfile (`npm install --package-lock-only --ignore-scripts`); turn CHANGELOG `## [Unreleased]` into `## [1.33.0] - <date>` covering all three plans.
 - [x] Phase 7: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY) -- reviewed the branch diff: no scratch files, debug logging, commented-out code or dead code; nothing to remove
-- [ ] Phase 8: Validate success through comprehensive testing (MANDATORY)
-  - [ ] Every Phase 2 test passes as plain `it`.
-  - [ ] **Unit:** `loadFederation` with `project_docs` (true, false, absent, the docs tree missing, docs_root escaping the repo, duplicate with `sources`, label collision with an existing `docs` source); the hook's choice between federated and per-source search.
-  - [ ] **Integration / e2e:** the MCP server over stdio with the built CLI, in both directions; the prompt hook run as Claude Code runs it (stdin JSON) on a fixture project with both servers in `.mcp.json`.
-  - [ ] **Regression:**
+- [x] Phase 8: Validate success through comprehensive testing (MANDATORY)
+  - [x] Every Phase 2 test passes as plain `it`.
+  - [x] **Unit:** `loadFederation` with `project_docs` (true, false, absent, the docs tree missing, docs_root escaping the repo, duplicate with `sources`, label collision with an existing `docs` source); the hook's choice between federated and per-source search.
+  - [x] **Integration / e2e:** the MCP server over stdio with the built CLI, in both directions; the prompt hook run as Claude Code runs it (stdin JSON) on a fixture project with both servers in `.mcp.json`.
+  - [x] **Regression:**
     - existing federation tests: `test/integration/federation-sources.test.ts`, `federation-notes.test.ts`, and the long-term/cold ones;
     - related_repos behaviour unchanged;
     - `read_note` with `source` still refuses paths outside a source;
     - telemetry labels `label:path` (`search.ts` logSearch).
-  - [ ] **Edge cases:**
+  - [x] **Edge cases:**
     - the vault inside the docs tree, or the docs inside the vault (no recursion, no double counting);
     - the docs tree still indexing (the primary answers alone, with the existing "still indexing" note);
     - a different embedding model per tree (sources share the primary's embedder: the source index is rebuilt with it; verify, and document);
     - outage-silence mode (hook stays silent).
-  - [ ] Lint, build, `npm test`, `npm run eval`, gate.
-  - [ ] Independent review of `git diff main...HEAD` (`claude -p --setting-sources "" --tools ""`). Fix what it confirms; record rejections.
-  - [ ] **No slippage (user, 2026-12-03):** a fresh (no `--cache`) same-run `scripts/eval-against-release.sh 1.32.0 local` and the gate's table: every count for local (hybrid/semantic @1 @3, multi @1 @3 @8, cov, negatives flagged) is >= 1.32.0's and dominance is <= 1.32.0's, on every set and arm. The gate's one-question band is not enough here: any drop, even one question, is re-measured once fresh, then investigated and either fixed or recorded under "Errors Encountered" with the question ids and cause. Put the full table in notes.md under "## Eval results: no-slippage check".
+  - [x] Lint, build, `npm test` (1400 pass; skill-loop-cron flaked under load, passes alone), `npm run eval` (300 pass, 6 expected fail), gate PASS.
+  - [x] Independent review of `git diff main...HEAD` (`claude -p --setting-sources "" --tools ""`). Fix what it confirms; record rejections.
+  - [x] **No slippage (user, 2026-12-03):** a fresh (no `--cache`) same-run `scripts/eval-against-release.sh 1.32.0 local` and the gate's table: every count for local (hybrid/semantic @1 @3, multi @1 @3 @8, cov, negatives flagged) is >= 1.32.0's and dominance is <= 1.32.0's, on every set and arm. The gate's one-question band is not enough here: any drop, even one question, is re-measured once fresh, then investigated and either fixed or recorded under "Errors Encountered" with the question ids and cause. Put the full table in notes.md under "## Eval results: no-slippage check".
 - [ ] Phase 9: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
   - [ ] `.documentation/operational/federation-guide.md`: a "vault + docs tree in one list" section (both directions, `project_docs`, cost of the second index).
   - [ ] `.documentation/reference/configuration-reference.md`: `federation.project_docs`.
@@ -71,6 +71,8 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
 (none yet)
 
 ## Status
+**Phase 8 done** (full suite, eval, fresh gate vs 1.32.0 PASS, no slippage: every count identical, notes.md). Next: Phase 9 (docs).
+
 **Phase 7 done** (cleanup review found nothing to remove). Next: Phase 8 (validate).
 
 **Phase 6 done** (all five fields and lockfile at 1.33.0, CHANGELOG [1.33.0] - 2026-12-08 with #105 entry; `--version` prints 1.33.0). Next: Phase 7 (cleanup).

@@ -66,3 +66,17 @@ By hand, not an eval: 10 questions of my own written for this check (7 about thi
 - Cost-reuse option (Open Question 2: reuse the docs server's own index dir): saves 23.9 MB and ~42 s once per vault; not needed, so not pursued.
 
 **Found while measuring (not fixed here):** a one-shot CLI `search --source primary --source docs` against a vault whose docs source has never been built does not finish building it: each call starts the build and exits, leaving `embeddings.json.<pid>.<rand>.tmp` files behind (about 10 MB of them after 25 calls over 2 minutes), the source is never `ready`, and it answers `skipped, still indexing` every time. `--source docs` alone fails ("None of the named sources can answer") instead of waiting. The MCP server in a session finishes the build (it stays alive). So a hook-only user (no federated MCP search ever run) keeps the fallback path of Phase 4 until a session's MCP server has built it. Open: whether to have the CLI wait for sources (search-sources.ts waits only when the tool's text/notes say so; the "still indexing" line reaches stderr, not the content).
+
+## Eval results: no-slippage check
+Phase 8, fresh (no --cache), `scripts/eval-against-release.sh` 1.32.0 local over all 16 train + held-out sets (real-corpus, real-hub, long-section, long-section-hard, absent-terms, multi-hub, whole-answer, identifier-tier), one combined table; local is 1.33.0 branch code.
+
+| run | hyb@1 | hyb@3 | sem@1 | multi@1/3/8 | cov@1/3/8 | dom | #1+rel | neg flagged |
+|---|---|---|---|---|---|---|---|---|
+| 1.32.0 cli | 188/282 | 242 | 167/282 | 40/64/68 of 85 | 0.63/0.87/0.91 | 60 | 211 | 88/101 |
+| 1.32.0 mcp | same | | | | | | | |
+| local cli | 188/282 | 242 | 167/282 | 40/64/68 of 85 | 0.63/0.87/0.91 | 60 | 211 | 88/101 |
+| local mcp | same | | | | | | | |
+
+Every count identical; no drop, no re-measure needed. Fresh `BAND=1 bash scripts/gate-release.sh 1.32.0`: PASS, held-out (139 q) hyb@1 90 vs 90 (export 92 vs 92), multi 19/28/31 vs same (export 20/28/32), dominance 34 vs 34 (export 28 vs 28), negatives 43 vs 43, false flags 7 vs 7, mcp vs cli 0/186 differ, first answer ~1.25 s.
+Suite: `npm test` 1400 pass, 1 fail (skill-loop-cron, passes alone: load flake); `npm run eval` 300 pass + 6 expected fail.
+Independent review (claude -p, diff only): no bugs. Its two worries rejected: hook paths resolve against projectRoot (hooks/vault-context.js:70); federation.ts seeds seenPaths with the notes path so a docs-as-primary self-source is deduped. Nit (no status check before JSON.parse in the no-federation test) left.
