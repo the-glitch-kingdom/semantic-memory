@@ -26,3 +26,10 @@
 ## Named jobs (user, 2026-12-09: "test 1-4 doesn't make sense")
 - Run 48236915469 with jobs by area: Integration 119 s (vitest 74 s), so the run took 121 s, over the target. Unit 76 s, E2E and regression 80 s, Type check 44 s, smoke 73 s.
 - Integration is split by subject: `integration-index` (cold build, stale index, upgrade, embedder, vector, watcher; 10 files, about 70 s of test time) and `integration` (the rest; 32 files, about 113 s).
+- Run 48237354693 (9c27a64): every check green in **88 s**. Unit 83 s, Integration search/federation/tools 79 s, smoke 74 s, Integration index/startup 51 s, E2E and regression 49 s, Type check 34 s.
+
+## Phase 6: `npm run test:full` (local, 8 cores)
+- Fast: 155 files, 1201 tests, 104 s.
+- Heavy: 16 files, 202 tests plus 1 skipped, 359 s.
+- Eval: 30 of 31 files passed (298 tests, 6 expected fail). `long-term-eval` hit an MCP request timeout under load and passes alone (2 tests, 116 s).
+- Total wall clock 1739 s (29 min).

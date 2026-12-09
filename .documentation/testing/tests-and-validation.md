@@ -5,7 +5,7 @@ domains: [testing]
 audience: [developers]
 tags: [tests, validation, ci, vitest]
 status: active
-last_updated: '2026-04-23'
+last_updated: '2026-12-09'
 version: '0.2.3'
 purpose: Test layout, per-file coverage, Phase 1 activation suite, fresh-install validation
 load_priority: 6
@@ -19,13 +19,32 @@ load_priority: 6
 
 186 tests across 24 files, covering all five layers + Phase 4.5 auto-logging.
 
+### Test tiers
+
+The files are split into vitest projects (`vitest.config.ts`). Each file belongs to exactly one, which `test/unit/test-tiers.test.ts` guards.
+
+| Tier | Command | Projects | What | When |
+|---|---|---|---|---|
+| fast | `npm test` | `unit`, `integration-index`, `integration`, `e2e` | everything but the `HEAVY` list and `test/retrieval-eval/` (about 2 min locally) | before every commit; CI |
+| heavy | `npm run test:heavy` | `heavy` | the `HEAVY` list in `vitest.config.ts`: integration and e2e tests that build real corpus indexes or run several servers (20 s or more each in CI) | out of band |
+| eval | `npm run eval` | `eval` | `test/retrieval-eval/`: retrieval floors over real and fixture corpora | out of band |
+| all | `npm run test:full` | all | fast, then heavy, then eval, one after the other | out of band |
+
 ```bash
-npm test               # every test file except test/retrieval-eval/
-npm run eval           # test/retrieval-eval/ only (retrieval floors)
+npm test               # fast tier
+npm run test:full      # everything, sequentially (about 35-40 min)
 npm run lint           # tsc --noEmit typecheck
+npx vitest run <file>  # one file, in any tier
+npx vitest related src/core/x.ts --run   # the tests that import a changed file
 ```
 
-`npm test` and `npm run eval` split the files between them, so each file runs once (v1.25.1; before, `npm test` also ran the 16 eval files and CI ran them twice). Run both for a full validation. To run one eval file, name it: `npx vitest run test/retrieval-eval/<file>.test.ts`.
+**Out of band means at fixed points, never on every change and never in CI** (user, 2026-12-09):
+- While iterating: only the tests for what you touched (`npx vitest run <files>`, `npx vitest related`).
+- Before each commit: `npm test`.
+- Once per plan, in its final validation phase: `npm run test:full`, if the plan touched search, ranking, indexing, embedding, federation, `hooks/` or the eval. Otherwise `npm test`.
+- Before every publish: `npm run test:full` and the release gate (`.documentation/deployment/release-process.md`).
+
+A new test that builds a real corpus index or runs a multi-server e2e goes on `HEAVY` or under `test/retrieval-eval/`. Otherwise it lands in the fast tier and slows CI.
 
 Four tests retry twice by themselves (`{ retry: 2 }`), because they time real processes and failed only under the full parallel suite or a loaded CI runner:
 - the freshness-scale warm start;
@@ -193,25 +212,24 @@ npm run test:watch
 
 ## CI integration
 
-None yet in this repo. To add GitHub Actions:
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`. **Target: every check green in under 2 minutes of wall-clock time.** The jobs run in parallel on GitHub-hosted runners:
 
-```yaml
-# .github/workflows/test.yml
-name: test
-on: [push, pull_request]
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '20' }
-      - run: npm ci
-      - run: npm run lint
-      - run: npm test
-```
+| Check | Runs |
+|---|---|
+| Type check | `npm run lint` |
+| Unit tests | `vitest run --project unit` |
+| Integration tests: index and startup | `--project integration-index` (cold build, stale index, upgrade, embedder, vector, watcher) |
+| Integration tests: search, federation and tools | `--project integration` (every other integration file) |
+| End-to-end and regression tests | `--project e2e` (every folder outside unit and integration) |
+| Fresh-install smoke test | `scripts/smoke-install.sh` |
 
-The Phase 1 activation suite needs a vault path — skip it in CI or provide a checked-in minimal vault.
+Each test job pays about 35-45 s for `npm ci` and the build, so a job's tests have about 60 s. The heavy tier and the eval never run in CI.
+
+Measured on PR #115: 88 s from push to all green. Before, one job ran everything, including the eval, in 35 min.
+
+If a job nears 2 min, split its project by subject: add a named project in `vitest.config.ts` and a matrix entry in `ci.yml`, as `integration-index` was split from `integration`. If a single file is the cause, move it to `HEAVY`.
+
+The repo is public, so CI stays on GitHub-hosted runners. A self-hosted runner would run code from fork PRs on your machine.
 
 ## Validating a fresh install
 

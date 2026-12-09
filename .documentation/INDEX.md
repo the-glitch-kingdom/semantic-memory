@@ -182,7 +182,7 @@ purpose: Navigation hub for all documentation
 
 | Document | Tier | Status | Updated | Purpose |
 |----------|------|--------|----------|---------|
-| [Tests and Validation](testing/tests-and-validation.md) | guide | active | 2026-04-23 | Test layout, per-file coverage, Phase 1 activation suite, fresh-install validation |
+| [Tests and Validation](testing/tests-and-validation.md) | guide | active | 2026-12-09 | Test layout, per-file coverage, Phase 1 activation suite, fresh-install validation |
 
 ---
 

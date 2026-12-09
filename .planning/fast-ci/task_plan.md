@@ -37,22 +37,22 @@ Today CI takes 35 min: `npm test` 13 min plus `npm run eval` 21 min, one job (ru
     - Before every publish: `npm run test:full` and the release gate.
     - Never in CI.
   - [x] `.claude/rules/persistent-planning.md`: plan validation steps follow the tiers.
-- [ ] Phase 5: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
-- [ ] Phase 6: Validate success through comprehensive testing (MANDATORY)
-  - [ ] `npm test` runs exactly the fast files. Check the file count, and that no HEAVY or retrieval-eval file is run.
-  - [ ] `npm run test:heavy` runs exactly the 16 HEAVY files. `npm run eval` runs the 31 eval files.
-  - [ ] Coverage: the three tiers together are every test file, once each (170 + 31 = 201). Compare `--project` listings, via `vitest list` or the run summaries, against `test/**/*.test.ts`.
-  - [ ] The guard test fails when a HEAVY path is renamed (check by hand: rename a path in a scratch copy of the list, see it fail).
-  - [ ] `npm run test:full` green once: the full out-of-band run (load flakes re-run alone).
-  - [ ] CI on the PR: every job green, with the slowest job and the overall wall time under 2 min. Record the times.
-  - [ ] Lint and build.
-- [ ] Phase 7: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
-  - [ ] `.documentation/testing/tests-and-validation.md`: the three tiers, their commands, when each runs, and what CI runs.
-  - [ ] `.documentation/deployment/release-process.md`: `npm run test:full` before publish; CI no longer runs the eval.
-  - [ ] `.documentation/operational/retrieval-eval-guide.md`: the eval runs out of band, not in CI.
-  - [ ] `.documentation/troubleshooting/troubleshooting.md`: check any CI or test-command mention.
-  - [ ] `CHANGELOG.md` `## [Unreleased]`: the CI and test-script change.
-  - [ ] `npx hewtd maintain --quick`; never hand-edit INDEX.md or REGISTRY.md.
+- [x] Phase 5: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+- [x] Phase 6: Validate success through comprehensive testing (MANDATORY)
+  - [x] `npm test` runs exactly the fast files. Check the file count, and that no HEAVY or retrieval-eval file is run.
+  - [x] `npm run test:heavy` runs exactly the 16 HEAVY files. `npm run eval` runs the 31 eval files.
+  - [x] Coverage: the three tiers together are every test file, once each (170 + 31 = 201). Compare `--project` listings, via `vitest list` or the run summaries, against `test/**/*.test.ts`.
+  - [x] The guard test fails when a HEAVY path is renamed (check by hand: rename a path in a scratch copy of the list, see it fail).
+  - [x] `npm run test:full` green once: the full out-of-band run (load flakes re-run alone).
+  - [x] CI on the PR: every job green, with the slowest job and the overall wall time under 2 min. Record the times.
+  - [x] Lint and build.
+- [x] Phase 7: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+  - [x] `.documentation/testing/tests-and-validation.md`: the three tiers, their commands, when each runs, and what CI runs.
+  - [x] `.documentation/deployment/release-process.md`: `npm run test:full` before publish; CI no longer runs the eval.
+  - [x] `.documentation/operational/retrieval-eval-guide.md`: the eval runs out of band, not in CI.
+  - [x] `.documentation/troubleshooting/troubleshooting.md`: check any CI or test-command mention. (checked: none describes CI or the test commands; nothing to change)
+  - [x] `CHANGELOG.md` `## [Unreleased]`: the CI and test-script change.
+  - [x] `npx hewtd maintain --quick`; never hand-edit INDEX.md or REGISTRY.md.
 
 ## Key Questions
 1. Where do the heavy tests run? Out of band, never in CI (user, 2026-12-09), and not on every change.
@@ -64,10 +64,12 @@ Today CI takes 35 min: `npm test` 13 min plus `npm run eval` 21 min, one job (ru
 - sm mode, matching every earlier plan in this repo (auto-detect said lg).
 
 ## Errors Encountered
-(none yet)
+- `npm run test:full`: `long-term-eval` hit an MCP request timeout under full-eval load. It passes alone in 116 s (known load flake class).
+- The first named-job run took 121 s, with Integration at 119 s; integration was split by subject, and the next run took 88 s.
+- `vitest --exclude` on the command line is ignored when projects define their own `exclude`, so the area split is done as named projects, not CLI filters.
 
 ## Status
-**Phases 2-4** done. CI run 48236015845: every check green in 85 s, N=4. Next: Phase 5 (cleanup).
+**Phases 2-5** done; CI jobs named by area (user), run 48237354693 green in 88 s. Phases 6-7 done. Plan COMPLETE.
 
 ---
 
