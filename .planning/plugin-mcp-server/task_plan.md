@@ -23,7 +23,7 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
   - [x] `healthcheck` `mcp_json_entry`: ok when there is no semantic-* entry (the plugin serves)
   - [x] `commands/normalize-config.md`: the plugin-root invocation and `--to-plugin`
   - [x] tests, `npm test` green, commit
-- [ ] Phase 5: Release prep: bump 1.34.0 in all five fields + lockfile, CHANGELOG
+- [x] Phase 5: Release prep: bump 1.34.0 in all five fields + lockfile, CHANGELOG
 - [ ] Phase 6: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [ ] scratch plugin/projects under the session scratchpad (`p116/`), no `plugins/data/tplug-inline`
 - [ ] Phase 7: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
@@ -62,4 +62,4 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
 - npm token in `.env` returns 401: ask the user for a new one at publish time.
 
 ## Status
-**Currently in Phase 5**
+**Currently in Phase 6**
