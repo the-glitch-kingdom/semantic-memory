@@ -1,6 +1,6 @@
 ---
 generated_by: semantic-memory
-version: 1.32.0
+version: 1.33.0
 last_generated: 2026-12-04T14:01:53.313Z
 ---
 

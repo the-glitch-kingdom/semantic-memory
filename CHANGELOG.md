@@ -2,9 +2,9 @@
 
 All notable changes to semantic-memory (formerly semantic-sidekick) will be documented here.
 
-## [Unreleased]
+## [1.33.0] - 2026-12-08
 
-Issues #110, #106, #108, #109 (docs-tree hygiene) and #107, #111, #108 (ranking-limit-and-diversity). Ships as 1.33.0. Details: `.documentation/changelog/v1-33-0-docs-tree-hygiene.md`.
+Issues #110, #106, #108, #109 (docs-tree hygiene), #107, #111, #108 (ranking-limit-and-diversity) and #105 (vault-docs-federation). Details: `.documentation/changelog/v1-33-0-docs-tree-hygiene.md`.
 
 ### Fixed
 
@@ -22,6 +22,8 @@ Issues #110, #106, #108, #109 (docs-tree hygiene) and #107, #111, #108 (ranking-
 - #108: opt-in `corpus_stats: false` on a `path_class` rule keeps the folder searchable but out of the BM25 corpus statistics (df, chunk count, mean length), so a large generated-table folder no longer shifts unrelated keyword scores. A term only that folder holds scores with the highest idf. Off unless set; the flag set is part of the parser inputs, so toggling it re-parses.
 
 ### Changed
+
+- #105: opt-in `federation.project_docs: true` adds the project's docs tree as federation source `docs` (default off). The prompt hook, when the write vault's federation covers every other configured source, makes one federated `search --source primary --source <labels>` call, so the merged list is calibrated and carries the federation's labels; otherwise, or if that call fails, the old per-source merge runs. `dist/core/federation.js` is now a build entry.
 
 - #107: a search is limit-independent up to 30. The first docs always come from the fixed 24-candidate pool (so a limit up to 8 ranks as before); a limit the head cannot fill appends the docs of a fixed 90-candidate pool the head lacks, scaled to score below it. `search(q, k)` is the first k of `search(q, 30)` for `search_hybrid`, `search_semantic` and CLI `search`, reranker and federation included. Past 30 results the guarantee stops. The default limit (10) no longer widens the pool.
 
