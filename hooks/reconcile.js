@@ -43,13 +43,13 @@ function readJson(path, fallback = null) {
   }
 }
 
-function hewtdEnabled(projectRoot, home = homedir()) {
+function hewtdEnabled(projectRoot) {
   // Check user-level AND project-level settings. Plugin enablement is per-scope,
   // and hewtd might be enabled at either. Project-scope was previously ignored,
   // which caused the docs MCP to get silently removed by the reconcile pass on
   // every SessionStart for users who'd enabled hewtd only per-project.
   const candidates = [
-    join(home, ".claude", "settings.json"),
+    join(homedir(), ".claude", "settings.json"),
     join(projectRoot, ".claude", "settings.json"),
     join(projectRoot, ".claude", "settings.local.json"),
   ];
@@ -78,7 +78,7 @@ const PLUGIN = "semantic-memory";
  * The one rule the plugin server, the hooks and reconcile share. Empty when not running as the plugin
  * (no CLAUDE_PLUGIN_ROOT), when the project's .mcp.json has a semantic server of its own (that config wins, the
  * plugin stands down), or per server when switched off in /mcp (~/.claude.json projects[root].disabledMcpServers).
- * docs only where the reconcile pass used to add it: hit-em-with-the-docs enabled and ./.documentation present.
+ * docs whenever ./.documentation exists (with or without hit-em-with-the-docs).
  */
 export function pluginSources(projectRoot, env = process.env) {
   if (!env.CLAUDE_PLUGIN_ROOT) return [];
@@ -89,7 +89,7 @@ export function pluginSources(projectRoot, env = process.env) {
   const docs = join(projectRoot, ".documentation");
   return [
     { key: "vault", path: join(projectRoot, ".claude", ".vault"), readOnly: false },
-    ...(hewtdEnabled(projectRoot, env.HOME || homedir()) && existsSync(docs) ? [{ key: "docs", path: docs, readOnly: true }] : []),
+    ...(existsSync(docs) ? [{ key: "docs", path: docs, readOnly: true }] : []),
   ]
     .filter((s) => !off.includes(`plugin:${PLUGIN}:${s.key}`))
     .map((s) => ({ ...s, name: `plugin_${PLUGIN}_${s.key}` }));
