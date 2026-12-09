@@ -35,7 +35,10 @@ const shared = {
 export default defineConfig({
   test: {
     projects: [
-      { test: { ...shared, name: "fast", include: ["test/**/*.test.ts"], exclude: [...configDefaults.exclude, EVAL, ...HEAVY] } },
+      // the fast tier (`npm test`, CI), split by area so each CI job is named for what it tests; e2e catches every other folder
+      { test: { ...shared, name: "unit", include: ["test/unit/**/*.test.ts"], exclude: [...configDefaults.exclude, ...HEAVY] } },
+      { test: { ...shared, name: "integration", include: ["test/integration/**/*.test.ts"], exclude: [...configDefaults.exclude, ...HEAVY] } },
+      { test: { ...shared, name: "e2e", include: ["test/**/*.test.ts"], exclude: [...configDefaults.exclude, EVAL, ...HEAVY, "test/unit/**", "test/integration/**"] } },
       { test: { ...shared, name: "heavy", include: HEAVY } },
       { test: { ...shared, name: "eval", include: [EVAL] } },
     ],

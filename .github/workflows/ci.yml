@@ -9,6 +9,7 @@ on:
 # eval (`npm run test:full`) run out of band, before every publish (see .documentation/testing/tests-and-validation.md).
 jobs:
   lint:
+    name: Type check
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -21,12 +22,16 @@ jobs:
       - run: npm run lint
 
   test:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        include:
+          - { name: Unit tests, project: unit }
+          - { name: Integration tests, project: integration }
+          - { name: End-to-end and regression tests, project: e2e }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,9 +40,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm test -- --shard=${{ matrix.shard }}/4
+      - run: npx vitest run --project ${{ matrix.project }}
 
   smoke:
+    name: Fresh-install smoke test
     # Fresh-install smoke test — mechanically prevents the v1.1.0-class packaging bug.
     runs-on: ubuntu-latest
     timeout-minutes: 5

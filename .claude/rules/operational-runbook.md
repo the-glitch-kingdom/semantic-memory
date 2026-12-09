@@ -31,7 +31,7 @@ run **at fixed points, never on every change and never in CI** (user, 2026-12-09
 
 | Tier | Command | What | When |
 |---|---|---|---|
-| fast | `npm test` | everything but `HEAVY` and `test/retrieval-eval/` (~2 min locally) | before every commit; CI runs it in 4 shards (target: all checks green < 2 min) |
+| fast | `npm test` | projects `unit`, `integration`, `e2e` (everything but `HEAVY` and `test/retrieval-eval/`, ~2 min locally) | before every commit; CI runs one job per project, named for it (target: all checks green < 2 min) |
 | heavy | `npm run test:heavy` | the `HEAVY` list: real-index integration and multi-server e2e | out of band only (below) |
 | eval | `npm run eval` | retrieval eval and ranking floors | out of band only (below) |
 | all | `npm run test:full` | fast, then heavy, then eval, sequentially | out of band only (below) |
