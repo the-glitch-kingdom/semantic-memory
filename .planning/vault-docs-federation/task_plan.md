@@ -25,9 +25,9 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
   - [x] (skipped: reconcile.js has no output path for a hint, more than a few lines) Optional: `hooks/reconcile.js`, which already adds the `semantic-memory-docs` entry, prints a one-line hint when both servers exist and `project_docs` is unset. It never edits the user's schema unasked.
 - [x] Phase 4: Prompt hook merge
   - [x] In `hooks/vault-context.js`: if the write vault's federation covers every other configured source, call the CLI once with `--source` (and `primary`) and use its labelled, merged hits. Else keep `searchSources`. The latency budget stays within the hook's existing 30 s per-call cap. Measure the warm-path p95 of one federated call vs two parallel calls, and record it.
-- [ ] Phase 5: Measure
+- [x] Phase 5: Measure
   - [x] (covered by Phase 8, user 2026-12-08: Phase 8's fresh gate and all-sets no-slippage run measure the same thing, stricter, after the bump) `npm run eval` and fresh `BAND=1 bash scripts/gate-release.sh 1.32.0`: with the setting off, every count identical to `ranking-limit-and-diversity`'s final gate (its notes.md).
-  - [ ] By hand on this repo (vault `../sidekick-test-vault` per `.mcp.json`, docs `.documentation`): 10 questions, merged list vs the two separate lists. Record where the merge helps or hurts. Also record the extra cost: the docs tree is indexed a second time under the vault's index dir; note disk and first-build time.
+  - [x] By hand on this repo (vault `../sidekick-test-vault` per `.mcp.json`, docs `.documentation`): 10 questions, merged list vs the two separate lists. Record where the merge helps or hurts. Also record the extra cost: the docs tree is indexed a second time under the vault's index dir; note disk and first-build time.
 - [ ] Phase 6: Release prep for the single release: bump all five version fields to 1.33.0 (package.json, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, AGENTS.md frontmatter) and the lockfile (`npm install --package-lock-only --ignore-scripts`); turn CHANGELOG `## [Unreleased]` into `## [1.33.0] - <date>` covering all three plans.
 - [ ] Phase 7: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
 - [ ] Phase 8: Validate success through comprehensive testing (MANDATORY)
@@ -71,6 +71,8 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
 (none yet)
 
 ## Status
+**Phase 5 done** (by-hand measure, notes.md "Eval results: Phase 5"; merge helps mixed/vault questions, adds one off-topic vault hit to docs questions; second index 23.9 MB, ~42 s first build). Next: Phase 6 (release prep).
+
 **Phase 4 done**: `searchSources` in hooks/vault-context.js makes one federated CLI call when the write vault's federation covers every other configured source (matched by real path; dist/core/federation.js added as a tsup entry), else the old per-source merge; also the fallback when the federated call fails or times out. The last it.fails is a plain it, plus a no-federation test. Next: Phase 5 (by-hand measure).
 
 **Phase 1**: investigation done (notes.md); Phase 1 done (branch cut from main after PRs #112 and #113 merged, plan committed, ranking-limit-and-diversity archived). Phase 2 done (acceptance tests in test/integration/vault-docs-federation.test.ts: guards pass, 3 `it.fails` for project_docs, docs_root resolution and the hook's federated path). Phase 3 done (`project_docs` in loadFederation via shared `docsTree`; schema comment; two of three it.fails now plain `it`). Next: Phase 4 (hook; its it.fails flips there).
