@@ -45,6 +45,10 @@ export class VectorIndex {
   private live = 0;
   private docs: ((path: string) => ChunkSource | undefined) | null = null;
 
+  getDimensions(): number {
+    return this.dimensions;
+  }
+
   constructor(dimensions: number, private metaWeight = 1, private exactMax = EXACT_MAX_VECTORS) {
     this.dimensions = dimensions;
   }

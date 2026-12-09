@@ -53,28 +53,28 @@ describe("resolveEmbedSettings", () => {
   };
 
   it("missing config files: mean, no prompt", () => {
-    expect(resolveEmbedSettings(dir())).toEqual({ pooling: "mean", queryPrompt: "" });
+    expect(resolveEmbedSettings(dir())).toEqual({ pooling: "mean", queryPrompt: "", int8: false });
   });
 
   it("reads cls and prompts.query from the model's own config", () => {
     const d = dir();
     put(d, "1_Pooling/config.json", { pooling_mode_cls_token: true, pooling_mode_mean_tokens: false });
     put(d, "config_sentence_transformers.json", { prompts: { query: "Q: " } });
-    expect(resolveEmbedSettings(d)).toEqual({ pooling: "cls", queryPrompt: "Q: " });
+    expect(resolveEmbedSettings(d)).toEqual({ pooling: "cls", queryPrompt: "Q: ", int8: false });
   });
 
   it("a cached 404 marker ({}) means mean, no prompt", () => {
     const d = dir();
     put(d, "1_Pooling/config.json", {});
     put(d, "config_sentence_transformers.json", {});
-    expect(resolveEmbedSettings(d)).toEqual({ pooling: "mean", queryPrompt: "" });
+    expect(resolveEmbedSettings(d)).toEqual({ pooling: "mean", queryPrompt: "", int8: false });
   });
 
   it("overrides win, including an empty prompt", () => {
     const d = dir();
     put(d, "1_Pooling/config.json", { pooling_mode_cls_token: true });
     put(d, "config_sentence_transformers.json", { prompts: { query: "Q: " } });
-    expect(resolveEmbedSettings(d, { pooling: "mean", queryPrompt: "" })).toEqual({ pooling: "mean", queryPrompt: "" });
+    expect(resolveEmbedSettings(d, { pooling: "mean", queryPrompt: "" })).toEqual({ pooling: "mean", queryPrompt: "", int8: false });
   });
 });
 

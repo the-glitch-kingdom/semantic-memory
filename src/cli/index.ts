@@ -652,6 +652,7 @@ program
   .option("--workers <n>", "Number of worker threads for parallel embedding", parseInt)
   .option("--batch-size <n>", "Texts per ONNX forward pass (default: 8)", parseInt)
   .option("--no-quantized", "Use full-precision model instead of quantized (slower, slightly higher quality)")
+  .option("--int8", "Use the int8 MiniLM model: ~65 MB less memory, slightly different vectors (own index, re-embeds when switched). Also embedding.int8 in vault.schema.yml")
   .option("--no-watch", "Deprecated no-op: nothing watches the tree any more, the index is reconciled on demand")
   .action(async (opts) => {
     if (opts.pooling && opts.pooling !== "cls" && opts.pooling !== "mean") {
@@ -690,6 +691,7 @@ program
         workers: opts.workers,
         batchSize: opts.batchSize,
         quantized: opts.quantized,
+        int8: opts.int8,
         pooling: opts.pooling,
         queryPrompt: opts.queryPrompt,
         onProgress: (embedded, total) => {
@@ -712,6 +714,7 @@ program
       workers: opts.workers,
       batchSize: opts.batchSize,
       quantized: opts.quantized,
+      int8: opts.int8,
       pooling: opts.pooling,
       queryPrompt: opts.queryPrompt,
       readOnly: opts.readOnly,

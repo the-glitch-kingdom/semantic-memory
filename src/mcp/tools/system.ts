@@ -25,7 +25,7 @@ export function registerSystemTools(server: McpServer, ctx: ServerContext): void
         totalChunks: documents.reduce((n, d) => n + docChunks(d).length, 0),
         fieldCoverage: fieldCoverage(documents, ctx.fields),
         totalEmbeddings: vectorIndex?.getChunkMeta().length ?? 0,
-        embeddingDimensions: ctx.embedder.getDimensions(),
+        embeddingDimensions: ctx.embedder.getDimensions() || vectorIndex?.getDimensions() || 0,
         embeddingModel: ctx.embedder.getModel(),
         embeddingRuntime: ctx.embedder.getRuntime?.() ?? "unknown",
         graphNodes: graphStats.totalNodes,

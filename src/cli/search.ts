@@ -119,8 +119,8 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
   const metaPath = join(indexPath, "meta.json");
   if (existsSync(metaPath)) {
     try {
-      const meta = JSON.parse(await readFile(metaPath, "utf-8")) as { model?: string; pooling?: string; queryPrompt?: string };
-      if (meta.model && (meta.model !== embedder.getModel() || (meta.pooling ?? "mean") !== embedder.getPooling() || (meta.queryPrompt ?? "") !== embedder.getQueryPrompt())) {
+      const meta = JSON.parse(await readFile(metaPath, "utf-8")) as { model?: string; pooling?: string; queryPrompt?: string; int8?: boolean };
+      if (meta.model && (meta.model !== embedder.getModel() || Boolean(meta.int8) !== embedder.isInt8() || (meta.pooling ?? "mean") !== embedder.getPooling() || (meta.queryPrompt ?? "") !== embedder.getQueryPrompt())) {
         throw new Error(`model mismatch (cached=${meta.model}/${meta.pooling ?? "mean"}, current=${embedder.getModel()}/${embedder.getPooling()}) — run --reindex`);
       }
     } catch (e) {

@@ -38,6 +38,11 @@ const ONNX_QUANTIZED_MODEL_PATHS: Record<string, string> = {
   "sentence-transformers/all-MiniLM-L6-v2": "onnx/model_quantized.onnx",
 };
 
+// Opt-in int8 files (MiniLM only). quint8_avx2 runs on any x64 with AVX2; the default model stays fp32.
+const ONNX_INT8_PATHS: Record<string, Record<string, string>> = {
+  "sentence-transformers/all-MiniLM-L6-v2": { x64: "onnx/model_quint8_avx2.onnx", arm64: "onnx/model_qint8_arm64.onnx" },
+};
+
 export interface OrtSession {
   run(feeds: Record<string, unknown>): Promise<Record<string, { data: Float32Array; dims: number[] }>>;
   inputNames: string[];
@@ -131,11 +136,21 @@ export class Embedder {
     overrides: Partial<EmbedSettings> = {}
   ) {
     this.overrides = overrides;
-    this.settings = { pooling: overrides.pooling ?? "mean", queryPrompt: overrides.queryPrompt ?? "" };
+    this.settings = { pooling: overrides.pooling ?? "mean", queryPrompt: overrides.queryPrompt ?? "", int8: overrides.int8 === true };
     this.model = model;
     this.numWorkers = numWorkers;
     this.batchSize = batchSize;
     this.quantized = quantized;
+    if (this.settingsReady()) this.settings = resolveEmbedSettings(this.modelDir(), overrides);
+  }
+
+  private modelDir(): string {
+    return join(CACHE_DIR, this.model.replace(/\//g, "--"));
+  }
+
+  /** True when pooling, prompt and int8 are known without loading the model (the model's config files are cached), so a warm start can serve before init. */
+  settingsReady(): boolean {
+    return this.initialized || MODEL_CONFIG_FILES.every((f) => existsSync(join(this.modelDir(), f)));
   }
 
   private initing: Promise<void> | null = null;
@@ -148,7 +163,7 @@ export class Embedder {
 
   private async load(): Promise<void> {
 
-    const modelDir = join(CACHE_DIR, this.model.replace(/\//g, "--"));
+    const modelDir = this.modelDir();
     await mkdir(modelDir, { recursive: true });
 
     // Resolve ONNX runtime (native C++ or WASM fallback)
@@ -158,19 +173,21 @@ export class Embedder {
 
     // Download ONNX model if not cached. Tries quantized first if requested,
     // falls back to fp32 if the quantized file is not available for this model.
-    let useQuantized = this.quantized;
+    const int8Path = this.overrides.int8 ? ONNX_INT8_PATHS[this.model]?.[process.arch] : undefined;
+    if (this.overrides.int8 && !int8Path) throw new Error(`int8 is not available for ${this.model} on ${process.arch}`);
+    let useQuantized = this.quantized && !int8Path;
     // a model without a quantized file (MiniLM) leaves only model.onnx cached: use it, or every start re-downloads it (and fails offline)
     if (useQuantized && !existsSync(join(modelDir, "model_quantized.onnx")) && existsSync(join(modelDir, "model.onnx"))) {
       useQuantized = false;
     }
-    const modelFileName = useQuantized ? "model_quantized.onnx" : "model.onnx";
+    const modelFileName = int8Path ? int8Path.split("/").pop()! : useQuantized ? "model_quantized.onnx" : "model.onnx";
     this.modelPath = join(modelDir, modelFileName);
     const modelPath = this.modelPath;
     if (!existsSync(modelPath)) {
       const pathMap = useQuantized ? ONNX_QUANTIZED_MODEL_PATHS : ONNX_MODEL_PATHS;
-      const onnxSubpath = pathMap[this.model] ?? (useQuantized ? "onnx/model_quantized.onnx" : "onnx/model.onnx");
+      const onnxSubpath = int8Path ?? pathMap[this.model] ?? (useQuantized ? "onnx/model_quantized.onnx" : "onnx/model.onnx");
       const url = `https://huggingface.co/${this.model}/resolve/main/${onnxSubpath}`;
-      process.stderr.write(`Downloading ONNX model: ${this.model} (${useQuantized ? "quantized" : "fp32"})...\n`);
+      process.stderr.write(`Downloading ONNX model: ${this.model} (${int8Path ? "int8" : useQuantized ? "quantized" : "fp32"})...\n`);
       try {
         await downloadFile(url, modelPath);
       } catch (err: any) {
@@ -420,12 +437,17 @@ export class Embedder {
   }
 
   /** A search query: the model's query prompt (if any) in front. Documents go through embed / embedBatch, never this. */
-  embedQuery(text: string): Promise<Float32Array> {
+  async embedQuery(text: string): Promise<Float32Array> {
+    await this.init(); // a warm start serves before the model is loaded
     return this.embed(this.settings.queryPrompt + text);
   }
 
   getPooling(): EmbedSettings["pooling"] {
     return this.settings.pooling;
+  }
+
+  isInt8(): boolean {
+    return this.settings.int8;
   }
 
   getQueryPrompt(): string {
@@ -440,8 +462,8 @@ export class Embedder {
     return this.model;
   }
 
-  getRuntime(): RuntimeLabel {
-    return this.runtimeLabel;
+  getRuntime(): RuntimeLabel | "unknown" {
+    return this.initialized ? this.runtimeLabel : "unknown"; // not loaded yet (warm start, no query)
   }
 
   /**

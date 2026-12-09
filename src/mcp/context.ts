@@ -35,6 +35,8 @@ export interface ServerOptions {
   workers?: number;
   batchSize?: number;
   quantized?: boolean;
+  /** opt-in int8 model (MiniLM): own vector keys, so switching re-embeds; embedding.int8 in vault.schema.yml does the same */
+  int8?: boolean;
   /** overrides embedding.pooling / embedding.query_prompt in vault.schema.yml, which override the model's own config */
   pooling?: "mean" | "cls";
   queryPrompt?: string;
@@ -174,6 +176,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     options.embedder ??
     new Embedder(options.model, options.workers, options.batchSize, options.quantized, {
       ...loadEmbeddingOverrides(notesPath),
+      ...(options.int8 ? { int8: true } : {}),
       ...(options.pooling ? { pooling: options.pooling } : {}),
       ...(options.queryPrompt !== undefined ? { queryPrompt: options.queryPrompt } : {}),
     });
@@ -222,7 +225,10 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
   let vectorsLoaded = false;
   let vectorsDirty = false;
   // cls vectors get their own keys; mean keeps the pre-1.12 key so MiniLM vectors are reused untouched
-  const vectorKey = (text: string) => sha256(`${embedder.getModel()}${embedder.getPooling() === "cls" ? "\0cls" : ""}\0${text}`);
+  const vectorKey = (text: string) => sha256(`${embedder.getModel()}${embedder.getPooling() === "cls" ? "\0cls" : ""}${embedder.isInt8() ? "\0int8" : ""}\0${text}`);
+  // the model is not loaded on a warm start (no dimensions yet): the loaded index's own meta says
+  let knownDims = 0;
+  const dims = () => embedder.getDimensions() || knownDims;
   /**
    * v1.7.2 and v1.8 keyed vectors `path:chunkIndex`; their hnsw-meta.json holds the text each label was built from.
    * Re-key those to the text key so an upgrade re-embeds only chunks whose text changed. The old keys are pruned at the next save.
@@ -327,7 +333,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
   }
 
   function newVector(): VectorIndex {
-    const v = new VectorIndex(embedder.getDimensions(), fields.meta_weight);
+    const v = new VectorIndex(dims(), fields.meta_weight);
     v.useDocs((p) => docByPath.get(p));
     return v;
   }
@@ -339,7 +345,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       if (!meta) return false;
       const older = !parserMatches(meta, parserKey());
       if (older && !allowOlder) return false;
-      if (meta.model !== embedder.getModel() || meta.dimensions !== embedder.getDimensions() || (meta.pooling ?? "mean") !== embedder.getPooling() || (meta.queryPrompt ?? "") !== embedder.getQueryPrompt()) {
+      if (meta.model !== embedder.getModel() || (embedder.getDimensions() > 0 && meta.dimensions !== embedder.getDimensions()) || Boolean(meta.int8) !== embedder.isInt8() || (meta.pooling ?? "mean") !== embedder.getPooling() || (meta.queryPrompt ?? "") !== embedder.getQueryPrompt()) {
         process.stderr.write(`Model, pooling or query prompt changed (${meta.model} → ${embedder.getModel()}, ${meta.pooling ?? "mean"} → ${embedder.getPooling()}), forcing reindex\n`);
         return false;
       }
@@ -348,6 +354,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
         await new Promise((r) => setTimeout(r, 100)); // a commit may be mid-rename
         continue;
       }
+      knownDims = meta.dimensions;
       const tempVector = newVector();
       const docs = await indexer.loadDocsCache(indexPath);
       let loadedManifest: Manifest | null = older ? {} : null;
@@ -375,7 +382,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
   async function tryLoadCachedIndex(): Promise<boolean> {
     try {
       indexState = "loading";
-      await embedder.init();
+      if (!embedder.settingsReady?.()) await embedder.init(); // pooling and prompt known from the cached configs: load the model on the first embed
       lastMetaMtime = await metaMtime(indexPath);
       if (!(await loadFromDisk(true))) return false;
       if (options.locked) {
@@ -564,9 +571,10 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       generation,
       {
         model: embedder.getModel(),
-        dimensions: embedder.getDimensions(),
+        dimensions: dims(),
         pooling: embedder.getPooling(),
         queryPrompt: embedder.getQueryPrompt(),
+        ...(embedder.isInt8() ? { int8: true } : {}),
         totalChunks: docs.reduce((n, d) => n + docChunks(d).length, 0),
         ignoreGlobs: ignoreGlobsHash(parserKey()),
         bm25SelfTop: selfTop(),

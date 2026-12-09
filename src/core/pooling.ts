@@ -7,6 +7,8 @@ export interface EmbedSettings {
   pooling: Pooling;
   /** prepended to queries only, never to documents */
   queryPrompt: string;
+  /** opt-in int8 model file; its vectors differ from fp32, so they are keyed and recorded apart */
+  int8: boolean;
 }
 
 /** Files fetched next to the model: sentence-transformers declares pooling and the query prompt there. */
@@ -30,6 +32,7 @@ export function resolveEmbedSettings(modelDir: string, overrides: Partial<EmbedS
   return {
     pooling: overrides.pooling ?? (pool?.pooling_mode_cls_token === true ? "cls" : "mean"),
     queryPrompt: overrides.queryPrompt ?? (typeof st?.prompts?.query === "string" ? st.prompts.query : ""),
+    int8: overrides.int8 === true,
   };
 }
 

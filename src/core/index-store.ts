@@ -22,6 +22,8 @@ export interface IndexMeta {
   /** how the vectors were pooled and the prompt queries get; absent = mean, none (indexes before v1.12) */
   pooling?: string;
   queryPrompt?: string;
+  /** vectors came from the opt-in int8 model; absent = fp32 */
+  int8?: boolean;
   totalChunks: number;
   /** median top BM25 score of title self-queries (bm25SelfTop): the corpus scale for the no_strong_match lexical threshold; absent in older indexes */
   bm25SelfTop?: number | null;
@@ -149,7 +151,7 @@ export async function ensureIndexDir(indexPath: string): Promise<void> {
 export async function commitIndex(
   indexPath: string,
   expectedGeneration: number,
-  info: Pick<IndexMeta, "model" | "dimensions" | "pooling" | "queryPrompt" | "totalChunks" | "ignoreGlobs" | "bm25SelfTop">,
+  info: Pick<IndexMeta, "model" | "dimensions" | "pooling" | "queryPrompt" | "int8" | "totalChunks" | "ignoreGlobs" | "bm25SelfTop">,
   write: (stageDir: string) => Promise<void>
 ): Promise<IndexMeta | null> {
   const stage = join(indexPath, `.stage-${process.pid}-${Math.random().toString(36).slice(2)}`);

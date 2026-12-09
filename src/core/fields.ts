@@ -46,13 +46,14 @@ export function loadIndexFields(vaultPath: string): IndexFields {
   }
 }
 
-/** `embedding.pooling` / `embedding.query_prompt` in vault.schema.yml: override what the model's own config declares. */
+/** `embedding.pooling` / `embedding.query_prompt` / `embedding.int8` in vault.schema.yml: override what the model's own config declares. */
 export function loadEmbeddingOverrides(vaultPath: string): Partial<EmbedSettings> {
   try {
     const e = (parseYaml(readFileSync(join(vaultPath, "vault.schema.yml"), "utf-8")) as { embedding?: Record<string, unknown> } | null)?.embedding;
     return {
       ...(e?.pooling === "cls" || e?.pooling === "mean" ? { pooling: e.pooling } : {}),
       ...(typeof e?.query_prompt === "string" ? { queryPrompt: e.query_prompt } : {}),
+      ...(e?.int8 === true ? { int8: true } : {}),
     };
   } catch {
     return {};
