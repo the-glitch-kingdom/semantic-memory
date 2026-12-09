@@ -80,3 +80,6 @@ Phase 8, fresh (no --cache), `scripts/eval-against-release.sh` 1.32.0 local over
 Every count identical; no drop, no re-measure needed. Fresh `BAND=1 bash scripts/gate-release.sh 1.32.0`: PASS, held-out (139 q) hyb@1 90 vs 90 (export 92 vs 92), multi 19/28/31 vs same (export 20/28/32), dominance 34 vs 34 (export 28 vs 28), negatives 43 vs 43, false flags 7 vs 7, mcp vs cli 0/186 differ, first answer ~1.25 s.
 Suite: `npm test` 1400 pass, 1 fail (skill-loop-cron, passes alone: load flake); `npm run eval` 300 pass + 6 expected fail.
 Independent review (claude -p, diff only): no bugs. Its two worries rejected: hook paths resolve against projectRoot (hooks/vault-context.js:70); federation.ts seeds seenPaths with the notes path so a docs-as-primary self-source is deduped. Nit (no status check before JSON.parse in the no-federation test) left.
+
+## Eval results: Phase 9
+Doc edits only plus topics.ts/skill text. `npm test`: 1400 pass, stdin-eof flaked (passes alone). `npm run eval` (twice): real-corpus-eval hook timeout at 600 s under full-directory load, other 30 files pass (284 pass, 5 expected fail); alone: 16 pass, 1 expected fail in 78 s. No floor moved, no question ids changed.

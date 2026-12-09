@@ -5,8 +5,8 @@ domains: [architecture]
 audience: [developers]
 tags: [hooks, skills, injection, context, debugging, v1.7.0, v1.7.2]
 status: active
-last_updated: '2026-10-28'
-version: '1.7.2'
+last_updated: '2026-12-08'
+version: '1.33.0'
 purpose: Every place semantic-sidekick touches Claude's context — symptom→check table
 load_priority: 8
 ---
@@ -56,6 +56,8 @@ load_priority: 8
 blocks on real prompts), then the score gate (`SEMANTIC_MEMORY_INJECT_MIN_SCORE`, 0.35) and the top 3.
 
 **Source:** `hooks/vault-context.js` → `handlePrompt`.
+
+**Federated path (v1.33.0):** when the write vault's `federation` covers every other configured server (matched by real path, via `dist/core/federation.js`), the hook makes one `search --source primary --source <labels>` call, so the list is calibrated and labelled with the federation's labels. Otherwise, or if that call returns nothing parseable, it runs one search per server and sorts by raw score. SessionStart and the failure hook share `searchSources`, so they get the same list. Setup: [federation guide](../operational/federation-guide.md).
 **Output shape:** identical to SessionStart but with `source="prompt"` and `query="<user prompt>"`. Searches the same corpora as SessionStart (above).
 
 **Side effect:** capture-cue detection. If the prompt matches one of:

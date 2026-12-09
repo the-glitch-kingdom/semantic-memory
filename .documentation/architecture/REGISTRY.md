@@ -3,7 +3,7 @@ title: Architecture Registry
 tier: reference
 domains: [architecture]
 status: active
-last_updated: '2026-12-04'
+last_updated: '2026-12-09'
 version: '1.0.0'
 generated: true
 purpose: Quick reference for architecture documentation
@@ -34,8 +34,8 @@ purpose: Quick reference for architecture documentation
 
 ## Recently Updated
 
+- [Injection Points](injection-points.md) - 2026-12-08
 - [Code graph - code nodes, grounding and entity cards](code-graph.md) - 2026-11-08
-- [Injection Points](injection-points.md) - 2026-10-28
 - [Architecture — the Five Layers](architecture-layers.md) - 2026-10-25
 - [Indices and storage — every file semantic-memory writes](indices-and-storage.md) - 2026-10-25
 - [MCP server internals — composition, context, per-domain tool modules](mcp-internals.md) - 2026-10-24
@@ -60,4 +60,4 @@ purpose: Quick reference for architecture documentation
 
 ---
 
-*Last updated: 2026-12-04*
+*Last updated: 2026-12-09*

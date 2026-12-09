@@ -91,7 +91,7 @@ To measure search on your docs against operating targets and fix what it misses,
 
 ## Federated search (v1.19+)
 
-`federation.sources` in `vault.schema.yml` (and hit-em-with-the-docs `related_repos`, on by default when its config exists) lets one `search_hybrid` search sibling docs trees too. See [the federation guide](.documentation/operational/federation-guide.md).
+`federation.sources` in `vault.schema.yml` (and hit-em-with-the-docs `related_repos`, on by default when its config exists) lets one `search_hybrid` search sibling docs trees too. `federation.project_docs: true` adds the project's own docs tree as one source, so the vault and the docs come back in one calibrated list (and in the prompt hook's context). See [the federation guide](.documentation/operational/federation-guide.md).
 
 ## Relationship to semantic-pages
 

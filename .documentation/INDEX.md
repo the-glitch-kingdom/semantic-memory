@@ -3,7 +3,7 @@ title: Documentation Index
 tier: reference
 domains: [root]
 status: active
-last_updated: '2026-12-04'
+last_updated: '2026-12-09'
 version: '1.0.0'
 generated: true
 purpose: Navigation hub for all documentation
@@ -32,7 +32,7 @@ purpose: Navigation hub for all documentation
 | [Testing](#testing) | 1 | Test strategies, fixtures, patterns, integration/e2e |
 | [Troubleshooting](#troubleshooting) | 1 | Debug guides, common issues, solutions |
 | [Workflows](#workflows) | 0 | Process documentation, multi-step operations |
-| [Changelog](#changelog) | 51 | Release notes per version and phase |
+| [Changelog](#changelog) | 52 | Release notes per version and phase |
 | [Operational](#operational) | 20 | Day-to-day operating guides for the plugin |
 | [Reference](#reference) | 7 | Tool, CLI, configuration and frontmatter reference |
 | [Legacy](#legacy) | 5 | Pre-rebrand substrate docs, kept for history |
@@ -71,7 +71,7 @@ purpose: Navigation hub for all documentation
 | [Architecture — the Five Layers](architecture/architecture-layers.md) | reference | active | 2026-10-25 | Each of the 5 layers with responsibilities, key files, contracts, gotchas, plus the opt-in v1.7 skill loop layer and the Jev bridge |
 | [Code graph - code nodes, grounding and entity cards](architecture/code-graph.md) | reference | active | 2026-11-08 | How semantic-memory puts code into the graph (v1.16.0, issue 58) - the hit-em-with-the-docs graph export it reads, the fallback from code spans, the grounding penalty, entity cards and undocumented names. |
 | [Indices and storage — every file semantic-memory writes](architecture/indices-and-storage.md) | reference | active | 2026-10-25 | Comprehensive map of every file and directory semantic-memory creates on disk. Use for backup planning, gitignore decisions, disk-usage forensics, and v2.0 migration prep. |
-| [Injection Points](architecture/injection-points.md) | reference | active | 2026-10-28 | Every place semantic-sidekick touches Claude's context — symptom→check table |
+| [Injection Points](architecture/injection-points.md) | reference | active | 2026-12-08 | Every place semantic-sidekick touches Claude's context — symptom→check table |
 | [MCP server internals — composition, context, per-domain tool modules](architecture/mcp-internals.md) | reference | active | 2026-10-24 | How the MCP server is structured internally — composition root, shared context, per-domain tool modules. Read this if you're adding a new MCP tool or debugging tool registration. |
 | [Schema and Provenance](architecture/schema-and-provenance.md) | reference | active | 2026-04-23 | vault.schema.yml, 4 types, lint rules, provenance frontmatter |
 | [v1 stack overview — what v1.0 / v1.1 / v1.2 added](architecture/v1-stack-overview.md) | reference | active | 2026-10-24 | Single doc covering everything v1.0 / v1.1 / v1.2 added on top of the v0.x five-layer substrate. Read this BEFORE the per-version changelog entries; it's the architectural narrative, they're the bullet lists. |
@@ -255,6 +255,7 @@ purpose: Navigation hub for all documentation
 | [v1.32.0 - gaps facets](changelog/v1-32-0-gaps-facets.md) | reference | active | 2026-11-14 | What v1.32.0 changed (richer eval --gaps-out, nearest-doc diagnosis lines, code-line facet warning) for issue |
 | [v1.33.0 - docs-tree hygiene](changelog/v1-33-0-docs-tree-hygiene.md) | reference | active | 2026-12-04 | What v1.33.0 changed for a git docs tree (self-ignoring index folder, docs_server_writes healthcheck, not-searchable reporting) for issues |
 | [v1.33.0 - ranking limit and diversity](changelog/v1-33-0-ranking-limit-and-diversity.md) | reference | active | 2026-12-04 | What the ranking-limit-and-diversity plan changed for issues |
+| [v1.33.0 - vault and docs federation](changelog/v1-33-0-vault-docs-federation.md) | reference | active | 2026-12-08 | What the vault-docs-federation plan changed for issue |
 | [v1.4.0 — resident-expert bridge (lexicon, symptom capture, query expansion)](changelog/v1-4-0-resident-bridge.md) | reference | active | 2026-07-10 | What v1.4.0 added — a golden eval harness, archive path-class down-weighting, injection hygiene for the vault-context block, a learned human-to-artifact lexicon with propose-and-confirm capture, verbatim symptom capture, two-tier query expansion, and a token-frugal tool surface. Tool count 41→42 (manage_lexicon). |
 | [v1.5.0 — the expert-character layer (dossiers, usage-feedback ranking, session paging, speaker profile)](changelog/v1-5-0-expert-character.md) | reference | active | 2026-07-11 | What v1.5.0 added — entity dossiers with two-hop retrieval and lexicon-alias fold-in, usage-feedback ranking that consumes the v1.3.1 selection log plus a decoys lint, Stop/SessionStart session paging (digest-as-proposal), and a speaker profile learned via correction cues. Tool count 42→44 (manage_dossier, manage_profile). |
 | [v1.5.2 — docs index freshness (issue](changelog/v1-5-2-docs-index-freshness.md) | reference | active | 2026-10-24 | What v1.5.2 fixed: stale cached index rebuilt at startup, watcher working under chokidar 5, one bad doc no longer failing the whole index, hooks searching every semantic-* notes path, capture-pending kept per session, and the dependency audit. |
@@ -284,7 +285,7 @@ purpose: Navigation hub for all documentation
 | [Entity Dossiers — Operating Guide](operational/dossiers-guide.md) | guide | active | 2026-07-11 | How to operate v1.5.0 entity dossiers day to day — create them, accrete incidents and current state in place, understand two-hop retrieval, feed the lexicon via aliases, seed from babel-fish, and troubleshoot resolution misses. |
 | [Drift detection — SessionStart auto-check + /healthcheck deep audit](operational/drift-detection.md) | guide | active | 2026-10-28 | Operational guide to drift detection. The fast-tier auto-check that fires on every SessionStart, the manual /healthcheck deep audit, what each finding means, and how to fix them. |
 | [Failure-time fact lookup — enabling it, writing findable facts, measuring it](operational/failure-lookup-guide.md) | guide | active | 2026-10-25 | How to turn on the opt-in PostToolUseFailure fact lookup, what it injects and when, how to write gotcha facts it can find (symptoms with the literal error), how it coexists with other failure hooks, and how to measure it on your own failures with eval-failures. |
-| [Federation guide](operational/federation-guide.md) | guide | active | 2026-11-11 | How to search other vaults and sibling docs trees from one search_hybrid call, what it costs, and its limits. |
+| [Federation guide](operational/federation-guide.md) | guide | active | 2026-12-08 | How to search other vaults and sibling docs trees from one search_hybrid call, what it costs, and its limits. |
 | [Jev mode — closed-set decisions through jev-loop](operational/jev-mode.md) | guide | active | 2026-10-25 | What jev mode does, what it needs, what is sent to TypeSafe and how, what it costs, the measured judge agreement and failure-hook results, the skill-loop questions it answers, and how to turn it off. |
 | [Lexicon & Query Expansion — Operating Guide](operational/lexicon-guide.md) | guide | active | 2026-07-10 | How to operate the v1.4.0 human-to-LLM bridge day to day — add and inspect lexicon aliases, resolve alias_conflicts, capture verbatim symptoms, and understand Tier-1/Tier-2 query expansion. |
 | [Logs and Events (log.md)](operational/logs-and-events.md) | reference | active | 2026-04-23 | log.md format, auto-kinds, state-delta preload, future-Claude usage |
@@ -349,6 +350,6 @@ purpose: Navigation hub for all documentation
 
 ## Maintenance
 
-- **Last generated:** 2026-12-04
+- **Last generated:** 2026-12-09
 - **Run maintenance:** `npx hit-em-with-the-docs maintain`
 - **Regenerate index:** `npx hit-em-with-the-docs index`

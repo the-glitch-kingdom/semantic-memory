@@ -47,14 +47,14 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
   - [x] Lint, build, `npm test` (1400 pass; skill-loop-cron flaked under load, passes alone), `npm run eval` (300 pass, 6 expected fail), gate PASS.
   - [x] Independent review of `git diff main...HEAD` (`claude -p --setting-sources "" --tools ""`). Fix what it confirms; record rejections.
   - [x] **No slippage (user, 2026-12-03):** a fresh (no `--cache`) same-run `scripts/eval-against-release.sh 1.32.0 local` and the gate's table: every count for local (hybrid/semantic @1 @3, multi @1 @3 @8, cov, negatives flagged) is >= 1.32.0's and dominance is <= 1.32.0's, on every set and arm. The gate's one-question band is not enough here: any drop, even one question, is re-measured once fresh, then investigated and either fixed or recorded under "Errors Encountered" with the question ids and cause. Put the full table in notes.md under "## Eval results: no-slippage check".
-- [ ] Phase 9: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
-  - [ ] `.documentation/operational/federation-guide.md`: a "vault + docs tree in one list" section (both directions, `project_docs`, cost of the second index).
-  - [ ] `.documentation/reference/configuration-reference.md`: `federation.project_docs`.
-  - [ ] `.documentation/architecture/injection-points.md`: the prompt hook's federated path.
-  - [ ] `README.md` federation paragraph; `docs/smart-middle-activation.md` and `docs/corpora-json.md` if they describe two separate searches (they carry a "superseded" banner; check before editing).
-  - [ ] `src/core/help/topics.ts` federation topic; the `semantic-first` / `vault-first` skills (`skills/`) if they tell agents to search the vault and docs servers separately.
-  - [ ] `CHANGELOG.md` 1.33.0 section (all three plans); add `.documentation/changelog/v1-33-0-vault-docs-federation.md`.
-  - [ ] `npx hewtd maintain --quick`; never hand-edit INDEX.md or REGISTRY.md.
+- [x] Phase 9: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+  - [x] `.documentation/operational/federation-guide.md`: a "vault + docs tree in one list" section (both directions, `project_docs`, cost of the second index).
+  - [x] `.documentation/reference/configuration-reference.md`: `federation.project_docs`.
+  - [x] `.documentation/architecture/injection-points.md`: the prompt hook's federated path.
+  - [x] `README.md` federation paragraph; `docs/smart-middle-activation.md` and `docs/corpora-json.md` if they describe two separate searches (they carry a "superseded" banner; check before editing).
+  - [x] `src/core/help/topics.ts` federation topic; the `semantic-first` / `vault-first` skills (`skills/`) if they tell agents to search the vault and docs servers separately.
+  - [x] `CHANGELOG.md` 1.33.0 section (all three plans); add `.documentation/changelog/v1-33-0-vault-docs-federation.md`.
+  - [x] `npx hewtd maintain --quick`; never hand-edit INDEX.md or REGISTRY.md.
 
 ## Key Questions
 1. Default for `project_docs`: off (user, 2026-12-03). On would re-index every project's docs tree a second time under the vault.
@@ -68,9 +68,12 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
 - Validation consolidated (user, 2026-12-08: "more time efficient without sacrificing effectiveness"): the full suite (`npm test` + `npm run eval`) runs only in Phase 3, Phase 8 and Phase 9 (Phase 9 edits `topics.ts`, skills and `.documentation`, which the real-corpus eval and the release comparison read). Phases 4, 6 and 7 run lint, build and the tests related to what they touched; Phase 5 drops its eval and gate (Phase 8 measures it fresh). Phase 8's fresh gate and no-slippage run are unchanged.
 
 ## Errors Encountered
-(none yet)
+- Phase 9 full `npm run eval`, run twice: `real-corpus-eval.test.ts` beforeAll hook timed out at 600 s (index build) when the whole directory ran in parallel, 284 pass / 5 expected fail / 17 skipped. Alone the file passes in 78 s (16 pass, 1 expected fail), so no floor moved. Load flake of the real-corpus index build under the full eval; not on the known list.
+- Phase 9 `npm test`: `test/e2e/stdin-eof.test.ts` failed once under load (known flake), passes alone.
 
 ## Status
+**Phase 9 done** (docs: federation guide section, configuration reference, injection points, README, federated-search help topic, semantic-first skill, CHANGELOG, v1-33-0-vault-docs-federation changelog doc, AGENTS.md regenerated at 1.33.0; hewtd maintain --quick run). Plan complete; run /plan-status.
+
 **Phase 8 done** (full suite, eval, fresh gate vs 1.32.0 PASS, no slippage: every count identical, notes.md). Next: Phase 9 (docs).
 
 **Phase 7 done** (cleanup review found nothing to remove). Next: Phase 8 (validate).

@@ -30,6 +30,7 @@ Issues #110, #106, #108, #109 (docs-tree hygiene), #107, #111, #108 (ranking-lim
 ### Documentation
 
 - #107, #111, #108: tuning guide, configuration and MCP references, schema defaults and help topics cover the limit guarantee to 30, `ranking.diversity` and `corpus_stats: false`; new KB gotcha on `path_class` and corpus statistics; details in `.documentation/changelog/v1-33-0-ranking-limit-and-diversity.md`.
+- #105: federation guide section "Vault and docs tree in one list" (both directions, `project_docs`, cost, tradeoffs, gotchas); configuration reference, injection points, README, the `federated-search` help topic and the `semantic-first` skill; details in `.documentation/changelog/v1-33-0-vault-docs-federation.md`.
 - #108, #109: how `path_class` and `load_priority` multipliers interact with BM25 stats and the candidate pool, and a recipe for a reference tree that mirrors the code.
 
 Default ranking at limit 8 is unchanged by the ranking entries: `BAND=1 bash scripts/gate-release.sh 1.32.0` shows every count identical. Diversity and `corpus_stats` are opt-in; limits above 8 now rank limit-independently (#107), and a `--read-only` server's usage boost is narrower (correlated reads only).
