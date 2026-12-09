@@ -15,6 +15,7 @@ The original semantic-sidekick framing — activation / mode-routing / capture l
 
 | Version | What it adds |
 |---|---|
+| **1.35.0** | Memory footprint (#118) and eval graph arm (#119): one binary `embeddings.bin`, chunk text read from the docs, model loaded on first embed, opt-in int8 MiniLM (`--int8`), plugin install 500 MB smaller, `semantic-memory models`, `eval` graph arm and resource gates, same-name wikilinks resolve to the closest note, `compare-release.sh` and a same-index top-3 step in `gate:release`. Results are identical to 1.34.0; the 100 MB settled-RSS goal was not reached (see the changelog) |
 | **1.25.0** | Abstention counts searchable docs and spelling variants (#78): hub-only names are flagged, `auto-fill` / `auto_fill` / `AutoFill` count as `autofill`, same flags over stdio, CLI and federation |
 | **1.24.0** | Multi-doc recall (#76): `cov@k` and `dominance` in `eval`, multi-hub fixture and sets, `gate:release` checks multi @3/@8, `cov@3` and dominance; no ranking change (two attempts withdrawn, targets missed, see the changelog) |
 | **1.23.0** | Abstention for product and tool names (#74): `missing_terms` flags absent names, `passing_terms` for names only mentioned in passing, same answer over stdio, CLI and federation, `gate:release` checks false flags |
@@ -54,6 +55,13 @@ On install:
 - Hooks register from `hooks/hooks.json`: `SessionStart`, `UserPromptSubmit` and `Stop`, plus `PostToolUseFailure`, which does nothing unless `SEMANTIC_MEMORY_FAILURE_HOOK=1`, and `PreToolUse` (Grep, Bash), which redirects a grep of an indexed docs folder to the MCP search once (`SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0` turns it off).
 
 The first server start builds the vector index (`.semantic-sidekick-index/` in each notes folder). To build it ahead of time, run `semantic-memory --notes <folder> --reindex`. After that, the hooks read the cache in under a second, and a running server reindexes when a note changes.
+
+Settings that matter for memory and disk (all opt-in or documented in [the configuration reference](.documentation/reference/configuration-reference.md)):
+
+- `embedding.int8: true` (or `serve --int8`): the int8 MiniLM, about 65 MB less memory, slightly different vectors, its own index (switching reindexes). Do not share that folder with a 1.34.0 server.
+- `graph.exclude_hubs: []`: keep hand-written `INDEX.md` and `REGISTRY.md` links in the graph (generated hubs stay out; relax `results.exclude` too to see them in `forwardlinks`/`backlinks`). The default is `["**/INDEX.md", "**/REGISTRY.md"]`.
+- `semantic-memory models [--delete]`: list or remove cached embedding models other than the configured one.
+- The plugin's dependency install skips onnxruntime's CUDA/TensorRT download and other platforms' binaries (436 MB instead of 939 MB). GPU use through the plugin install is gone; existing installs keep their full `node_modules` until the data folder is rebuilt.
 
 Update an existing install with `claude plugin update semantic-memory@semantic-memory-marketplace` and restart Claude Code (or `/reload-plugins`). That updates the MCP server too, unless the project runs its own from `.mcp.json`.
 

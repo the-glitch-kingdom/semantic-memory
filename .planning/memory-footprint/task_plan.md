@@ -83,17 +83,17 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [x] failure paths: truncated/corrupt binary file → rebuild, not a crash; missing `hnsw-meta` text with old index; prune when the platform dir is missing
   - [x] fresh-install smoke on the trimmed plugin install (Phase 8)
   - [x] `npm run lint`, `npm run build`, `npm run test:full` (indexing and embedding changed), `BAND=1 bash scripts/gate-release.sh 1.34.0` including the new top-3 step
-- [ ] Phase 12: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
-  - [ ] index file layout doc in `.documentation/` (find with search: `embeddings.json`, `hnsw-meta.json`): binary vectors, migration, text no longer in `hnsw-meta.json`
-  - [ ] int8 opt-in setting: README configuration, `src/core/help/topics.ts`, schema default (`schema-default.ts`) if a vault setting
-  - [ ] model-cache prune command: README, CLI reference doc, help topic; `.claude/rules/operational-runbook.md` (`.tmp` files now swept; offline tarball size note)
-  - [ ] `docs/measure-and-tune.md` (#119 acceptance): the graph arm, the resource section and their gates, entity probe file format, the no-`.git` warning, and what `graph.exclude_hubs` drops (hand-written INDEX.md included), that `generated: true` docs are excluded anyway, and `exclude_hubs: []` as the way to keep hand-written index pages
-  - [ ] README / schema reference: a `graph.exclude_hubs` entry (today only a comment in `schema-default.ts`)
-  - [ ] release gate doc: the new 1.34.0 top-3 step
-  - [ ] eval CLI reference / help topic: `--cold`, resource tolerance flag, entity probes
-  - [ ] troubleshooting: plugin install trim (what was pruned, how a non-x64 platform is handled)
-  - [ ] KB facts (gotchas): CLI `--no-quantized` defaults quantized on, MiniLM's `model_quantized.onnx` 404s and falls back to fp32; `vitest run --exclude` ignored when projects set their own `exclude` (carried over from #115)
-  - [ ] CHANGELOG 1.35.0, `npx hewtd maintain --quick`
+- [x] Phase 12: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+  - [x] index file layout doc in `.documentation/` (find with search: `embeddings.json`, `hnsw-meta.json`): binary vectors, migration, text no longer in `hnsw-meta.json`: done in indices-and-storage.md; text STILL stays in the file (kept for 1.34.0), only the in-memory copy is gone
+  - [x] int8 opt-in setting: README configuration, `src/core/help/topics.ts`, schema default (`schema-default.ts`) if a vault setting
+  - [x] model-cache prune command: README, CLI reference doc, help topic; `.claude/rules/operational-runbook.md` (`.tmp` files now swept; offline tarball size note)
+  - [x] `docs/measure-and-tune.md` (#119 acceptance): the graph arm, the resource section and their gates, entity probe file format, the no-`.git` warning, and what `graph.exclude_hubs` drops (hand-written INDEX.md included), that `generated: true` docs are excluded anyway, and `exclude_hubs: []` as the way to keep hand-written index pages
+  - [x] README / schema reference: a `graph.exclude_hubs` entry (today only a comment in `schema-default.ts`)
+  - [x] release gate doc: the new 1.34.0 top-3 step
+  - [x] eval CLI reference / help topic: `--cold`, resource tolerance flag, entity probes
+  - [x] troubleshooting: plugin install trim (what was pruned, how a non-x64 platform is handled)
+  - [x] KB facts (gotchas): CLI `--no-quantized` and vitest `--exclude` facts already existed (commander-no-flag-makes-the-default-true, vitest-cli-exclude-is-ignored-when-projects-set-exclude), kept. Added 5: hnswlib searchKnn not exact on templated corpora, embeddings.json stale after migration, exclude_hubs [] needs results.exclude relaxed, same-name wikilink resolution, onnxruntime install size
+  - [x] CHANGELOG 1.35.0 (written in Phase 9), `npx hewtd maintain --quick` (3 files with 11 errors left are older facts: minimatch, chokidar, one more; not touched)
 
 ## Key Questions
 1. Does hnswlib-node's `cosine` space store normalised points (so `getPoint` is already unit length)? Phase 5.
@@ -135,7 +135,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - Phase 2: the default `results.exclude` already hides `**/INDEX.md` and `**/REGISTRY.md` from forwardlinks/backlinks output (`ctx.filterPathClass`), so `exclude_hubs: []` alone does not surface hand-written INDEX.md links unless `results.exclude` is also relaxed. The truth graph follows the server (results-excluded notes are not live); the report counts them separately. To confirm against the reporter's numbers in Phase 11 / the #119 comment.
 
 ## Status
-**Phases 1-11 complete.** Next: Phase 12 (documentation). Fixes 1-3 alone reach ~60 MB of settled RSS, not 100 (notes.md, Eval results: Phase 3).
+**Phases 1-12 complete.** All boxes ticked; ready for `/plan-status`, the PR and the release steps. Fixes 1-3 alone reach ~60 MB of settled RSS, not 100 (notes.md, Eval results: Phase 3).
 
 ---
 

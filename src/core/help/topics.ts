@@ -117,7 +117,7 @@ export const TOPICS: HelpTopic[] = [
   {
     id: "eval", title: "Measure search on my docs", group: "Measure and improve", aliases: ["measure", "floors", "baseline", "retrieval-eval"],
     summary: "Score retrieval on a question set, hold a baseline, and fail on regressions.",
-    steps: ["Build the index (eval refuses to run without one).", "Generate questions from your docs (this calls the host agent, claude, and costs a few cents).", "Run the eval.", "Save a baseline, then use --check to gate changes; it exits 1 without a baseline.", "To measure what an agent gets from the stdio server at once, add --via mcp (--settle scores the settled state).", "To validate targets, write a blind set and follow docs/measure-and-tune.md (the Targets table and the per-miss diagnosis are in the report).", "On multi-doc questions read cov@1/3/8 (the mean share of a question's facets found in the top k) and dominance (top-3 slots one doc takes on questions it does not answer; compare with the previous release, not with 3)."],
+    steps: ["Build the index (eval refuses to run without one).", "Generate questions from your docs (this calls the host agent, claude, and costs a few cents).", "Run the eval.", "Save a baseline, then use --check to gate changes; it exits 1 without a baseline.", "To measure what an agent gets from the stdio server at once, add --via mcp (--settle scores the settled state).", "To validate targets, write a blind set and follow docs/measure-and-tune.md (the Targets table and the per-miss diagnosis are in the report).", "With --via mcp, --cold also times a reindex of a copy of the notes and --tolerance sets how much memory or time may grow before --check fails; an optional entities.json in the eval dir holds entity probes, and the graph arm (forwardlinks, backlinks, graph_path) is held by the same baseline.", "On multi-doc questions read cov@1/3/8 (the mean share of a question's facets found in the top k) and dominance (top-3 slots one doc takes on questions it does not answer; compare with the previous release, not with 3)."],
     commands: [`semantic-memory serve --reindex ${N}`, `semantic-memory eval generate ${N}`, `semantic-memory eval ${N}`, `semantic-memory eval ${N} --baseline`, `semantic-memory eval ${N} --check`],
     verify: "eval prints answered @1/@3/@8, cov@1/3/8 and dominance per arm and --check exits 0.",
     doc: ".documentation/operational/retrieval-eval-guide.md",
@@ -157,8 +157,8 @@ export const TOPICS: HelpTopic[] = [
   {
     id: "embedder", title: "Use a different embedder", group: "Measure and improve", aliases: ["embedders", "pooling", "query-prompt", "model"],
     summary: "Change the embedding model, its pooling (cls or mean) and its query prompt, then rebuild the index.",
-    steps: ["Start serve with --reindex and --model, plus --pooling or --query-prompt if the model needs them; an index built with other settings is refused until rebuilt.", "Re-run the eval to compare."],
-    commands: ["semantic-memory serve --model <hf-model-id> --pooling cls --reindex"],
+    steps: ["Start serve with --reindex and --model, plus --pooling or --query-prompt if the model needs them; an index built with other settings is refused until rebuilt.", "Re-run the eval to compare.", "To use less memory with MiniLM, add --int8 (or embedding.int8: true): the int8 model has its own index and reindexes when switched; do not share that folder with a 1.34.0 server."],
+    commands: ["semantic-memory serve --model <hf-model-id> --pooling cls --reindex", "semantic-memory serve --int8"],
     verify: "serve --stats shows the new model; the eval score is no worse.",
     doc: ".documentation/legacy/embedder-guide.md",
   },

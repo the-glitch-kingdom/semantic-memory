@@ -149,6 +149,26 @@ load_priority: 9
 - **Check:** `semantic-memory --notes <tree> --stats --verbose` lists each such doc with its reason; `--reindex` and `get_stats.unsearchable` give the counts. Lint warns `generated_but_findable` when a `generated: true` doc still has `purpose`, `symptoms` or `keywords`.
 - **Fix:** remove `generated: true` (or the exclude glob) from a doc meant to be found. See [the fact](../knowledge-base/facts/generated-true-silently-removes-a-doc-from-search.md).
 
+## v1.35.0 memory and install issues (issues #118, #119)
+
+### The plugin's `node_modules` is 939 MB, or GPU (CUDA) use stopped working after a fresh plugin install
+- **Cause:** since 1.35 the plugin server installs with `ONNXRUNTIME_NODE_INSTALL=skip` (no 260 MB CUDA/TensorRT download) and runs `bin/prune-ort.js`, which keeps only the running platform/arch under `onnxruntime-node/bin/napi-v*/`. A fresh install is 436 MB. An existing install keeps the full tree until its data folder is rebuilt (the trim runs only on a fresh install or a dependency change). A `napi-v*` folder that lacks the running platform is left whole, so an unusual platform keeps everything.
+- **Check:** `du -sh ~/.claude/plugins/data/semantic-memory-*/node_modules`; `install.log` in that folder.
+- **Fix:** to trim, delete the data folder's `node_modules` and `install.status` and reconnect in `/mcp`. For GPU, install the package with npm outside the plugin, without the skip variable. A prune failure is only logged; the install still counts.
+
+### A 1.34.0 session re-embeds chunks after a 1.35.0 session touched the folder
+- **Cause:** 1.35.0 moved the vectors to `embeddings.bin` and left `embeddings.json` as it was; the JSON no longer gets new chunks. See [indices-and-storage](../architecture/indices-and-storage.md#vector-file-migration-and-memory-v135-118) and [the KB fact](../knowledge-base/facts/embeddings-json-goes-stale-after-the-binary-migration.md).
+- **Fix:** upgrade every session on the folder; then delete `embeddings.json`. With `embedding.int8: true`, never share the folder with 1.34.0 (it queries int8 vectors with fp32 queries).
+
+### `get_stats` says the embedding runtime is `unknown`
+- **Cause:** the model loads on the first embed (1.35), not at warm start, when its config files are cached. It reads `cpu` or the real runtime after the first query.
+
+### `eval --check` fails after upgrading to 1.35, on graph lists
+- **Cause:** a bare-name wikilink shared by notes in several folders now resolves to the closest note, and per-note link lists are compared exactly. **Fix:** check the diff is the intended one, then `eval --baseline`. See [the KB fact](../knowledge-base/facts/a-bare-wikilink-name-in-several-folders-resolved-to-the-last-indexed-note.md).
+
+### `forwardlinks` shows no INDEX.md links although `graph.exclude_hubs: []`
+- **Cause:** the default `results.exclude` hides INDEX.md and REGISTRY.md from those tools. Relax both and restart. See [the KB fact](../knowledge-base/facts/exclude-hubs-empty-keeps-index-links-only-if-results-exclude-is-relaxed.md).
+
 ## v1.1+ session issues
 
 ### `session_finish` refuses with "no verification commands recorded"

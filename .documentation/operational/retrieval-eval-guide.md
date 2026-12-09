@@ -116,6 +116,19 @@ semantic-memory eval --notes <dir> --dir <eval dir> --no-oracle              # s
 - **Lesson from #96, numbers only.** After a docs pass, the non-blind set rose from 0.64 to 0.91 @1 while the blind set moved from 0.27 to 0.30 (one question).
 - **Floors.** `--baseline` and `--check` count blind coverage misses as misses, only for sets marked blind.
 
+## Graph arm, resources and entity probes (v1.35)
+
+`eval --baseline` and `--check` also measure the knowledge graph (#119). The eval parses the links itself to build a truth graph (archived, generated and results-excluded notes are left out and counted separately), then compares:
+
+- **`forwardlinks` / `backlinks`:** precision, recall and the exact per-note list. `--check` fails when any list differs from the baseline, so an edit that changes a link also fails: the report shows a corpus-changed warning. Re-record the baseline after intentional link edits.
+- **`graph_path`:** 30 seeded connected pairs (`types: link, wikilink`) frozen into `baseline.json` and re-run on `--check`. A pair no longer connected in the files is stale, not a failure.
+- **`graph_statistics`** beside the truth counts (changes are noted, not failed), p50/p95 per graph tool, and `search_graph` as an arm of the search band (no score, so no negatives).
+- **`exclude_hubs`:** the report says how many truth edges and notes `graph.exclude_hubs` removed. See [configuration-reference](../reference/configuration-reference.md) for `exclude_hubs: []` (hand-written index pages) and why `results.exclude` must be relaxed too.
+- **Entity probes:** an optional `entities.json` in the eval dir, `[{ "name": "...", "path": "optional/path.md" }]`. With `path` the entity card's path must equal it (a probe whose path is not in the repo is skipped with a warning); `--check` fails when a card that was there disappears. No file, no entity line. A project with no `.git` gets a warning that entity cards and code grounding are off.
+- **Resources (`--via mcp`):** the real server process (the largest-RSS process under the transport pid, so a launcher shim is tolerated) is sampled from `/proc`: first answer, start-up peak, peak and settled RSS, CPU seconds, load average. `--cold` adds a cold reindex of a copy of the notes. `--check` gates first answer, peak and settled RSS and cold wall/peak at `--tolerance` (default 0.2) plus an absolute floor; CPU seconds and the start-up peak are reported only. Linux only; elsewhere skipped. An older `baseline.json` without these sections still checks the search counts.
+
+**No-regression compare (v1.35).** `scripts/compare-release.sh --prev <version> --corpus <git checkout> --notes <rel> [--arm same|fresh|both] [--fixtures] [--federation]` runs the held-out sets through a published release and this build over MCP and diffs top-k paths and order, scores (1e-6), snippets, `matchedChunk`, entity cards, `related`, forwardlinks/backlinks of every note, `graph_path` and `graph_statistics`. `same` copies one index so both serve it (any difference is a code change); `fresh` builds each side's own (HNSW is random per build). Exit 1 on any difference. It needs the previous release from npm and `npm run build`.
+
 ## Gotchas
 
 - Generation needs `claude` on the PATH, or write a set by hand. CI uses the fake `test/bin/claude`.

@@ -24,6 +24,8 @@ _When you encounter a non-obvious problem and its solution, add it here so futur
 
 - **Stale `index.lock`** (v1.9.0+): `<notes>/.semantic-sidekick-index/index.lock` holds `{pid, at}` while a server writes the index. A dead pid or a lock older than 10 minutes is taken over automatically; only if saves keep being skipped with no live semantic-memory process for that folder, remove it with `rm <notes>/.semantic-sidekick-index/index.lock`. Never while a server runs. See `.documentation/troubleshooting/troubleshooting.md`.
 
+- **Model-cache `.tmp` files** (v1.35+): dead `model.onnx.<pid>.<ts>.tmp` partial downloads are swept before every model download, so the manual `rm` is no longer needed; `semantic-memory models [--delete]` lists or removes cached models other than the configured one. The offline tarball stays about 0.55 GB (its onnxruntime is pruned to linux x64 by `bin/prune-ort.js`).
+
 - **Plugin MCP server shows no tools** (v1.34+): `plugin:semantic-memory:vault` installs its npm dependencies on the first start after an install or a dependency change (Claude Code installs none), into `~/.claude/plugins/data/semantic-memory-*/` (`install.status` = npm exit code, `install.log`); reconnect in `/mcp` once done. In a project whose `.mcp.json` has its own `semantic-*` server the plugin servers stand down on purpose (`normalize-config --to-plugin` moves it). Test the plugin server for real with `npm pack`, untar, `claude -p --plugin-dir <untarred package>` (data dir `~/.claude/plugins/data/semantic-memory-inline`).
 
 ## Test Tiers (when to run what)

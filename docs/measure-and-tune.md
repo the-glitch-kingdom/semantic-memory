@@ -91,3 +91,14 @@ The non-blind set improved by 27 points because the pass fixed exactly its misse
 ## 6. Reporting a ranking problem
 
 If a ranking miss is not fixed by the settings, file an issue with an anonymised repro: a few docs that show the problem (names and content you are happy to share) and the questions as `{id, tier, q, facets}` JSONL, plus the Targets table and Diagnosis section from `semantic-memory eval --notes .documentation --json`. Include the versions and the commit from step 1. File it on the semantic-memory GitHub repository.
+
+## 7. Graph and resources (v1.35)
+
+`--baseline` and `--check` also hold the knowledge graph and, with `--via mcp`, the server's memory and speed.
+
+- **Graph arm.** The eval parses your links itself and compares `forwardlinks`/`backlinks` per note (precision, recall, and the exact list), 30 seeded `graph_path` pairs, `graph_statistics` and `search_graph`. Editing a link changes a list, so `--check` fails until you re-record with `--baseline`; the corpus-changed warning says so.
+- **What `graph.exclude_hubs` drops.** By default `**/INDEX.md` and `**/REGISTRY.md` are not graph nodes, hand-written ones included, and the report prints how many edges and notes that removed. `generated: true` notes are dropped regardless. `exclude_hubs: []` keeps hand-written index pages; since the default `results.exclude` also hides them from `forwardlinks` and `backlinks`, relax that too, restart, and re-record.
+- **Same-name wikilinks.** A bare `[[name]]` shared by notes in several folders resolves to the note sharing the most leading folders with the source (a tie gives no edge). After upgrading to 1.35 re-record the baseline.
+- **Entity probes.** An optional `entities.json` in the eval dir: `[{ "name": "Foo", "path": "docs/foo.md" }]` (`path` optional). The card's path must match; a card that goes missing fails `--check`. A project without `.git` gets a warning that entity cards and code grounding are off.
+- **Resources.** `semantic-memory eval --via mcp [--cold] [--tolerance 0.2]` samples the real server from Linux `/proc` (first answer, start-up peak, peak and settled RSS, CPU, load) and with `--cold` times a reindex of a copy of your notes. `--check` fails when first answer, peak or settled RSS, or the cold wall and peak grow by more than the tolerance (and an absolute floor: 500 ms, 20 MB, 2 s). A busy machine moves these numbers: re-run before believing a failure.
+- **Comparing two builds.** `scripts/compare-release.sh` diffs a published release against this checkout through MCP; see the [retrieval eval guide](../.documentation/operational/retrieval-eval-guide.md#graph-arm-resources-and-entity-probes-v135).
