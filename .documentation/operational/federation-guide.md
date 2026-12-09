@@ -12,8 +12,8 @@ tags:
   - related-repos
   - issue-62
 status: active
-last_updated: '2026-11-11'
-version: 1.29.0
+last_updated: '2026-12-08'
+version: 1.33.0
 purpose: How to search other vaults and sibling docs trees from one
   search_hybrid call, what it costs, and its limits.
 load_priority: 5
@@ -23,6 +23,7 @@ sources:
   - src/core/federation-merge.ts
   - src/mcp/sources.ts
   - src/mcp/tools/search.ts
+  - hooks/vault-context.js
   - src/mcp/tools/read.ts
   - .claude/hit-em-with-the-docs.json
   - test/retrieval-eval/federation-eval.test.ts
@@ -61,6 +62,25 @@ federation:
 - `cold_storage`: hit-em-with-the-docs' `cold_storage` manifest lists old docs generations; each becomes a locked, opt-in source `cold-<date>`, checked against its checksum and with its `secrets_findings` files left out of the index. `federation: {cold_storage: false}` ignores them. See the [long-term memory guide](./long-term-memory-guide.md).
 - Bad entries are dropped with one warning on stderr; bad YAML or JSON never stops the server. Duplicates (same real path, then same label) are dropped.
 - A source's own `federation` block is ignored (no recursion). Two servers that federate each other each show the other's docs.
+
+## Vault and docs tree in one list
+
+Projects with a read-write vault (`.claude/.vault`) and a read-only docs tree (`.documentation`) run two servers, so an agent searches one and maybe the other. Federation gives one calibrated list.
+
+```yaml
+# <vault>/vault.schema.yml
+federation:
+  project_docs: true     # default off
+```
+
+- `project_docs: true` adds the project's docs tree (hewtd `docs_root`, else `.documentation`, kept inside the repo, found from the project root) as source `docs`. Absent or `false`: not added. A tree already listed in `sources` (same real path) is not added twice; a `docs` label already taken by another source keeps that source and skips the shortcut. Without the shortcut, the same thing is `sources: [{label: docs, path: ../../.documentation}]`.
+- Reverse direction: serve the docs tree `--read-only` and list the vault under its `federation.sources`; the vault's index lands under the docs index dir's `sources/`, which is self-ignored.
+- `sources: ["primary"]` still pulls in every default source. To search the vault alone while a docs source exists, give the source `default: false`.
+- The prompt hook (`hooks/vault-context.js`) makes one `search --source primary --source <labels>` call when the write vault's federation covers every other configured server (matched by real path), so its `<vault-context>` list is calibrated and carries the federation's labels. Otherwise, or if that call returns nothing parseable, it merges per-server searches by raw score as before. See [injection points](../architecture/injection-points.md#2-userpromptsubmit-hook--vault-context-sourceprompt-block).
+- Cost, measured on this repo's docs against a 155 MB vault: a second index of 23.9 MB (the vault's own is 142 MB), about 42 s first build in a long-lived server (the vault's first build took 5 min), and about +0.3 s per federated hook call.
+- Tradeoff: the merge keeps each source's order and calibrates only the sources' top hits, so a source's weak best hit can land at rank 3-6 of the other source's topical question (6 of 7 docs questions in a by-hand check). It helps for questions spanning both trees or living in the vault only. A floor on weak hits is not built.
+- A source uses this vault's embedding model: its index is rebuilt with it, whatever model the docs server uses.
+- Gotcha: a one-shot CLI `search --source primary --source docs` never finishes a docs source's first build (each call starts it and exits, leaving `embeddings.json.*.tmp` files). A running MCP server finishes it; until then the hook falls back to per-server search, and a federated call can wait up to the hook's 30 s cap on a source that is still indexing.
 
 ## What you get
 

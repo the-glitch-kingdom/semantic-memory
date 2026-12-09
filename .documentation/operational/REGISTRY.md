@@ -3,7 +3,7 @@ title: Operational Registry
 tier: reference
 domains: [operational]
 status: active
-last_updated: '2026-12-04'
+last_updated: '2026-12-09'
 version: '1.0.0'
 generated: true
 purpose: Quick reference for operational documentation
@@ -36,7 +36,7 @@ purpose: Quick reference for operational documentation
 
 ## Recently Updated
 
-- [Federation guide](federation-guide.md) - 2026-11-11
+- [Federation guide](federation-guide.md) - 2026-12-08
 - [Long-term memory guide](long-term-memory-guide.md) - 2026-11-11
 - [Confidence Decay — Operating Guide](decay-guide.md) - 2026-11-10
 - [Retrieval Eval Guide](retrieval-eval-guide.md) - 2026-11-07
@@ -62,4 +62,4 @@ purpose: Quick reference for operational documentation
 
 ---
 
-*Last updated: 2026-12-04*
+*Last updated: 2026-12-09*

@@ -2,9 +2,9 @@
 
 All notable changes to semantic-memory (formerly semantic-sidekick) will be documented here.
 
-## [Unreleased]
+## [1.33.0] - 2026-12-08
 
-Issues #110, #106, #108, #109 (docs-tree hygiene) and #107, #111, #108 (ranking-limit-and-diversity). Ships as 1.33.0. Details: `.documentation/changelog/v1-33-0-docs-tree-hygiene.md`.
+Issues #110, #106, #108, #109 (docs-tree hygiene), #107, #111, #108 (ranking-limit-and-diversity) and #105 (vault-docs-federation). Details: `.documentation/changelog/v1-33-0-docs-tree-hygiene.md`.
 
 ### Fixed
 
@@ -23,11 +23,14 @@ Issues #110, #106, #108, #109 (docs-tree hygiene) and #107, #111, #108 (ranking-
 
 ### Changed
 
+- #105: opt-in `federation.project_docs: true` adds the project's docs tree as federation source `docs` (default off). The prompt hook, when the write vault's federation covers every other configured source, makes one federated `search --source primary --source <labels>` call, so the merged list is calibrated and carries the federation's labels; otherwise, or if that call fails, the old per-source merge runs. `dist/core/federation.js` is now a build entry.
+
 - #107: a search is limit-independent up to 30. The first docs always come from the fixed 24-candidate pool (so a limit up to 8 ranks as before); a limit the head cannot fill appends the docs of a fixed 90-candidate pool the head lacks, scaled to score below it. `search(q, k)` is the first k of `search(q, 30)` for `search_hybrid`, `search_semantic` and CLI `search`, reranker and federation included. Past 30 results the guarantee stops. The default limit (10) no longer widens the pool.
 
 ### Documentation
 
 - #107, #111, #108: tuning guide, configuration and MCP references, schema defaults and help topics cover the limit guarantee to 30, `ranking.diversity` and `corpus_stats: false`; new KB gotcha on `path_class` and corpus statistics; details in `.documentation/changelog/v1-33-0-ranking-limit-and-diversity.md`.
+- #105: federation guide section "Vault and docs tree in one list" (both directions, `project_docs`, cost, tradeoffs, gotchas); configuration reference, injection points, README, the `federated-search` help topic and the `semantic-first` skill; details in `.documentation/changelog/v1-33-0-vault-docs-federation.md`.
 - #108, #109: how `path_class` and `load_priority` multipliers interact with BM25 stats and the candidate pool, and a recipe for a reference tree that mirrors the code.
 
 Default ranking at limit 8 is unchanged by the ranking entries: `BAND=1 bash scripts/gate-release.sh 1.32.0` shows every count identical. Diversity and `corpus_stats` are opt-in; limits above 8 now rank limit-independently (#107), and a `--read-only` server's usage boost is narrower (correlated reads only).

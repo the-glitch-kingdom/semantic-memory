@@ -60,6 +60,14 @@ export function projectRoot(from: string): string | undefined {
   }
 }
 
+/** A repo's docs tree: its hewtd `docs_root` (`docs_path` before hewtd 3.0), else `.documentation`; never outside the repo. */
+function docsTree(repo: string): string | undefined {
+  const sib = asRecord(readJson(join(repo, HEWTD_CONFIG)));
+  const own = sib?.docs_root ?? sib?.docs_path; // `docs_path` up to hewtd 2.x, `docs_root` from 3.0.0
+  // a repo's own config must not point the index outside it (e.g. docs_root: "../../.ssh")
+  return [typeof own === "string" && own ? resolve(repo, own) : "", join(repo, ".documentation")].find((d) => d && inside(repo, d) && isDir(d));
+}
+
 /** hewtd `reconcile.related_repos[{name, path}]`: each sibling's docs tree is its own `docs_root` (`docs_path` before hewtd 3.0), else `.documentation`. */
 function relatedRepos(notesPath: string, warnings: string[]): FederationSource[] {
   const root = projectRoot(notesPath);
@@ -76,10 +84,7 @@ function relatedRepos(notesPath: string, warnings: string[]): FederationSource[]
       continue;
     }
     const repo = resolve(root, e.path);
-    const sib = asRecord(readJson(join(repo, HEWTD_CONFIG)));
-    const own = sib?.docs_root ?? sib?.docs_path; // `docs_path` up to hewtd 2.x, `docs_root` from 3.0.0
-    // a sibling's own config must not point the index outside that sibling (e.g. docs_root: "../../.ssh")
-    const docs = [typeof own === "string" && own ? resolve(repo, own) : "", join(repo, ".documentation")].find((d) => d && inside(repo, d) && isDir(d));
+    const docs = docsTree(repo);
     if (!docs) {
       warnings.push(`federation: related repo "${e.name}" has no docs tree (docs_root or .documentation); skipped`);
       continue;
@@ -198,6 +203,12 @@ export function loadFederation(notesPath: string): Federation {
   } else if (block?.sources !== undefined) {
     warnings.push("federation: sources must be a list; ignored");
   }
+  // opt-in (default off): the project's own docs tree; listed after `sources`, so a `docs` entry there wins on path and label
+  if (block?.project_docs === true) {
+    const root = projectRoot(notesPath);
+    const docs = root && docsTree(root);
+    if (docs) candidates.push({ label: "docs", path: docs, weight: 1, default: true, locked: false });
+  } else if (block?.project_docs !== undefined && block.project_docs !== false) warnings.push("federation: project_docs must be true or false; treated as false");
   // related_repos defaults on; hewtd's config file is what makes it do anything
   const rr = block?.related_repos;
   if (rr !== undefined && rr !== true && rr !== false && rr !== "opt-in") warnings.push("federation: related_repos must be true, false or opt-in; treated as true");

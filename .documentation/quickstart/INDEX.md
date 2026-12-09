@@ -3,7 +3,7 @@ title: Quickstart Documentation Index
 tier: reference
 domains: [quickstart]
 status: active
-last_updated: '2026-12-04'
+last_updated: '2026-12-09'
 version: '1.0.0'
 generated: true
 purpose: Complete listing of quickstart documentation
@@ -39,4 +39,4 @@ This domain covers: quickstart, quick-start, getting-started, setup, install, in
 
 ---
 
-*Last updated: 2026-12-04*
+*Last updated: 2026-12-09*

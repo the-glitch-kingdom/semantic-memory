@@ -1,7 +1,7 @@
 ---
 generated_by: semantic-memory
-version: 1.32.0
-last_generated: 2026-12-04T14:01:53.313Z
+version: 1.33.0
+last_generated: 2026-12-09T03:08:06.921Z
 ---
 
 # Project Agent Contract

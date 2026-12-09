@@ -51,12 +51,13 @@ describe("Facet eval (real corpus: .documentation)", () => {
       `\n  hnsw recall@24 vs exact cosine=${recall.toFixed(3)}\n\n`
     );
     if (process.env.EVAL_OUT) await writeFile(`${process.env.EVAL_OUT}.real`, JSON.stringify({ splits, recall }, null, 2));
-  }, 600_000);
+    // index build + 4 arms over ~240 docs took 587 s of 600 on CI (main, 2026-12-04) and ~80 s alone: headroom for load, not a perf budget
+  }, 1_200_000);
 
   afterAll(async () => {
     await env?.client.close();
     if (env) await cleanupTempDir(env.dir);
-  });
+  }, 60_000);
 
   it("every answerable case is answerable from the live docs, and the held-out set keeps its size", () => {
     const live = glob.sync("**/*.md", { cwd: DOCS }).filter((p) => !/(^|\/)archive\//.test(p));

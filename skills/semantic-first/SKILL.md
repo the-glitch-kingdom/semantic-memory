@@ -9,6 +9,7 @@ Two servers, same tools, probed separately (either can be missing). Names come f
 
 - The docs server: the project docs (usually `.documentation/`). Read-only. Edit docs as files, never through MCP.
 - The vault server: the vault (`.claude/.vault/`), research notes that persist across sessions. Read and write.
+- If the vault's `vault.schema.yml` has `federation.project_docs: true` (or lists the docs tree under `federation.sources`), the vault server's `search_hybrid` already returns both in one list, each item labelled by `source`: search it once instead of one server after the other.
 
 When unsure whether a question is prose or a symbol lookup, search first: one call is cheap.
 

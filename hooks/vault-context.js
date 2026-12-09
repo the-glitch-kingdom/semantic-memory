@@ -12,7 +12,7 @@
 
 import { spawn, spawnSync, execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { existsSync, realpathSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { join, resolve, basename, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -124,9 +124,35 @@ async function runSearchCli(cliBin, args, timeoutMs) {
   }
 }
 
-// Search every source in parallel (one CLI spawn each) and merge by score. Hits carry
-// `source` only when more than one corpus was searched, so single-corpus output is unchanged.
+// Labels of the write vault's federation when it covers every other configured source (the usual vault + docs
+// layout): one federated search then answers with calibrated, labelled hits. null: search each source by itself.
+async function federatedLabels(sources) {
+  const vault = sources.find((s) => !s.readOnly) ?? sources[0];
+  const others = sources.filter((s) => s !== vault);
+  if (!vault || others.length === 0) return null;
+  try {
+    const fed = await import(new URL("../dist/core/federation.js", import.meta.url).href);
+    const real = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
+    const configured = fed.loadFederation(vault.path).sources.filter((f) => !f.historical);
+    const labels = others.map((o) => configured.find((f) => real(f.path) === real(o.path))?.label);
+    return labels.every(Boolean) ? [...new Set(labels)] : null;
+  } catch (e) {
+    debug(`federation unavailable: ${e.message}`);
+    return null;
+  }
+}
+
+// Search the sources and merge. When the vault's federation covers them all, one federated CLI call returns the
+// calibrated list; otherwise one CLI spawn per source in parallel, merged by raw score. Hits carry `source`
+// only when more than one corpus was searched, so single-corpus output is unchanged.
 async function searchSources(cliBin, sources, limit, query) {
+  const labels = await federatedLabels(sources);
+  if (labels) {
+    const vault = sources.find((s) => !s.readOnly) ?? sources[0];
+    const args = ["--notes", vault.path, "--source", "primary", ...labels.flatMap((l) => ["--source", l]), "--limit", String(limit), query];
+    const hits = await runSearchCli(cliBin, args, 30_000);
+    if (Array.isArray(hits)) return hits;
+  }
   const results = await Promise.all(
     sources.map((s) => runSearchCli(cliBin, ["--notes", s.path, "--limit", String(limit), query], 30_000))
   );
