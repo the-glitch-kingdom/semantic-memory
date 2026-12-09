@@ -38,7 +38,7 @@
     "gate:release": "bash scripts/gate-release.sh",
     "build": "tsup",
     "dev": "tsup --watch",
-    "test": "vitest run --project unit --project integration --project e2e",
+    "test": "vitest run --project unit --project integration-index --project integration --project e2e",
     "test:heavy": "vitest run --project heavy",
     "test:full": "npm test && npm run test:heavy && npm run eval",
     "test:watch": "vitest",

@@ -30,7 +30,8 @@ jobs:
       matrix:
         include:
           - { name: Unit tests, project: unit }
-          - { name: Integration tests, project: integration }
+          - { name: "Integration tests: index and startup", project: integration-index }
+          - { name: "Integration tests: search, federation and tools", project: integration }
           - { name: End-to-end and regression tests, project: e2e }
     steps:
       - uses: actions/checkout@v4

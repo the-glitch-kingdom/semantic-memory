@@ -22,3 +22,7 @@
 - Run wall clock, push to all green: 85 s (was 35 min).
 - Per job: lint 38 s, smoke 67 s, test 1 67 s, test 2 57 s, test 3 81 s (slowest: npm ci 23 s, build about 11 s, vitest 39 s), test 4 51 s.
 - N=4 kept: the slowest job sits 40 s under the 2-min target. Dropping to 2 shards would put each test job at about 1.5-2 min.
+
+## Named jobs (user, 2026-12-09: "test 1-4 doesn't make sense")
+- Run 48236915469 with jobs by area: Integration 119 s (vitest 74 s), so the run took 121 s, over the target. Unit 76 s, E2E and regression 80 s, Type check 44 s, smoke 73 s.
+- Integration is split by subject: `integration-index` (cold build, stale index, upgrade, embedder, vector, watcher; 10 files, about 70 s of test time) and `integration` (the rest; 32 files, about 113 s).
