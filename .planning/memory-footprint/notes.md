@@ -78,3 +78,8 @@ So exact search below 100k vectors is deterministic across separate builds on bo
 - compare-release.sh --prev 1.34.0 --corpus . --notes .documentation --fixtures --federation --arm same (1.34.0 built the JSON index, local served a copy): same-index 186 questions x 4 tools, 338 notes, 385 forward links, 30 graph_path pairs: 0 differences, top3-changed 0, IDENTICAL. Federation 41 questions: IDENTICAL. (Not run on the 25k-chunk k8s corpus; the unchanged-start path loads no vectors so it cannot differ there; the changed-file path is covered by the migration test, not the compare.)
 - Memory: not re-measured here. Expected, from Phase 3: ~0 on an unchanged warm start; with changed files the JSON string/parse transient (~140 MB) is gone and the vectors are not kept after the save.
 - lint, build, `npm test` green (162 files, 1257 tests).
+
+## Eval results: Phase 5
+- compare-release.sh --prev 1.34.0 --corpus . --notes .documentation --fixtures --federation (same-index arm): 186 questions x 4 tools, 385 forward links, 30 graph_path pairs: IDENTICAL, top3-changed 0; federation 41 questions IDENTICAL.
+- `getPoint` scan of 25k x 384: 416 ms/query (rejected). `searchKnn` ef=25k: 14 ms/query, exact on 20 random queries.
+- Memory (the ~32-37 MB `unit` copy removed) not re-measured this phase; the k8s corpus (25k chunks) exact-query p95 not re-measured either (Phase 11).

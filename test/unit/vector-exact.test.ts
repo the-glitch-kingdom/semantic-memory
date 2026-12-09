@@ -28,6 +28,13 @@ describe("VectorIndex exact search", () => {
     expect(b.search(vec(1), 3).map((r) => r.path)).toEqual(["a.md", "b.md", "c.md"]);
   });
 
+  it("settles a tie at the cut by path, not by HNSW order", () => {
+    const names = ["e", "c", "a", "d", "b"];
+    const v = new VectorIndex(8);
+    v.build(names.map(() => vec(1)).concat([vec(2)]), names.map((n, i) => chunk(i, `${n}.md`)).concat([chunk(9, "z.md")]));
+    expect(v.search(vec(1), 2).map((r) => r.path)).toEqual(["a.md", "b.md"]);
+  });
+
   it("takes the k nearest chunks, as HNSW does, not k docs", () => {
     // two chunks of a.md are nearest; at k=2 b.md must not come in, or the pool fusion sees is wider than with HNSW
     const at = (...xs: number[]) => Float32Array.from({ length: 8 }, (_, i) => xs[i] ?? 0);
@@ -49,12 +56,12 @@ describe("VectorIndex exact search", () => {
   });
 
   it("switches to HNSW past the threshold", () => {
-    // HNSW sets ef before searching; exact search never touches it
+    // HNSW searches at EF_SEARCH; exact search sets ef to the node count (a full scan)
     const ef = (v: VectorIndex): number => (v as any).index.getEf();
     const big = make(30, 20), small = make(15, 20);
     big.search(vec(1), 3);
     small.search(vec(1), 3);
     expect(ef(big)).toBe(100);
-    expect(ef(small)).not.toBe(100);
+    expect(ef(small)).toBe(15);
   });
 });

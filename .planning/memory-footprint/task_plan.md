@@ -44,11 +44,11 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [x] the vector cache is not kept resident after a reconcile that loaded it (reload on the next change)
   - [x] unit (test/unit/embeddings-file.test.ts, test/integration/embeddings-migration.test.ts): bit-identical round trip vs the JSON path; migration from a 1.34.0 `embeddings.json`; crash between temp and rename; empty map; `rekeyPositional` (v1.7/1.8 keys) still works
   - [x] compare script: identical vs 1.34.0; `npm test` green, commit
-- [ ] Phase 5: One copy of the vectors (fix 2)
-  - [ ] `VectorIndex` (`src/core/vector.ts`): drop the `unit` array of per-chunk `Float32Array`s. First check whether hnswlib's `cosine` space already stores normalised points (`getPoint`); if so exact search reads them, else keep ONE contiguous normalised `Float32Array`
-  - [ ] scores must match 1.34.0 within 1e-6 and top-k order exactly: if normalising at index time moves a tie, keep normalising at query time
-  - [ ] unit: exact search identical before/after on a fixture; above `EXACT_MAX_VECTORS` unchanged
-  - [ ] compare script: identical; `npm test` green, commit
+- [x] Phase 5: One copy of the vectors (fix 2)
+  - [x] `VectorIndex` (`src/core/vector.ts`): drop the `unit` array of per-chunk `Float32Array`s (done: exact search is `searchKnn` at ef = node count, see Decisions). First check whether hnswlib's `cosine` space already stores normalised points (`getPoint`); if so exact search reads them, else keep ONE contiguous normalised `Float32Array`
+  - [x] scores must match 1.34.0 within 1e-6 and top-k order exactly: if normalising at index time moves a tie, keep normalising at query time
+  - [x] unit: exact search identical before/after on a fixture; above `EXACT_MAX_VECTORS` unchanged
+  - [x] compare script: identical; `npm test` green, commit
 - [ ] Phase 6: Chunk text in one place (fix 3)
   - [ ] `hnsw-meta.json` stops storing `text`; `VectorIndex` takes chunk text from the documents (`docChunks`, `src/core/vector.ts:22`) on load. Old `hnsw-meta.json` with `text` still loads
   - [ ] mixed versions: a 1.34.0 server reading a 1.35.0-written folder must not crash (`m.text` reads in `vector.ts` ~163) or re-embed. First check what 1.34.0 does with a missing `text` and with a newer `INDEX_SCHEMA_VERSION` (if it rebuilds on a newer version, two versions sharing a folder rebuild each other's index: then don't bump, or keep writing `text` for a release). Decide and record it in Decisions
@@ -106,6 +106,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 8. Which int8 file: `quint8_avx2` runs on any x64 with AVX2; `qint8_avx512` may need AVX-512. Phase 7.
 
 ## Decisions Made
+- Phase 5, one copy of the vectors: hnswlib's `cosine` space stores unit-length points (`getPoint([3,0,4,0])` = `[.6,0,.8,0]`), so `unit` is gone. Reading them per query with `getPoint` (25k chunks) cost 416 ms/query (JS array per point), too slow. Exact search is now hnswlib's own `searchKnn` with ef = node count and k = 2 x numResults (ties at the cut settled by the existing path/label sort): 14 ms/query at 25k x 384 on random vectors, 0 of 20 top-10 differ from brute force. Scores are `1 - distance` in float32 (within 1e-6 of 1.34.0's double dot). Above `EXACT_MAX_VECTORS` unchanged; a loaded index with deleted slots past the max now stays exact when live <= max.
 - Phase 2, same-name wikilinks: CONFIRMED with a fixture (`test/unit/graph-links.test.ts`, "same-name wikilinks (#119)"): with `[[INDEX]]` in `a/note.md` and an `INDEX.md` in a, b and c, `pathLookup` last-wins linked it to `c/INDEX.md`. Fixed in `GraphBuilder` (`lookup`): a bare name resolves to the candidate sharing the most leading folders with the source; a tie, or the source itself being closest, gives no edge; live notes still beat archived copies; `dir/name` forms resolve by path as before. Also applies to `related_docs` and `cites` (same lookup). Graph change on the gate corpora: none (this repo's `.documentation`: 384 forward edges, identical; `test/fixtures/docs-vault` with archive handling: identical). Name it in the CHANGELOG and the #119 release comment so the reporter re-records.
 - Phase 2, entity probes: a separate `entities.json` (`[{ name, path? }]`) in the eval dir, not `tier: "entity"` questions (those would change the search tier counts). `path` given: the card's path must equal it, and a probe whose path is not in the repo is skipped with a warning; no file: no entity line.
 - Phase 2, `graph_path` pairs: 30 seeded (seed 119) connected pairs, queried with `types: ["link","wikilink"]`, frozen into `baseline.json`; `--check` re-runs those. A frozen pair no longer connected in the files is "stale" and not a failure.
@@ -128,7 +129,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - Phase 2: the default `results.exclude` already hides `**/INDEX.md` and `**/REGISTRY.md` from forwardlinks/backlinks output (`ctx.filterPathClass`), so `exclude_hubs: []` alone does not surface hand-written INDEX.md links unless `results.exclude` is also relaxed. The truth graph follows the server (results-excluded notes are not live); the report counts them separately. To confirm against the reporter's numbers in Phase 11 / the #119 comment.
 
 ## Status
-**Phases 1-4 complete.** Next: Phase 5 (one copy of the vectors, fix 2). Fixes 1-3 alone reach ~60 MB of settled RSS, not 100 (notes.md, Eval results: Phase 3).
+**Phases 1-5 complete.** Next: Phase 6 (chunk text in one place, fix 3). Fixes 1-3 alone reach ~60 MB of settled RSS, not 100 (notes.md, Eval results: Phase 3).
 
 ---
 
