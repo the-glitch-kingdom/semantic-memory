@@ -70,9 +70,20 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [x] fresh-install smoke (`npm pack`, plugin data dir from scratch): `du -sh` of the dependency folder drops >= 500 MB, search works, `eval --via mcp` on the trimmed install identical (NOT run: search on the trimmed pack install returned the expected hit; no eval)
   - [x] `npm test` green, commit
 - [x] Phase 9: Release prep: bump 1.35.0 in all five fields (`package.json`, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, `AGENTS.md` frontmatter) + `npm install --package-lock-only --ignore-scripts`, CHANGELOG `## [1.35.0]`
-- [x] Phase 10: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+- [ ] Phase 10: Release settled memory: one garbage collection after load, and less BM25-build garbage (#118, user 2026-12-09)
+  - [ ] cause (Phase 3 notes): a warm start leaves ~420 MB of uncollected allocation garbage (most likely the BM25 build over all chunks at load); V8 never collects it on an idle server, so settled RSS = peak (25k chunks: 1,032 MB un-GC'd vs 848 MB after a forced `gc()`), and it hides the fixes 1, 3 savings
+  - [ ] one-shot GC once the index is loaded and the first reconcile has settled (and after a full index/rebuild): `v8.setFlagsFromString('--expose_gc')` + `vm.runInNewContext('gc')` at runtime (checked on Node 22: works without a CLI flag), so every launch path (plugin launcher, `.mcp.json`, npx, CLI) gets it; never on the query path; skipped quietly if unavailable. Shared code in one place in `src/mcp/context.ts` (or the server), not per launcher
+  - [ ] BM25 build garbage at the source: profile the load (`Bm25 addDoc`, tokenizer regex `COMPOUND`, `VectorIndex.load` getPoint loop, `gitLastChanged`) and cut the allocation if a small change does it, with BM25 statistics and scores bit-identical (the compare script must stay IDENTICAL). If it is not small, record it and leave it for 1.36.0
+  - [ ] unit: the GC hook runs once per load/rebuild, not per query, and a missing `gc` is harmless; existing load tests green
+  - [ ] measure on the 25k-chunk k8s corpus, same run, 1.34.0 vs local, two repeats: settled RSS (goal: down >= 100 MB), start-up peak (goal: within 20% of settled), first answer; record under "## Eval results: Phase 10"
+  - [ ] compare script vs 1.34.0 (same-index, this repo's `.documentation` + federation + k8s): IDENTICAL
+  - [ ] CHANGELOG `## [1.35.0]`: replace the "100 MB goal not met" text with the measured result
+  - [ ] `npm run lint && npm run build && npm test`, commit
+- [ ] Phase 11: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+  - [ ] after Phase 10: leftovers of the GC/BM25 profiling (scratch scripts, probe logging)
   - [x] memory-sampling scratch and corpus copies outside the repo; the JSON embeddings save path if nothing calls it after migration (checked: scratch is under /tmp only, JSON save was replaced in Phase 4, no dead exports or debug logging; nothing removed)
-- [x] Phase 11: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
+- [ ] Phase 12: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
+  - [ ] RE-RUN after Phase 10 (GC): `npm run lint && npm run build && npm run test:full`, `BAND=1 bash scripts/gate-release.sh 1.34.0` (no --cache), the compare script on all three corpora, and the #118 resource regression (settled, peak, cold reindex) vs 1.34.0, same run
   - [x] unit: every unit test named in Phases 2–8
   - [x] #119 acceptance: `--baseline` writes graph and resources; planted link change and removed entity card each fail `--check`; unchanged build passes; no-`.git` warning shown
   - [x] regression (#118): Phase 2 eval resources (`--cold`) on the >= 10k-chunk git corpus, same run, 1.34.0 vs local: peak within 20% of settled; settled down >= 100 MB; cold reindex peak RSS reported (reporter's baseline 2.16 GB, must not rise)
@@ -83,7 +94,8 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [x] failure paths: truncated/corrupt binary file → rebuild, not a crash; missing `hnsw-meta` text with old index; prune when the platform dir is missing
   - [x] fresh-install smoke on the trimmed plugin install (Phase 8)
   - [x] `npm run lint`, `npm run build`, `npm run test:full` (indexing and embedding changed), `BAND=1 bash scripts/gate-release.sh 1.34.0` including the new top-3 step
-- [x] Phase 12: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+- [ ] Phase 13: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+  - [ ] after Phase 10: docs that state the settled-RSS result (CHANGELOG, troubleshooting/memory docs, KB facts) updated to the measured numbers; a KB gotcha fact for the uncollected load garbage (symptom: idle server RSS = start-up peak; fix: one-shot GC after load)
   - [x] index file layout doc in `.documentation/` (find with search: `embeddings.json`, `hnsw-meta.json`): binary vectors, migration, text no longer in `hnsw-meta.json`: done in indices-and-storage.md; text STILL stays in the file (kept for 1.34.0), only the in-memory copy is gone
   - [x] int8 opt-in setting: README configuration, `src/core/help/topics.ts`, schema default (`schema-default.ts`) if a vault setting
   - [x] model-cache prune command: README, CLI reference doc, help topic; `.claude/rules/operational-runbook.md` (`.tmp` files now swept; offline tarball size note)
@@ -106,6 +118,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 8. Which int8 file: `quint8_avx2` runs on any x64 with AVX2; `qint8_avx512` may need AVX-512. Phase 7: `model_quint8_avx2.onnx` on x64, `model_qint8_arm64.onnx` on arm64 (both HEAD 200).
 
 ## Decisions Made
+- Phase 10 added (user, 2026-12-09): one-shot GC after load plus BM25-build garbage, because the release otherwise ships with no settled-RSS saving; cleanup, validation and docs re-run after it.
 - Phase 7, lazy load: `Embedder.settingsReady()` is true when the model's two config files are cached; the constructor then resolves pooling/prompt from them, so `vectorKey` and the meta check work before `init()`. `tryLoadCachedIndex` skips `init()` in that case; `embedQuery` and the reconcile that has chunks to embed call it. When the configs are not cached (first run, offline) it inits eagerly as before. Dimensions on a lazy start come from the loaded index's meta (`knownDims`, `VectorIndex.getDimensions()` for get_stats); `getRuntime()` says "unknown" until the model loads.
 - Phase 7, int8: separate opt-in (`--int8` on serve, `embedding.int8: true` in vault.schema.yml), NOT the `quantized` option (its default is true through commander and would switch every install). MiniLM only; elsewhere init throws. Vector keys get `\0int8` (like `\0cls`), meta.json records `int8: true`, and a mismatch forces a reindex (so an unchanged tree can never serve fp32 vectors for int8 queries). Default keys and meta are byte-identical to 1.34.0. A 1.34.0 server on an int8 folder ignores the meta field and would query it with fp32 (opt-in; documented in Phase 12).
 - Phase 6, chunk text: `VectorIndex.useDocs(lookup)` makes it drop `text` from its in-memory `ChunkMeta` (load and add) and read it from the documents (`chunks[i]`, then `meta[i - chunks.length]`, the `docChunks` order). Without `useDocs` it behaves as before (tests, tools). `hnsw-meta.json` STILL WRITES `text`, no `INDEX_SCHEMA_VERSION` bump: tested the mixed case. A 1.34.0 `search` on a folder whose `hnsw-meta.json` lacks `text` fails ("being rewritten or was built by another version": the file size no longer matches meta.json) and a 1.34.0 server on a newer schema version treats the index as older and rebuilds it (two versions would rebuild each other's index). With text kept on disk a 1.34.0 reader on a folder written by this build answers identically (checked on `.documentation`, two queries, scores within 1e-7). The disk saving (~19 MB file) is given up for one release; drop `text` from the file in 1.36.0 with a schema bump once 1.34.0 is out of use. Old files with `text` load fine.
@@ -135,7 +148,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - Phase 2: the default `results.exclude` already hides `**/INDEX.md` and `**/REGISTRY.md` from forwardlinks/backlinks output (`ctx.filterPathClass`), so `exclude_hubs: []` alone does not surface hand-written INDEX.md links unless `results.exclude` is also relaxed. The truth graph follows the server (results-excluded notes are not live); the report counts them separately. To confirm against the reporter's numbers in Phase 11 / the #119 comment.
 
 ## Status
-**Phases 1-12 complete.** All boxes ticked; ready for `/plan-status`, the PR and the release steps. Fixes 1-3 alone reach ~60 MB of settled RSS, not 100 (notes.md, Eval results: Phase 3).
+**Phases 1–9 done; Phase 10 (GC) added by the user 2026-12-09 after the validation phase (then Phase 11) found settled RSS unchanged; earlier "Phase 11/12" references below mean the old numbering (now 12/13).** Next: Phase 10.
 
 ---
 
