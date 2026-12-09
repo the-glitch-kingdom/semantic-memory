@@ -1,0 +1,15 @@
+# Notes: fast-ci
+
+## CI timing, run 48229405000 (PR #114, 2026-12-09), ubuntu-latest
+- Steps: npm ci 23 s, lint 5 s, build 11 s, `npm test` 787 s (170 files), `npm run eval` 1255 s (31 files). Total 35 min.
+- Per-file times in CI, under 4-way concurrency (sum 5162 s):
+  - 13 files at 60 s or more: 3964 s (77%).
+  - 66 files at 5-60 s: 1093 s.
+  - 122 files under 5 s: 106 s.
+- Non-eval cut points:
+  - 10 s: 29 slow (1498 s), 141 fast (288 s).
+  - 20 s: 16 slow (1309 s), 154 fast (477 s).
+  - 30 s: 8 slow (1112 s), 162 fast (674 s).
+- HEAVY at 20 s: e2e/abstention-parity 585, integration/stale-code-graph 123, e2e/abstention-variants 108, integration/search-sections 82, integration/freshness-scale 81, integration/long-term-hook 59, integration/freshness 42, integration/hook-failure 32, integration/eval-no-self-feeding 28, integration/long-term-edge 28, integration/long-term-cli 25, integration/hook-multi-source 24, integration/long-term-default 24, integration/long-term-optin 24, integration/docs-tree-hygiene 23, integration/help-topics-e2e 20.
+- The model download in CI takes about 1.5 s, so no cache is needed.
+- CI was under 2 min in 18 runs, the last on 2026-11-07, before the retrieval-eval suite grew.
