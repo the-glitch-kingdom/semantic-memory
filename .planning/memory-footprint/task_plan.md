@@ -28,14 +28,14 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [x] unit: truth-graph parser (links, wikilinks, frontmatter ignored, archived/generated skipped); `exclude_hubs` edge count; ambiguous-basename wikilink (if fixed); precision/recall math; seeded pairs deterministic; baseline round trip; old baseline without graph/resources
   - [x] acceptance on the plugin's own fixture: a planted link change and a removed entity card each make `--check` exit 1; a same-build rerun exits 0
   - [x] `npm test` green, commit
-- [ ] Phase 3: No-regression harness and 1.34.0 baselines, so every later phase is checked against 1.34.0
-  - [ ] corpus: a frozen GIT checkout outside the repo with >= 10k chunks (no `.git` silently turns off entity cards and grounding: #118's corrected baseline); note its path and commit
-  - [ ] a compare script (`scripts/compare-release.sh` or a `--probes-out` on eval, whichever is smaller): runs the held-out sets plus the two-source federation set through `eval --via mcp` on 1.34.0 (`--server`) and on the local build, same corpus, and diffs per question the top-k paths, order and scores (1e-6), `search_text` and `search_hybrid` snippets and `matchedChunk`, and the Phase 2 graph outputs (per-note forward/back links, `graph_path` paths, `search_graph` top-k, entity cards)
-  - [ ] two arms, telemetry and usage boost off in both (`SEMANTIC_MEMORY_NO_TELEMETRY=1`): (a) **same-index**: 1.34.0 builds the index once, the folder is copied, and 1.34.0 and the local build each serve a copy (isolates fixes 1–3 from embedding/HNSW build noise and exercises migration); (b) **fresh-build**: each version builds its own index
-  - [ ] `scripts/gate-release.sh`: new step, fails on ANY changed top-3 path between the previous release and local in the same-index arm (no band). The fresh-build arm keeps the existing band; if it differs, find out why (exact search below 100k vectors should be deterministic) before adding slack
-  - [ ] RSS breakdown on 1.34.0 (heap snapshot or `process.memoryUsage()` split: heap, external/arrayBuffers, model): is the >= 100 MB settled goal reachable WITHOUT int8 (issue's own estimates for fixes 1–3 are ~40 + 10–30 MB; lazy load does not help a server measured after a query)? If not, post that on #118 now, with the numbers, not in Phase 11
-  - [ ] record the 1.34.0 baseline with the Phase 2 eval (`--baseline --cold`, graph and resources) on that corpus; numbers in notes.md
-  - [ ] `npm test` green, commit
+- [x] Phase 3: No-regression harness and 1.34.0 baselines, so every later phase is checked against 1.34.0
+  - [x] corpus: a frozen GIT checkout outside the repo with >= 10k chunks (no `.git` silently turns off entity cards and grounding: #118's corrected baseline); note its path and commit
+  - [x] a compare script (`scripts/compare-release.sh` or a `--probes-out` on eval, whichever is smaller): runs the held-out sets plus the two-source federation set through `eval --via mcp` on 1.34.0 (`--server`) and on the local build, same corpus, and diffs per question the top-k paths, order and scores (1e-6), `search_text` and `search_hybrid` snippets and `matchedChunk`, and the Phase 2 graph outputs (per-note forward/back links, `graph_path` paths, `search_graph` top-k, entity cards)
+  - [x] two arms, telemetry and usage boost off in both (`SEMANTIC_MEMORY_NO_TELEMETRY=1`): (a) **same-index**: 1.34.0 builds the index once, the folder is copied, and 1.34.0 and the local build each serve a copy (isolates fixes 1–3 from embedding/HNSW build noise and exercises migration); (b) **fresh-build**: each version builds its own index
+  - [x] `scripts/gate-release.sh`: new step, fails on ANY changed top-3 path between the previous release and local in the same-index arm (no band). The fresh-build arm keeps the existing band; if it differs, find out why (exact search below 100k vectors should be deterministic) before adding slack
+  - [x] RSS breakdown on 1.34.0 (heap snapshot or `process.memoryUsage()` split: heap, external/arrayBuffers, model): is the >= 100 MB settled goal reachable WITHOUT int8 (issue's own estimates for fixes 1–3 are ~40 + 10–30 MB; lazy load does not help a server measured after a query)? If not, post that on #118 now, with the numbers, not in Phase 11
+  - [x] record the 1.34.0 baseline with the Phase 2 eval (`--baseline --cold`, graph and resources) on that corpus; numbers in notes.md (the corpus has no resolvable links, so the graph part is empty there; links are covered on this repo's `.documentation` and the federation fixture)
+  - [x] `npm test` green, commit
 - [ ] Phase 4: Binary float32 vectors (fix 1)
   - [ ] `saveEmbeddings`/`loadEmbeddings` (`src/core/embedder.ts`): ONE file written by temp + rename (header with keys and dims, then one float32 body); load = one `readFile`, one `Float32Array` over the buffer, `subarray` per key. No second file that can drift
   - [ ] migration: no binary file but `embeddings.json` present → load the JSON once and write the binary. **Keep `embeddings.json` for this release** (a 1.34.0 session can share the folder after a plugin update; deleting it would make that server re-embed everything); the JSON is no longer updated, and is removed in 1.36.0 or later
@@ -122,11 +122,13 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - Harness first (Phases 2–3) so each fix is proven identical when it lands, not only at the end.
 
 ## Errors Encountered
+- Phase 3: the >= 100 MB settled goal is NOT reachable by fixes 1-3 alone (no int8). On the 24,997-chunk corpus fix 2 (`unit`) measured 33-37 MB, fix 3 (`text` in hnsw-meta) is bounded by the 19 MB file (<= ~30 MB resident), fix 1 measured 0 on an unchanged read-only warm start (the vector Map is never loaded there). Total ~55-65 MB. See "Eval results: Phase 3" for the 420 MB of BM25-build garbage that dominates the un-GC'd settled number; the orchestrator should decide on #118.
+- Phase 3: the k8s corpus has no resolvable links (Hugo shortcodes and site-absolute paths), so its graph baseline is empty (0 truth edges; the server reports 542 edges of other types). Graph identity is proven on this repo's `.documentation` (385 forward links, 30 paths) and the federation fixture (24 links).
 - Phase 2: `search_graph` joins `arms` (so `Object.keys(arms)` gains it; suite.test and operating-targets.test updated). It has no score, so negatives are not run on it.
 - Phase 2: the default `results.exclude` already hides `**/INDEX.md` and `**/REGISTRY.md` from forwardlinks/backlinks output (`ctx.filterPathClass`), so `exclude_hubs: []` alone does not surface hand-written INDEX.md links unless `results.exclude` is also relaxed. The truth graph follows the server (results-excluded notes are not live); the report counts them separately. To confirm against the reporter's numbers in Phase 11 / the #119 comment.
 
 ## Status
-**Phases 1-2 complete.** Next: Phase 3 (no-regression harness and 1.34.0 baselines).
+**Phases 1-3 complete.** Next: Phase 4 (binary float32 vectors, fix 1). Read "Eval results: Phase 3" in notes.md first: fix 1 does not touch the unchanged read-only warm start, and fixes 1-3 alone reach ~60 MB of settled RSS, not 100.
 
 ---
 
