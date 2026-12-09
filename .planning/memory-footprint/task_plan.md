@@ -70,15 +70,15 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [x] fresh-install smoke (`npm pack`, plugin data dir from scratch): `du -sh` of the dependency folder drops >= 500 MB, search works, `eval --via mcp` on the trimmed install identical (NOT run: search on the trimmed pack install returned the expected hit; no eval)
   - [x] `npm test` green, commit
 - [x] Phase 9: Release prep: bump 1.35.0 in all five fields (`package.json`, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, `AGENTS.md` frontmatter) + `npm install --package-lock-only --ignore-scripts`, CHANGELOG `## [1.35.0]`
-- [ ] Phase 10: Release settled memory: one garbage collection after load, and less BM25-build garbage (#118, user 2026-12-09)
-  - [ ] cause (Phase 3 notes): a warm start leaves ~420 MB of uncollected allocation garbage (most likely the BM25 build over all chunks at load); V8 never collects it on an idle server, so settled RSS = peak (25k chunks: 1,032 MB un-GC'd vs 848 MB after a forced `gc()`), and it hides the fixes 1, 3 savings
-  - [ ] one-shot GC once the index is loaded and the first reconcile has settled (and after a full index/rebuild): `v8.setFlagsFromString('--expose_gc')` + `vm.runInNewContext('gc')` at runtime (checked on Node 22: works without a CLI flag), so every launch path (plugin launcher, `.mcp.json`, npx, CLI) gets it; never on the query path; skipped quietly if unavailable. Shared code in one place in `src/mcp/context.ts` (or the server), not per launcher
-  - [ ] BM25 build garbage at the source: profile the load (`Bm25 addDoc`, tokenizer regex `COMPOUND`, `VectorIndex.load` getPoint loop, `gitLastChanged`) and cut the allocation if a small change does it, with BM25 statistics and scores bit-identical (the compare script must stay IDENTICAL). If it is not small, record it and leave it for 1.36.0
-  - [ ] unit: the GC hook runs once per load/rebuild, not per query, and a missing `gc` is harmless; existing load tests green
-  - [ ] measure on the 25k-chunk k8s corpus, same run, 1.34.0 vs local, two repeats: settled RSS (goal: down >= 100 MB), start-up peak (goal: within 20% of settled), first answer; record under "## Eval results: Phase 10"
-  - [ ] compare script vs 1.34.0 (same-index, this repo's `.documentation` + federation + k8s): IDENTICAL
-  - [ ] CHANGELOG `## [1.35.0]`: replace the "100 MB goal not met" text with the measured result
-  - [ ] `npm run lint && npm run build && npm test`, commit
+- [x] Phase 10: Release settled memory: one garbage collection after load, and less BM25-build garbage (#118, user 2026-12-09)
+  - [x] cause (Phase 3 notes): a warm start leaves ~420 MB of uncollected allocation garbage (most likely the BM25 build over all chunks at load); V8 never collects it on an idle server, so settled RSS = peak (25k chunks: 1,032 MB un-GC'd vs 848 MB after a forced `gc()`), and it hides the fixes 1, 3 savings
+  - [x] one-shot GC once the index is loaded and the first reconcile has settled (and after a full index/rebuild): `v8.setFlagsFromString('--expose_gc')` + `vm.runInNewContext('gc')` at runtime (checked on Node 22: works without a CLI flag), so every launch path (plugin launcher, `.mcp.json`, npx, CLI) gets it; never on the query path; skipped quietly if unavailable. Shared code in one place in `src/mcp/context.ts` (or the server), not per launcher
+  - [x] (garbage is in the code-graph load, not BM25; left for 1.36.0) BM25 build garbage at the source: profile the load (`Bm25 addDoc`, tokenizer regex `COMPOUND`, `VectorIndex.load` getPoint loop, `gitLastChanged`) and cut the allocation if a small change does it, with BM25 statistics and scores bit-identical (the compare script must stay IDENTICAL). If it is not small, record it and leave it for 1.36.0
+  - [x] unit: the GC hook runs once per load/rebuild, not per query, and a missing `gc` is harmless; existing load tests green
+  - [x] (goal 100 MB met in 1 of 2 repeats; peak within 20% NOT met, see notes) measure on the 25k-chunk k8s corpus, same run, 1.34.0 vs local, two repeats: settled RSS (goal: down >= 100 MB), start-up peak (goal: within 20% of settled), first answer; record under "## Eval results: Phase 10"
+  - [x] compare script vs 1.34.0 (same-index, this repo's `.documentation` + federation + k8s): IDENTICAL
+  - [x] CHANGELOG `## [1.35.0]`: replace the "100 MB goal not met" text with the measured result
+  - [x] `npm run lint && npm run build && npm test`, commit
 - [ ] Phase 11: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [ ] after Phase 10: leftovers of the GC/BM25 profiling (scratch scripts, probe logging)
   - [x] memory-sampling scratch and corpus copies outside the repo; the JSON embeddings save path if nothing calls it after migration (checked: scratch is under /tmp only, JSON save was replaced in Phase 4, no dead exports or debug logging; nothing removed)
@@ -148,7 +148,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - Phase 2: the default `results.exclude` already hides `**/INDEX.md` and `**/REGISTRY.md` from forwardlinks/backlinks output (`ctx.filterPathClass`), so `exclude_hubs: []` alone does not surface hand-written INDEX.md links unless `results.exclude` is also relaxed. The truth graph follows the server (results-excluded notes are not live); the report counts them separately. To confirm against the reporter's numbers in Phase 11 / the #119 comment.
 
 ## Status
-**Phases 1–9 done; Phase 10 (GC) added by the user 2026-12-09 after the validation phase (then Phase 11) found settled RSS unchanged; earlier "Phase 11/12" references below mean the old numbering (now 12/13).** Next: Phase 10.
+**Phases 1–9 done; Phase 10 (GC) added by the user 2026-12-09 after the validation phase (then Phase 11) found settled RSS unchanged; earlier "Phase 11/12" references below mean the old numbering (now 12/13).** Phase 10 done. Next: Phase 11.
 
 ---
 

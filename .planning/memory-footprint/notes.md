@@ -120,3 +120,20 @@ Cold reindex of a copy of the notes, same run for the first pair: 1.34.0 496 s, 
 
 ## Eval results: Phase 12
 Documentation only; nothing measured. Docs touched: indices-and-storage (new section "Vector file migration and memory"), configuration-reference (`embedding.int8`, `exclude_hubs: []`, `embeddings.bin`), cli-reference (`--int8`, `models`, `eval --cold/--tolerance`), retrieval-eval-guide (graph arm, resources, entity probes, compare-release), release-process (same-index gate step), troubleshooting (v1.35 section), README (status row, settings), docs/measure-and-tune.md (section 7), operational-runbook, help topics (`eval`, `embedder`), 5 KB facts. AGENTS.md regenerated from branch code (tool inventory unchanged; only the timestamp moved). Legacy docs (`.documentation/legacy/*`) still say `embeddings.json`; left as historical.
+
+## Eval results: Phase 10
+Machine heavily loaded during the final runs (load average 22-35 at the start of each run, 2-3 in an earlier pair); first-answer times are not benchmarks. `eval --via mcp --settle --baseline`, k8s corpus (24,997 chunks), 17-question smoke set, pre-indexed copy per build, runs interleaved, one at a time.
+
+Finding: the load garbage is NOT the BM25 build. A heap-over-time probe shows the BM25 reset at ~2 s (heap 337 -> 250 MB after a GC) and the 330-400 MB jump later, at 3.4-4.2 s, in the async `applyCode` step (code graph: `loadCodeData`, `fallbackCode`, `gitFiles`, `patchStale`, grounding), which runs after `reconcileNow` resolves. So the GC hook waits on `ctx.codeReady()` (new, `lastCodeLoad`, now also set on the warm load); a first version that collected right after the reconcile ran at 2 s, before the garbage, and changed nothing (settled 1,152 / 1,172 MB). The BM25 allocation change was not attempted (not the source; scores stay untouched). Code-graph garbage at the source: not small (git/export parsing), left for 1.36.0.
+
+| run | build | first answer | start-up peak | peak | settled | load start |
+|---|---|---|---|---|---|---|
+| a | 1.34.0 | 6,020 ms | 1,033 | 1,117 | 1,117 | 35.6 |
+| a | local | 5,064 ms | 1,165 | 1,165 | 874 | 30.9 |
+| b | 1.34.0 | 5,767 ms | 1,035 | 1,035 | 859 | 26.9 |
+| b | local | 5,210 ms | 1,159 | 1,159 | 870 | 25.5 |
+(MB). Earlier pair at load 2-3, GC hook too early: 1.34.0 1,116 / 872 settled, local 1,152 / 1,172.
+- Settled down >= 100 MB: met in run a (1,117 -> 874), not in run b (859 vs 870): 1.34.0's V8 collects the garbage on its own in some runs (bimodal, both seen in Phases 3 and 11), the local build always does. Honest claim: settled RSS is now ~870 MB every run, up to ~240 MB under the un-collected 1.34.0 case.
+- Start-up peak within 20% of settled: NOT met (1,165 vs 874 = +33%); the GC cannot lower a peak. The peak is 1.34.0's +12% (1,033 -> 1,160) in the local build, in both repeats (not explained; same load code, noise from load average 22-35 not excluded).
+- Compare vs 1.34.0 (same-index, `scripts/compare-release.sh`): k8s (186 questions, 4 tools, graph) IDENTICAL, 0 top-3; this repo `.documentation` + fixtures IDENTICAL (385 links, 30 paths); federation (41) IDENTICAL.
+- `npm run lint`, `npm run build`, `npm test` (166 files, 1266 tests) pass.

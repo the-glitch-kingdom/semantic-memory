@@ -6,7 +6,7 @@ All notable changes to semantic-memory (formerly semantic-sidekick) will be docu
 
 ## [1.35.0] - 2026-12-09
 
-Issue #118 part 1 (memory footprint) and #119 (eval graph arm and resources). Search results are identical to 1.34.0 (same top-k paths and order, scores within 1e-6, checked through MCP with `scripts/compare-release.sh`), except the graph change named under Fixed. Not reached: the 100 MB settled-RSS goal. Fixes 1 and 3 save little on an unchanged warm start (measured settled RSS on a 25k-chunk corpus: 1,148 MB vs 1,148 MB and 1,145 MB vs 1,147 MB, same run); the cold reindex peak is 20% lower (2,415 MB to 1,940 MB). The rest needs the opt-in int8 model or the 1.36.0 shared server.
+Issue #118 part 1 (memory footprint) and #119 (eval graph arm and resources). Search results are identical to 1.34.0 (same top-k paths and order, scores within 1e-6, checked through MCP with `scripts/compare-release.sh`), except the graph change named under Fixed. One garbage collection after a warm load or a rebuild (never on the query path) makes the settled RSS deterministic: on a 25k-chunk corpus 1.34.0 settled at 1,117 MB in one run and 859 MB in another (V8 collects the load garbage only sometimes), 1.35.0 at 874 and 870 MB every run, so the saving is up to about 240 MB against an un-collected 1.34.0 and none against a lucky one. The start-up peak is not lower (about 1,160 MB); that garbage comes from the code-graph load, left for 1.36.0. The cold reindex peak is 20% lower (2,415 MB to 1,940 MB). Further saving needs the opt-in int8 model or the 1.36.0 shared server.
 
 ### Added
 

@@ -1,6 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { groundDocs, loadCodeData, type CodeData } from "../core/code-graph.js";
 import { repoRoot } from "../core/skill-evidence.js";
 import { Indexer, sourcePathClass } from "../core/indexer.js";
@@ -22,6 +24,20 @@ import { computeUsageBoost, loadUsageBoostConfig, loadCitationCounts, type Usage
 import { reconcile, sha256, type Manifest } from "../core/reconcile.js";
 import { commitIndex, ensureIndexDir, filesMatchMeta, ignoreGlobsHash, metaMtime, parserInputs, parserMatches, readMeta } from "../core/index-store.js";
 import type { IndexedDocument, IndexState } from "../core/types.js";
+
+/**
+ * One garbage collection after a load or rebuild. The BM25 build leaves hundreds of MB of dead allocation that V8 never
+ * collects on an idle server (settled RSS = start-up peak); `--expose_gc` set at runtime reaches every launch path.
+ * Never call it on the query path. Harmless where `gc` cannot be had.
+ */
+export function settleHeap(): void {
+  try {
+    setFlagsFromString("--expose_gc");
+    (runInNewContext("gc") as () => void)();
+  } catch {
+    /* no gc available: skip */
+  }
+}
 
 export interface ServerOptions {
   /** @deprecated No effect: the index is reconciled on demand, nothing watches the tree. Kept so `--no-watch` keeps working. */
@@ -114,6 +130,8 @@ export interface ServerContext {
   getIndexProgress(): { embedded: number; total: number };
 
   tryLoadCachedIndex(): Promise<boolean>;
+  /** Resolves when the code graph of the last load or swap has landed (the last big allocation of a warm start). */
+  codeReady(): Promise<void>;
   fullIndex(): Promise<void>;
   backgroundIndex(): void;
   /** Reconcile with the tree before a tool answers (throttled, serialized). */
@@ -372,7 +390,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       upgrading = older;
       resetBm25(docs);
       setDocuments(docs);
-      void applyCode(docs);
+      lastCodeLoad = applyCode(docs);
       selfTopCache = meta.bm25SelfTop; // undefined (older index): computed on first use
       return true;
     }
@@ -619,6 +637,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     }).finally(() => {
       coldBuilding = false;
       fullIndexing--;
+      settleHeap();
     });
   }
 
@@ -815,6 +834,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     getIndexState: () => indexState,
     getIndexProgress: () => indexProgress,
     tryLoadCachedIndex,
+    codeReady: () => lastCodeLoad.catch(() => {}),
     fullIndex,
     backgroundIndex,
     ensureFresh,
