@@ -20,15 +20,15 @@ Today CI takes 35 min: `npm test` 13 min plus `npm run eval` 21 min, one job (ru
     - `test:full` → `npm test && npm run test:heavy && npm run eval`, sequential, since overlap causes the known load flakes.
   - [x] `npx vitest run <file>` and `npx vitest related` still reach a file in any tier.
   - [x] Guard (fast tier): every HEAVY entry exists, and no HEAVY entry also matches `test/retrieval-eval/**`. Otherwise a rename would silently drop a test from every tier.
-- [ ] Phase 3: CI
-  - [ ] `.github/workflows/ci.yml`:
+- [x] Phase 3: CI
+  - [x] `.github/workflows/ci.yml`:
     - `lint` job.
     - `test` job: matrix of N shards running `npm run build && npm test -- --shard=i/N`, with `fail-fast: false`.
     - `smoke`: unchanged.
     - No eval step.
     - A `timeout-minutes` on each job, so a hang fails fast.
-  - [ ] Choose N from a real CI run. Push, read the per-job times, adjust. Target: the slowest job under 2 min, `npm ci` and build included.
-  - [ ] Record per-job wall times of the final run in notes.md.
+  - [x] Choose N from a real CI run. Push, read the per-job times, adjust. Target: the slowest job under 2 min, `npm ci` and build included.
+  - [x] Record per-job wall times of the final run in notes.md.
 - [x] Phase 4: When the heavy tiers run (the "use them properly" rule, user 2026-12-09)
   - [x] `.claude/rules/operational-runbook.md` gets a "Test tiers" section:
     - While iterating: targeted tests (`npx vitest run <files>`, `vitest related`).
@@ -67,7 +67,7 @@ Today CI takes 35 min: `npm test` 13 min plus `npm run eval` 21 min, one job (ru
 (none yet)
 
 ## Status
-**Phase 2** done (fast 155 files incl. the guard, heavy 16, eval 31 = 202). Next: Phase 3 (CI).
+**Phases 2-4** done. CI run 48236015845: every check green in 85 s, N=4. Next: Phase 5 (cleanup).
 
 ---
 

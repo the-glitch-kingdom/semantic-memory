@@ -17,3 +17,8 @@
 ## Phase 2
 - Tiers via vitest projects: `vitest list --project` gives fast 154 (+1 guard = 155), heavy 16, eval 31; every test file in exactly one tier.
 - Local fast tier (8 cores): 155 files, 1201 tests, wall 117 s, summed test time 660 s, import 79 s.
+
+## Phase 3: CI run 48236015845 (N=4)
+- Run wall clock, push to all green: 85 s (was 35 min).
+- Per job: lint 38 s, smoke 67 s, test 1 67 s, test 2 57 s, test 3 81 s (slowest: npm ci 23 s, build about 11 s, vitest 39 s), test 4 51 s.
+- N=4 kept: the slowest job sits 40 s under the 2-min target. Dropping to 2 shards would put each test job at about 1.5-2 min.
