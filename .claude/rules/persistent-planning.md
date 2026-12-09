@@ -19,6 +19,9 @@ teammates and subagents. The files are the working memory: read them, keep them 
   failure paths, the full suite) before starting work, without being asked.
 - **Write the docs work into the plan too**: under the documentation step, name each doc this
   work creates, changes or makes stale, by file.
+- **Test by tier** (runbook "Test Tiers"): targeted tests while iterating, `npm test` before each phase's
+  commit, `npm run test:full` only once in the final validation phase (when search, ranking, indexing, hooks or the
+  eval changed) and before a publish. Never run the heavy tiers per phase or per change.
 - **Update as you go**: tick each box when it is done, record decisions and errors as they
   happen, and put research in `notes.md` instead of the conversation.
 - The layers are **phase → task → atom**, plus **notes** for context at phase or task level.

@@ -29,14 +29,14 @@ Today CI takes 35 min: `npm test` 13 min plus `npm run eval` 21 min, one job (ru
     - A `timeout-minutes` on each job, so a hang fails fast.
   - [ ] Choose N from a real CI run. Push, read the per-job times, adjust. Target: the slowest job under 2 min, `npm ci` and build included.
   - [ ] Record per-job wall times of the final run in notes.md.
-- [ ] Phase 4: When the heavy tiers run (the "use them properly" rule, user 2026-12-09)
-  - [ ] `.claude/rules/operational-runbook.md` gets a "Test tiers" section:
+- [x] Phase 4: When the heavy tiers run (the "use them properly" rule, user 2026-12-09)
+  - [x] `.claude/rules/operational-runbook.md` gets a "Test tiers" section:
     - While iterating: targeted tests (`npx vitest run <files>`, `vitest related`).
     - Before every commit: `npm test`.
     - Once per plan, in its final validation phase, and only if the plan touched src/core search/ranking/indexing, `hooks/` or the eval: `npm run test:full`.
     - Before every publish: `npm run test:full` and the release gate.
     - Never in CI.
-  - [ ] `.claude/rules/persistent-planning.md`: plan validation steps follow the tiers.
+  - [x] `.claude/rules/persistent-planning.md`: plan validation steps follow the tiers.
 - [ ] Phase 5: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
 - [ ] Phase 6: Validate success through comprehensive testing (MANDATORY)
   - [ ] `npm test` runs exactly the fast files. Check the file count, and that no HEAVY or retrieval-eval file is run.
