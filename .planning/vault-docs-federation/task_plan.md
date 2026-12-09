@@ -23,8 +23,8 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
   - [x] `federation.project_docs` in `src/core/federation.ts` `loadFederation` (~47-100), reusing `relatedRepos`' docs-root resolution (`docs_root` / `docs_path` / `.documentation`, kept inside the repo). Default: **off** (user, 2026-12-03), and documented. Revisit after the reporter measures.
   - [x] The schema default comment block (`src/core/schema-default.ts` ~200-216) gets the key and the vault+docs example.
   - [x] (skipped: reconcile.js has no output path for a hint, more than a few lines) Optional: `hooks/reconcile.js`, which already adds the `semantic-memory-docs` entry, prints a one-line hint when both servers exist and `project_docs` is unset. It never edits the user's schema unasked.
-- [ ] Phase 4: Prompt hook merge
-  - [ ] In `hooks/vault-context.js`: if the write vault's federation covers every other configured source, call the CLI once with `--source` (and `primary`) and use its labelled, merged hits. Else keep `searchSources`. The latency budget stays within the hook's existing 30 s per-call cap. Measure the warm-path p95 of one federated call vs two parallel calls, and record it.
+- [x] Phase 4: Prompt hook merge
+  - [x] In `hooks/vault-context.js`: if the write vault's federation covers every other configured source, call the CLI once with `--source` (and `primary`) and use its labelled, merged hits. Else keep `searchSources`. The latency budget stays within the hook's existing 30 s per-call cap. Measure the warm-path p95 of one federated call vs two parallel calls, and record it.
 - [ ] Phase 5: Measure
   - [x] (covered by Phase 8, user 2026-12-08: Phase 8's fresh gate and all-sets no-slippage run measure the same thing, stricter, after the bump) `npm run eval` and fresh `BAND=1 bash scripts/gate-release.sh 1.32.0`: with the setting off, every count identical to `ranking-limit-and-diversity`'s final gate (its notes.md).
   - [ ] By hand on this repo (vault `../sidekick-test-vault` per `.mcp.json`, docs `.documentation`): 10 questions, merged list vs the two separate lists. Record where the merge helps or hurts. Also record the extra cost: the docs tree is indexed a second time under the vault's index dir; note disk and first-build time.
@@ -71,6 +71,8 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
 (none yet)
 
 ## Status
+**Phase 4 done**: `searchSources` in hooks/vault-context.js makes one federated CLI call when the write vault's federation covers every other configured source (matched by real path; dist/core/federation.js added as a tsup entry), else the old per-source merge; also the fallback when the federated call fails or times out. The last it.fails is a plain it, plus a no-federation test. Next: Phase 5 (by-hand measure).
+
 **Phase 1**: investigation done (notes.md); Phase 1 done (branch cut from main after PRs #112 and #113 merged, plan committed, ranking-limit-and-diversity archived). Phase 2 done (acceptance tests in test/integration/vault-docs-federation.test.ts: guards pass, 3 `it.fails` for project_docs, docs_root resolution and the hook's federated path). Phase 3 done (`project_docs` in loadFederation via shared `docsTree`; schema comment; two of three it.fails now plain `it`). Next: Phase 4 (hook; its it.fails flips there).
 
 ---

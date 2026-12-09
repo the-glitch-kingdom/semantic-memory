@@ -175,12 +175,32 @@ describe("prompt hook: one calibrated list when the vault federates the docs tre
   const dirs: string[] = [];
   afterAll(async () => { await Promise.all(dirs.map(cleanupTempDir)); });
 
-  it.fails("lists the federated answer in search_hybrid's order, labelled with the federation's labels, not raw-score merged per server", () => {
+  it("lists the federated answer in search_hybrid's order, labelled with the federation's labels, not raw-score merged per server", () => {
     const expected = cliSearch("--source", "primary", "--source", "docs", "--limit", "8", BOTH_Q).slice(0, 3);
     expect(new Set(expected.map((h) => h.source))).toEqual(new Set(["primary", "docs"])); // both trees hold a near-answer
     const got = hookHits(runHook(BOTH_Q));
     expect(got.map((h) => h.path)).toEqual(expected.map((h) => h.path));
     // docs hits carry the federation's label (`docs`), not the server name (`semantic-sidekick`); a vault hit's label is the hook's to choose
     expect(got.filter((_, i) => expected[i].source === "docs").map((h) => h.label)).toEqual(expected.filter((h) => h.source === "docs").map(() => "docs"));
+  }, 300_000);
+});
+
+describe("prompt hook: no federation keeps the per-server search", () => {
+  it("a vault that does not list the docs tree labels hits by server name", async () => {
+    const { project, vault, docs } = await makeProject("");
+    try {
+      for (const notes of [vault, docs]) spawnSync("node", [CLI, "--notes", notes, "--reindex"], { timeout: 240_000 }); // plain search needs a built index
+      const mcp = { "semantic-vault": ["--notes", "./.claude/.vault"], "semantic-sidekick": ["--notes", "./.documentation", "--read-only"] };
+      await writeFile(join(project, ".mcp.json"), JSON.stringify({ mcpServers: Object.fromEntries(Object.entries(mcp).map(([n, a]) => [n, { command: "node", args: [CLI, ...a] }])) }));
+      const r = spawnSync("node", [HOOK], {
+        input: JSON.stringify({ hook_event_name: "UserPromptSubmit", cwd: project, prompt: BOTH_Q }),
+        encoding: "utf8", cwd: project, env: { ...process.env, SEMANTIC_MEMORY_INJECT_MIN_SCORE: "0.01" }, timeout: 240_000,
+      });
+      const ctx: string = JSON.parse(r.stdout)?.hookSpecificOutput?.additionalContext ?? "";
+      expect(ctx).toMatch(/\(semantic-sidekick/);
+      expect(ctx).not.toMatch(/\(docs/);
+    } finally {
+      await cleanupTempDir(project);
+    }
   }, 300_000);
 });

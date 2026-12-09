@@ -32,3 +32,10 @@
 ## Eval results: Phase 3
 - No ranking numbers (wiring, default off). Collision rules fall out of the existing dedupe: project_docs is appended after `sources`, so a `docs` label or the same real path in `sources` wins; a docs_root escaping the repo falls back to `.documentation`. Invalid project_docs value: warning, treated as false.
 - Phase 3 full validation: lint, build green; `npm test` 1398 passed, 1 failed (stdin-eof, known load flake, passes alone); `npm run eval` 284 passed, real-corpus-eval beforeAll hit the 600 s index-build timeout under load (known), passes alone (16 passed, 1 expected fail).
+
+## Eval results: Phase 4
+Warm-path latency of the hook's search, wall time per CLI spawn, 10 queries x 3 rounds each, run twice, nothing else running. Vault = copy of ../sidekick-test-vault listing this repo's .documentation as source `docs`; indexes prebuilt.
+- one federated call (`--source primary --source docs`): median 2756-2778 ms, p95 2844-2847 ms
+- two parallel plain searches (today's path): median 2465 ms, p95 2526-2529 ms
+- The federated call costs about +0.3 s (it runs the MCP server in-process and loads both indexes), far inside the hook's 30 s per-call cap. It buys calibrated merging.
+- Fallback: if the federated call returns nothing parseable (timeout while a source is still indexing, error), the hook falls back to the per-source search.
