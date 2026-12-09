@@ -1,6 +1,6 @@
 {
   "name": "semantic-memory",
-  "description": "Unified memory-layer plugin for Claude Code. One MCP server, multiple typed corpora (vault / code / plans / docs / research / project-map), unified cross-corpus knowledge graph, conditional tool registration, in-process drift detection, and human↔code translation. Rebrand of `semantic-sidekick` at v1.0.0 — see CHANGELOG for migration.",
+  "description": "Unified memory-layer plugin for Claude Code. One MCP server, multiple typed corpora (vault / code / plans / docs / research / project-map), unified cross-corpus knowledge graph, conditional tool registration, in-process drift detection, and human\u2194code translation. Rebrand of `semantic-sidekick` at v1.0.0 \u2014 see CHANGELOG for migration.",
   "version": "1.33.0",
   "author": {
     "name": "TheGlitchKing",
@@ -30,5 +30,21 @@
     "provenance",
     "synthesize-note",
     "ingest-source"
-  ]
+  ],
+  "mcpServers": {
+    "vault": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/bin/plugin-server.js",
+        "vault"
+      ]
+    },
+    "docs": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/bin/plugin-server.js",
+        "docs"
+      ]
+    }
+  }
 }

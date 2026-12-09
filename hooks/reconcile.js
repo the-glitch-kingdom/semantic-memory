@@ -43,13 +43,13 @@ function readJson(path, fallback = null) {
   }
 }
 
-function hewtdEnabled(projectRoot) {
+function hewtdEnabled(projectRoot, home = homedir()) {
   // Check user-level AND project-level settings. Plugin enablement is per-scope,
   // and hewtd might be enabled at either. Project-scope was previously ignored,
   // which caused the docs MCP to get silently removed by the reconcile pass on
   // every SessionStart for users who'd enabled hewtd only per-project.
   const candidates = [
-    join(homedir(), ".claude", "settings.json"),
+    join(home, ".claude", "settings.json"),
     join(projectRoot, ".claude", "settings.json"),
     join(projectRoot, ".claude", "settings.local.json"),
   ];
@@ -63,6 +63,36 @@ function hewtdEnabled(projectRoot) {
     }
   }
   return false;
+}
+
+// A project's own semantic server: any semantic-* .mcp.json entry with --notes (semantic-memory, semantic-memory-docs,
+// or the older semantic-vault, semantic-sidekick, …).
+export const isSemanticServer = (name, entry) =>
+  /^semantic-/.test(name) && Array.isArray(entry?.args) && entry.args.includes("--notes");
+
+const PLUGIN = "semantic-memory";
+
+/**
+ * The servers the plugin itself provides for this project (.claude-plugin/plugin.json mcpServers, v1.34):
+ * [{ key, name, path, readOnly }], name as in the tool names (mcp__plugin_semantic-memory_vault__search_hybrid).
+ * The one rule the plugin server, the hooks and reconcile share. Empty when not running as the plugin
+ * (no CLAUDE_PLUGIN_ROOT), when the project's .mcp.json has a semantic server of its own (that config wins, the
+ * plugin stands down), or per server when switched off in /mcp (~/.claude.json projects[root].disabledMcpServers).
+ * docs only where the reconcile pass used to add it: hit-em-with-the-docs enabled and ./.documentation present.
+ */
+export function pluginSources(projectRoot, env = process.env) {
+  if (!env.CLAUDE_PLUGIN_ROOT) return [];
+  const own = readJson(join(projectRoot, ".mcp.json"))?.mcpServers ?? {};
+  if (Object.entries(own).some(([n, e]) => isSemanticServer(n, e))) return [];
+  const claudeJson = readJson(join(env.CLAUDE_CONFIG_DIR || env.HOME || homedir(), ".claude.json"));
+  const off = claudeJson?.projects?.[projectRoot]?.disabledMcpServers ?? [];
+  const docs = join(projectRoot, ".documentation");
+  return [
+    { key: "vault", path: join(projectRoot, ".claude", ".vault"), readOnly: false },
+    ...(hewtdEnabled(projectRoot, env.HOME || homedir()) && existsSync(docs) ? [{ key: "docs", path: docs, readOnly: true }] : []),
+  ]
+    .filter((s) => !off.includes(`plugin:${PLUGIN}:${s.key}`))
+    .map((s) => ({ ...s, name: `plugin_${PLUGIN}_${s.key}` }));
 }
 
 /**
@@ -180,6 +210,10 @@ export function reconcile(projectRoot) {
   }
 
   const before = JSON.stringify(data);
+
+  // Running as the plugin and the project has no semantic server of its own: the plugin's servers serve it (v1.34),
+  // so add nothing. Existing entries are never removed here; `normalize-config --to-plugin` does that on request.
+  if (process.env.CLAUDE_PLUGIN_ROOT && !Object.entries(data.mcpServers).some(([n, e]) => isSemanticServer(n, e))) return;
 
   const bin = binArg(projectRoot);
 

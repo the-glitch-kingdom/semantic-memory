@@ -116,4 +116,34 @@ describe("SessionStart reconcile: .mcp.json entries", () => {
     expect(await readFile(join(proj, ".mcp.json"), "utf8")).toBe("{ not json");
     expect(r.stderr).toContain("could not parse");
   });
+
+  // v1.34: running as the plugin, the plugin's own servers serve a project with no semantic server of its own
+  const runAsPlugin = () =>
+    spawnSync("node", [HOOK], {
+      env: { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: home, CLAUDE_PROJECT_DIR: proj, CLAUDE_PLUGIN_ROOT: resolve(__dirname, "../..") },
+      encoding: "utf8",
+      timeout: 30000,
+    });
+
+  it("as the plugin, a fresh project gets no .mcp.json entry but still gets its vault folder", async () => {
+    await enableHewtd();
+    runAsPlugin();
+    expect(existsSync(join(proj, ".mcp.json"))).toBe(false);
+    expect(existsSync(join(proj, ".claude/.vault"))).toBe(true);
+  });
+
+  it("as the plugin, a project with its own semantic server keeps the old behaviour (docs entry added)", async () => {
+    await enableHewtd();
+    await writeMcp({ "semantic-memory": ours(VAULT) });
+    runAsPlugin();
+    expect(Object.keys(await mcp()).sort()).toEqual(["semantic-memory", "semantic-memory-docs"]);
+  });
+
+  it("as the plugin, existing entries are never removed", async () => {
+    await writeMcp({ "semantic-memory": ours(VAULT), "semantic-memory-docs": ours(DOCS, ["--read-only"]) });
+    const before = await readFile(join(proj, ".mcp.json"), "utf8");
+    runAsPlugin(); // hewtd off would remove our docs entry in the old path only
+    expect(Object.keys(await mcp())).toContain("semantic-memory");
+    expect(before).toContain("semantic-memory");
+  });
 });

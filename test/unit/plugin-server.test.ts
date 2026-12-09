@@ -1,0 +1,149 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { mkdtemp, mkdir, rm, writeFile, readFile, cp, lstat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+// @ts-expect-error plain JS hook module
+import { pluginSources } from "../../hooks/reconcile.js";
+
+const REPO = resolve(__dirname, "../..");
+const semantic = (notes: string, extra: string[] = []) => ({ command: "node", args: ["x", "--notes", notes, ...extra] });
+
+let proj: string;
+let cfg: string;
+beforeEach(async () => {
+  proj = await mkdtemp(join(tmpdir(), "ps-proj-"));
+  cfg = await mkdtemp(join(tmpdir(), "ps-cfg-"));
+});
+afterEach(async () => {
+  await rm(proj, { recursive: true, force: true });
+  await rm(cfg, { recursive: true, force: true });
+});
+const env = () => ({ CLAUDE_PLUGIN_ROOT: REPO, CLAUDE_CONFIG_DIR: cfg, HOME: cfg });
+const writeMcp = (servers: Record<string, unknown>) => writeFile(join(proj, ".mcp.json"), JSON.stringify({ mcpServers: servers }));
+async function enableHewtd() {
+  await mkdir(join(proj, ".documentation"), { recursive: true });
+  await mkdir(join(proj, ".claude"), { recursive: true });
+  await writeFile(join(proj, ".claude/settings.json"), JSON.stringify({ enabledPlugins: { "hit-em-with-the-docs@m": true } }));
+}
+
+describe("pluginSources: which plugin servers serve a project", () => {
+  it("serves nothing outside the plugin (no CLAUDE_PLUGIN_ROOT)", () => {
+    expect(pluginSources(proj, { HOME: cfg })).toEqual([]);
+  });
+
+  it("a fresh project gets the vault server under its plugin tool name", () => {
+    expect(pluginSources(proj, env())).toEqual([
+      { key: "vault", name: "plugin_semantic-memory_vault", path: join(proj, ".claude/.vault"), readOnly: false },
+    ]);
+  });
+
+  it("docs only with hit-em-with-the-docs enabled and .documentation present", async () => {
+    await mkdir(join(proj, ".documentation"));
+    expect(pluginSources(proj, env()).map((s: any) => s.key)).toEqual(["vault"]);
+    await enableHewtd();
+    expect(pluginSources(proj, env()).map((s: any) => [s.key, s.name, s.readOnly])).toEqual([
+      ["vault", "plugin_semantic-memory_vault", false],
+      ["docs", "plugin_semantic-memory_docs", true],
+    ]);
+  });
+
+  it.each([
+    ["semantic-memory", "./.claude/.vault"],
+    ["semantic-vault", "../elsewhere"],
+    ["semantic-memory-docs", "./.documentation"],
+  ])("stands down when .mcp.json has its own %s server", async (name, notes) => {
+    await enableHewtd();
+    await writeMcp({ [name]: semantic(notes) });
+    expect(pluginSources(proj, env())).toEqual([]);
+  });
+
+  it("other .mcp.json servers do not count", async () => {
+    await writeMcp({ github: { command: "gh-mcp" }, "semantic-thing": { command: "x" } });
+    expect(pluginSources(proj, env()).map((s: any) => s.key)).toEqual(["vault"]);
+  });
+
+  it("a server switched off in /mcp (~/.claude.json disabledMcpServers) is left out", async () => {
+    await enableHewtd();
+    await writeFile(join(cfg, ".claude.json"), JSON.stringify({ projects: { [proj]: { disabledMcpServers: ["plugin:semantic-memory:vault"] } } }));
+    expect(pluginSources(proj, env()).map((s: any) => s.key)).toEqual(["docs"]);
+  });
+});
+
+// Talks MCP to bin/plugin-server.js over stdio: initialize, then tools/list.
+function handshake(script: string, args: string[], extraEnv: Record<string, string>, timeoutMs = 20_000) {
+  return new Promise<{ init: any; tools: any[]; stderr: string }>((res, rej) => {
+    const p = spawn("node", [script, ...args], { env: { ...process.env, ...extraEnv }, cwd: proj });
+    let out = "";
+    let stderr = "";
+    const timer = setTimeout(() => { p.kill(); rej(new Error(`no answer: ${stderr}`)); }, timeoutMs);
+    p.stderr.on("data", (d) => (stderr += d));
+    p.stdout.on("data", (d) => {
+      out += d;
+      const msgs = out.split("\n").filter(Boolean).map((l) => JSON.parse(l));
+      if (msgs.length === 1 && out.endsWith("\n") && msgs[0].id === 1) p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) + "\n");
+      if (msgs.length >= 2) { clearTimeout(timer); p.kill(); res({ init: msgs[0].result, tools: msgs[1].result.tools, stderr }); }
+    });
+    p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } }) + "\n");
+  });
+}
+
+describe("bin/plugin-server.js", () => {
+  it("stands down with zero tools when the project's .mcp.json has its own semantic server", async () => {
+    await writeMcp({ "semantic-memory": semantic("./.claude/.vault") });
+    const r = await handshake(join(REPO, "bin/plugin-server.js"), ["vault"], { ...env(), CLAUDE_PROJECT_DIR: proj });
+    expect(r.init.serverInfo.name).toBe("semantic-memory");
+    expect(r.tools).toEqual([]);
+    expect(existsSync(join(proj, ".claude/.vault"))).toBe(false);
+  });
+
+  it("docs with no .documentation: zero tools, quietly", async () => {
+    const r = await handshake(join(REPO, "bin/plugin-server.js"), ["docs"], { ...env(), CLAUDE_PROJECT_DIR: proj });
+    expect(r.tools).toEqual([]);
+    expect(r.init.instructions).toBeUndefined();
+  });
+
+  // A plugin root as Claude Code installs it: no node_modules. The fake dist records the argv it was handed.
+  async function fakeRoot() {
+    const root = join(cfg, "plugin");
+    await mkdir(join(root, "bin"), { recursive: true });
+    await mkdir(join(root, "hooks"), { recursive: true });
+    await mkdir(join(root, "dist/cli"), { recursive: true });
+    await cp(join(REPO, "bin/plugin-server.js"), join(root, "bin/plugin-server.js"));
+    await cp(join(REPO, "hooks/reconcile.js"), join(root, "hooks/reconcile.js"));
+    await writeFile(join(root, "package.json"), JSON.stringify({ name: "fake", version: "9.9.9", type: "module", dependencies: {}, scripts: { postinstall: "touch POSTINSTALL_RAN" } }));
+    await writeFile(join(root, "dist/cli/index.js"), `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(join(cfg, "argv.json"))}, JSON.stringify(process.argv.slice(2)));\nprocess.exit(0);\n`);
+    return root;
+  }
+
+  it("first start: installs the dependencies into CLAUDE_PLUGIN_DATA without the package scripts, links them, starts serve", async () => {
+    const root = await fakeRoot();
+    const data = join(cfg, "data");
+    const p = spawn("node", [join(root, "bin/plugin-server.js"), "vault"], {
+      env: { ...process.env, CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: proj, CLAUDE_CONFIG_DIR: cfg, HOME: cfg },
+      cwd: proj,
+    });
+    const code = await new Promise((r) => p.on("exit", r));
+    expect(code).toBe(0);
+    expect(JSON.parse(await readFile(join(cfg, "argv.json"), "utf8"))).toEqual(["serve", "--notes", join(proj, ".claude/.vault")]);
+    expect(existsSync(join(proj, ".claude/.vault"))).toBe(true);
+    expect((await readFile(join(data, "install.status"), "utf8")).trim()).toBe("0");
+    expect(JSON.parse(await readFile(join(data, "package.json"), "utf8")).scripts).toBeUndefined();
+    expect(existsSync(join(root, "POSTINSTALL_RAN")) || existsSync(join(data, "POSTINSTALL_RAN"))).toBe(false);
+    expect((await lstat(join(root, "node_modules"))).isSymbolicLink()).toBe(true);
+    expect(existsSync(join(data, ".installing"))).toBe(false);
+  }, 60_000);
+
+  it("install still running past the wait: zero tools, instructions say to reconnect in /mcp", async () => {
+    const root = await fakeRoot();
+    const data = join(cfg, "data");
+    await mkdir(join(data, ".installing"), { recursive: true }); // another session holds the install lock
+    const r = await handshake(join(root, "bin/plugin-server.js"), ["vault"], {
+      CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: proj, CLAUDE_CONFIG_DIR: cfg, HOME: cfg, SEMANTIC_MEMORY_DEPS_WAIT_MS: "0",
+    });
+    expect(r.tools).toEqual([]);
+    expect(r.init.instructions).toMatch(/installing its dependencies.*\/mcp/s);
+    expect(existsSync(join(root, "node_modules"))).toBe(false);
+  });
+});
