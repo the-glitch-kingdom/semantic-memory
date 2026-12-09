@@ -114,7 +114,7 @@ describe("federation.project_docs: the project's docs tree joins as source `docs
     return { p, labels: loadFederation(p.vault).sources.map((x) => x.label) };
   };
 
-  it.fails("true with no sources entry adds docs", async () => {
+  it("true with no sources entry adds docs", async () => {
     const { p, labels: l } = await labels("federation:\n  project_docs: true\n");
     expect(l).toEqual(["docs"]);
     const s = await connect(p.vault);
@@ -125,7 +125,7 @@ describe("federation.project_docs: the project's docs tree joins as source `docs
       await s.client.close();
     }
   }, 240_000);
-  it.fails("is also found when the vault's docs_root points elsewhere (hewtd config)", async () => {
+  it("is also found when the vault's docs_root points elsewhere (hewtd config)", async () => {
     const p = await makeProject("federation:\n  project_docs: true\n");
     dirs.push(p.project);
     await mkdir(join(p.project, "handbook"));

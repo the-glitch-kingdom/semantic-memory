@@ -28,3 +28,7 @@
 - No ranking numbers (tests only). `test/integration/vault-docs-federation.test.ts`: 4 guards pass (both directions, dedupe-by-path with a differently labelled `sources` entry, false/absent), 3 `it.fails`: `project_docs: true` adds `docs`; `project_docs` honours hewtd `docs_root`; the hook labels docs hits `docs` (today `semantic-sidekick`, per-server raw merge).
 - The hook's path order already equals search_hybrid's on this small fixture, so the order assertion alone cannot discriminate; the label assertion is what fails today. Phase 4 should keep both.
 - Decay off in every fixture tree (no last_verified), so nothing depends on the calendar.
+
+## Eval results: Phase 3
+- No ranking numbers (wiring, default off). Collision rules fall out of the existing dedupe: project_docs is appended after `sources`, so a `docs` label or the same real path in `sources` wins; a docs_root escaping the repo falls back to `.documentation`. Invalid project_docs value: warning, treated as false.
+- Phase 3 full validation: lint, build green; `npm test` 1398 passed, 1 failed (stdin-eof, known load flake, passes alone); `npm run eval` 284 passed, real-corpus-eval beforeAll hit the 600 s index-build timeout under load (known), passes alone (16 passed, 1 expected fail).

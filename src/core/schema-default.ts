@@ -213,6 +213,9 @@ telemetry:
 # (related_repos: opt-in adds them as default: false sources). default: false makes a source opt-in: searched only
 # when a call names it (sources: [label], CLI --source). locked: true indexes it once and never reconciles it.
 # cold_storage: false ignores hit-em-with-the-docs' old docs generations (long-term memory).
+# project_docs: true (default off) adds the project's own docs tree (hewtd docs_root, else .documentation) as source
+# "docs", so one search_hybrid and the prompt hook return one list over this vault and the docs tree. It builds a second
+# index of the docs tree under this vault index dir. Listing that tree under sources: has the same effect.
 # federation:
 #   sources:
 #     - label: platform-docs
@@ -223,5 +226,6 @@ telemetry:
 #       default: false
 #       locked: true
 #   related_repos: true
+#   project_docs: true
 #   cold_storage: true
 `;
