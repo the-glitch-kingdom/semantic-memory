@@ -21,9 +21,9 @@ export const TOPICS: HelpTopic[] = [
   {
     id: "getting-started", title: "Get started", group: "Getting going", aliases: ["start", "install", "quickstart"],
     summary: "Install the plugin, point it at a docs folder, and run a first search.",
-    steps: ["Install the plugin and restart Claude Code.", "From the project root, check the install.", "Build the index once (the MCP server does this on start), then search from the shell.", "A new install writes two .mcp.json entries: semantic-memory (the vault) and semantic-memory-docs (the docs folder, read-only). The older semantic-vault and semantic-sidekick names still work."],
+    steps: ["Install the plugin and restart Claude Code.", "From the project root, check the install.", "Build the index once (the MCP server does this on start), then search from the shell.", "The plugin serves two MCP servers itself: plugin:semantic-memory:vault (.claude/.vault) and plugin:semantic-memory:docs (.documentation, read-only); the first start installs their dependencies, so reconnect in /mcp if they show no tools. A project whose .mcp.json already has a semantic-* server (semantic-memory, semantic-memory-docs, or the older semantic-vault, semantic-sidekick) keeps it; normalize-config --to-plugin moves it over."],
     commands: ["semantic-memory healthcheck --fast", `semantic-memory serve --reindex ${N}`, `semantic-memory search "how do we deploy" ${N}`],
-    verify: "healthcheck reports no failures and search prints ranked JSON results; the MCP tools appear under semantic-memory.",
+    verify: "healthcheck reports no failures and search prints ranked JSON results; the MCP tools appear in /mcp under plugin:semantic-memory:vault (or the project's own semantic-* server).",
     doc: ".documentation/quickstart/installation-guide.md",
   },
   {

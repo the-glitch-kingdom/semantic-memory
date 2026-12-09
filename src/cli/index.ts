@@ -730,10 +730,11 @@ registerUpdateCommands(program, {
 program
   .command("normalize-config")
   .description(
-    "Rewrite fragile `npx @latest` entries in .mcp.json to the stable node-against-node_modules form (with backup and validation)",
+    "Rewrite fragile `npx @latest` entries in .mcp.json to the stable node-against-node_modules form (with backup and validation), or with --to-plugin move the project to the plugin's own MCP servers",
   )
   .option("--dry-run", "print the proposed changes but don't write")
-  .action((opts: { dryRun?: boolean }) => {
+  .option("--to-plugin", "move to the plugin's own MCP servers: remove this package's .mcp.json entries for ./.claude/.vault and ./.documentation, add plugin-named twins of permission rules")
+  .action(async (opts: { dryRun?: boolean; toPlugin?: boolean }) => {
     const cwd = process.cwd();
     const mcpPath = join(cwd, ".mcp.json");
     if (!existsSync(mcpPath)) {
@@ -744,6 +745,34 @@ program
     if (!data || typeof data !== "object" || !data.mcpServers || typeof data.mcpServers !== "object") {
       console.error(`could not parse ${mcpPath}`);
       process.exit(1);
+    }
+    if (opts.toPlugin) {
+      const { planPluginMigration } = await import("../core/plugin-migrate.js");
+      const plan = planPluginMigration(cwd, data.mcpServers);
+      for (const r of plan.removed) console.log(`remove .mcp.json entry ${r.name} → plugin server plugin:semantic-memory:${r.key}`);
+      for (const k of plan.kept) console.log(`keep ${k.name}: ${k.why}`);
+      for (const f of plan.settings) for (const rule of f.added) console.log(`add permission rule ${rule} (${relative(cwd, f.path)})`);
+      if (plan.removed.length === 0) {
+        console.log("nothing to move: no .mcp.json entry of this package serves ./.claude/.vault or ./.documentation.");
+        process.exit(0);
+      }
+      if (plan.kept.length > 0) {
+        // the plugin stands down while any semantic-* entry remains, so moving only some would leave these folders unserved
+        console.error(
+          `not moved: the plugin's servers stand down while any semantic-* entry remains (${plan.kept.map((k) => k.name).join(", ")}). ` +
+            `Remove or rename those entries first (another notes folder can join this vault's search through federation.sources).`,
+        );
+        process.exit(1);
+      }
+      if (opts.dryRun) {
+        console.log("--- (dry-run; no changes written)");
+        process.exit(0);
+      }
+      writeFileSync(join(dirname(mcpPath), ".mcp.json.bak"), readFileSync(mcpPath, "utf8"));
+      writeFileSync(mcpPath, JSON.stringify({ ...data, mcpServers: plan.mcpServers }, null, 2) + "\n");
+      for (const f of plan.settings) writeFileSync(f.path, JSON.stringify(f.data, null, 2) + "\n");
+      console.log(`✓ moved to the plugin's servers (backup: .mcp.json.bak). Run /reload-plugins or restart Claude Code.`);
+      process.exit(0);
     }
     const bin = localBinArg(cwd);
     if (!bin) {

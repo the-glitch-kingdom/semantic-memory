@@ -204,6 +204,7 @@ describe("hook: capture-pending excerpt", () => {
       await mkdir(join(project, ".claude", ".vault"), { recursive: true });
       await mkdir(join(project, "hooks"));
       await copyFile(HOOK, join(project, "hooks", "vault-context.js"));
+      await copyFile(join(ROOT, "hooks", "reconcile.js"), join(project, "hooks", "reconcile.js")); // its sibling import
       const bin = join(project, "node_modules", "@theglitchking", "semantic-memory", "bin");
       await mkdir(bin, { recursive: true });
       await symlink(join(ROOT, "bin", "semantic-memory"), join(bin, "semantic-memory"));

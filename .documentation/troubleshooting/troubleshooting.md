@@ -248,8 +248,16 @@ The rest of this document is the original v0.x troubleshooting matrix. All entri
 - **Cause:** corrupted npx cache (classic failure mode that triggered 0.10.0).
 - **Fix:** `semantic-sidekick healthcheck` auto-heals by rm-rf'ing the bad cache dir and retrying. Manual: `rm -rf ~/.npm/_npx/*/node_modules/@theglitchking`.
 
+### Plugin server shows no tools (`plugin:semantic-memory:vault` in `/mcp`, v1.34+)
+- **Cause 1, still installing:** the first start after an install (or an upgrade that changes the dependencies) installs the server's npm dependencies, because Claude Code installs none for this plugin. It answers with no tools meanwhile; its instructions say so. Claude Code drops a server that has not answered within ~5 s, so a start never waits longer than 3 s.
+- **Check:** `ls ~/.claude/plugins/data/semantic-memory-*/`: `install.status` holds npm's exit code once done (`0` = ok), `install.log` the output, `.installing` exists while an install runs (a lock older than 10 min is taken over).
+- **Fix:** wait for `install.status`, then reconnect the server in `/mcp` (or restart). A non-zero status: read `install.log` (usually network or a native build); the next start retries.
+- **Cause 2, standing down:** the project's `.mcp.json` has its own `semantic-*` server with `--notes`; that server is the one in use, by design. To use the plugin's instead: `/normalize-config --to-plugin --dry-run`, then without `--dry-run`.
+- **Cause 3, docs:** `plugin:semantic-memory:docs` has no tools in a project without `.documentation/`, by design.
+- **Not started at all:** switched off for this project in `/mcp` (`~/.claude.json` `projects[<path>].disabledMcpServers` lists `plugin:semantic-memory:vault`), or the folder is not trusted.
+
 ### "No vault found" on SessionStart
-- **Cause:** `.mcp.json` missing or `semantic-vault` entry not present.
+- **Cause:** `.mcp.json` missing or `semantic-vault` entry not present (before v1.34; since then the plugin serves projects with no entry).
 - **Check:** `grep -A5 semantic-vault .mcp.json`.
 - **Fix:** restart Claude Code; reconcile hook writes `.mcp.json` on SessionStart. If that fails, check `hooks/session-start.js` is wired in `.claude/settings.json`.
 

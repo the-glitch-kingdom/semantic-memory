@@ -5,7 +5,7 @@ description: Search the project's indexed docs and vault before grepping, resear
 
 # semantic-first
 
-Two servers, same tools, probed separately (either can be missing). Names come from `.mcp.json`: the defaults are `semantic-memory-docs` / `semantic-memory`; older installs use `semantic-sidekick` / `semantic-vault`.
+Two servers, same tools, probed separately (either can be missing). The plugin serves them itself as `plugin:semantic-memory:docs` / `plugin:semantic-memory:vault` (tools `mcp__plugin_semantic-memory_docs__*` / `mcp__plugin_semantic-memory_vault__*`, v1.34). A project with its own `.mcp.json` servers uses those names instead: the defaults are `semantic-memory-docs` / `semantic-memory`; older installs use `semantic-sidekick` / `semantic-vault`.
 
 - The docs server: the project docs (usually `.documentation/`). Read-only. Edit docs as files, never through MCP.
 - The vault server: the vault (`.claude/.vault/`), research notes that persist across sessions. Read and write.

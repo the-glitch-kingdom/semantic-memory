@@ -223,14 +223,8 @@ async function checkMcpJsonEntry(projectRoot: string): Promise<DriftFinding | nu
   const data = JSON.parse(await readFile(mcpPath, "utf-8"));
   const servers = data?.mcpServers ?? {};
   const hasEntry = Object.keys(servers).some((k) => /^semantic-/.test(k)); // semantic-memory-docs etc. (v1.7.2)
-  if (!hasEntry) {
-    return {
-      check: "mcp_json_entry",
-      severity: "warn",
-      summary: ".mcp.json present but no semantic-* server entry",
-      fixable_via: "mcp-reconcile",
-    };
-  }
+  // v1.34: the plugin's own servers serve a project with no semantic-* entry; adding one would make them stand down
+  if (!hasEntry) return { check: "mcp_json_entry", severity: "ok", summary: "no semantic-* entry in .mcp.json: the plugin's own servers serve this project" };
   return { check: "mcp_json_entry", severity: "ok", summary: ".mcp.json server entry present" };
 }
 

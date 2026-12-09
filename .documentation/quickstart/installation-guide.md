@@ -37,15 +37,39 @@ What you get:
 
 ### 2. First session
 
+**The plugin serves the MCP server itself (v1.34).** `.claude-plugin/plugin.json` declares two servers that run from
+the installed plugin version, so `/plugin` update (then `/reload-plugins` or a restart) upgrades hooks and server
+together, with no separate `npm update`:
+
+| Server (in `/mcp`) | Serves | Tools |
+|---|---|---|
+| `plugin:semantic-memory:vault` | `./.claude/.vault` (created if missing) | `mcp__plugin_semantic-memory_vault__*` |
+| `plugin:semantic-memory:docs` | `./.documentation`, read-only, only when that folder exists | `mcp__plugin_semantic-memory_docs__*` |
+
+- **First start after an install, or after an upgrade that changes the dependencies:** Claude Code installs no npm
+  dependencies for this plugin, so the server installs them (about 25 s with a warm npm cache, ~940 MB) into
+  `~/.claude/plugins/data/semantic-memory-<marketplace>/` and links them into the plugin folder. Until then it connects
+  with no tools and its instructions ask you to reconnect it in `/mcp`; the log is `install.log` in that folder.
+- **A project that already has a `semantic-*` server with `--notes` in `.mcp.json` keeps it.** The plugin's servers
+  stand down there (connected, no tools), so upgrading changes nothing. To move such a project over, run
+  `/normalize-config --to-plugin` (try `--dry-run` first): it removes this package's entries for `./.claude/.vault`
+  and `./.documentation` and adds plugin-named twins of the project's permission rules.
+- **Switch the plugin server off for one project** with its toggle in `/mcp` (stored in `~/.claude.json`
+  `projects[<path>].disabledMcpServers`). `disabledMcpServers` in `.claude/settings*.json` does not do it.
+- Permission rules name the new tools: `mcp__plugin_semantic-memory_vault__search_hybrid`. Plugin servers need no
+  per-server approval, but only start in a folder you have trusted.
+
 On the next `claude` start, the SessionStart hook:
-- reconciles `.mcp.json` (`hooks/reconcile.js`): adds a `semantic-memory` entry for `./.claude/.vault/` (created if missing). When hit-em-with-the-docs is installed and `.documentation/` exists, it also adds `semantic-memory-docs` for `./.documentation --read-only` (v1.26.0; before, `semantic-vault` and `semantic-sidekick`). Entries use the stable `node ./node_modules/@theglitchking/semantic-memory/bin/semantic-memory` form. Existing entries are kept exactly as they are, under any name, and nothing is added for a folder some entry already serves, so existing projects need no action. To rename an old pair by hand, see [v1.26.0](../changelog/v1-26-0-default-server-names.md).
+- reconciles `.mcp.json` (`hooks/reconcile.js`). As the plugin (v1.34), it adds nothing to a project with no `semantic-*` server of its own: the plugin serves it. In a project that has one (or outside the plugin), it adds a `semantic-memory` entry for `./.claude/.vault/` (created if missing). When hit-em-with-the-docs is installed and `.documentation/` exists, it also adds `semantic-memory-docs` for `./.documentation --read-only` (v1.26.0; before, `semantic-vault` and `semantic-sidekick`). Entries use the stable `node ./node_modules/@theglitchking/semantic-memory/bin/semantic-memory` form. Existing entries are kept exactly as they are, under any name, and nothing is added for a folder some entry already serves, so existing projects need no action. To rename an old pair by hand, see [v1.26.0](../changelog/v1-26-0-default-server-names.md).
 - resets the mode in `.claude/.semantic-memory/mode` to `vault-first`.
 
 The first server start builds each folder's index (`<folder>/.semantic-sidekick-index/`) in the background. It downloads the ~90 MB embedding model once, into `~/.semantic-sidekick/models/`. Searches made before the index is ready answer "Indexing in progress… Try again shortly."
 
 ### 3. Use a different vault (optional)
 
-Edit the vault entry's (`semantic-memory`, or `semantic-vault` on older installs) `--notes` argument in `.mcp.json`:
+The plugin's own servers always serve `./.claude/.vault`. For another folder, give the project its own `.mcp.json`
+entry (the plugin then stands down in that project), or keep the plugin server and add the folder to this vault's
+search with `federation.sources`. Edit the vault entry's (`semantic-memory`, or `semantic-vault` on older installs) `--notes` argument in `.mcp.json`:
 
 ```json
 {
@@ -186,4 +210,4 @@ These are the interfaces the hooks use.
 npm uninstall @theglitchking/semantic-memory
 ```
 
-This doesn't touch `.mcp.json` or your vault, which are yours. Remove the `semantic-*` entries from `.mcp.json` by hand if you want them gone.
+Uninstalling the plugin also removes its MCP servers and its data folder (the installed dependencies). This doesn't touch `.mcp.json` or your vault, which are yours. Remove the `semantic-*` entries from `.mcp.json` by hand if you want them gone.

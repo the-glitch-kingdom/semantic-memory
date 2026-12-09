@@ -1,6 +1,16 @@
 ---
-description: Rewrite fragile npx-@latest entries in .mcp.json to the stable node-against-node_modules form
-allowed-tools: Bash(npx:*)
+description: Rewrite fragile npx-@latest entries in .mcp.json to the stable form, or (--to-plugin) move the project to the plugin's own MCP servers
+allowed-tools: Bash(node:*), Bash(npx:*)
 ---
 
-Run `npx --no @theglitchking/semantic-memory normalize-config` and report the result to the user. Mention that `.mcp.json.bak` was created as a safety backup, and that the MCPs need to be toggled in `/mcp` to pick up the change.
+From the project root, run `node "${CLAUDE_PLUGIN_ROOT}/bin/semantic-memory" normalize-config $ARGUMENTS`
+(if that fails with ERR_MODULE_NOT_FOUND, use `npx --no @theglitchking/semantic-memory normalize-config $ARGUMENTS`),
+and report the result to the user.
+
+- No arguments: rewrites `npx @latest` entries to the node-against-node_modules form. `.mcp.json.bak` is the backup;
+  the MCPs need a toggle in `/mcp` to pick up the change.
+- `--to-plugin` (v1.34): removes this package's `.mcp.json` entries for `./.claude/.vault` and `./.documentation`, so
+  the plugin's own servers (`plugin:semantic-memory:vault` / `docs`) serve the project, and adds the plugin-named
+  twin (`mcp__plugin_semantic-memory_vault__…`) of each project permission rule that named a removed server.
+  Refuses, changing nothing, while another `semantic-*` entry would remain (the plugin stands down while one exists).
+  Suggest `--to-plugin --dry-run` first. Afterwards: `/reload-plugins` or restart Claude Code.

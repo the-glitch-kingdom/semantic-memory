@@ -56,6 +56,8 @@ echo "  ok: CLI loads (--help, tools)"
 for f in \
   dist/cli/index.js \
   dist/mcp/server.js \
+  bin/plugin-server.js \
+  .claude-plugin/plugin.json \
   hooks/hooks.json \
   hooks/vault-context.js \
   hooks/reconcile.js \

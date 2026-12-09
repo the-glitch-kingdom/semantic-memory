@@ -49,13 +49,13 @@ The original semantic-sidekick framing — activation / mode-routing / capture l
 ```
 
 On install:
-- `.mcp.json` is reconciled at every session start: `semantic-memory` points at `.claude/.vault`. When hit-em-with-the-docs is installed and `.documentation/` exists, `semantic-memory-docs` serves that folder `--read-only`. Existing entries keep their names (`semantic-vault`, `semantic-sidekick`); nothing to do on upgrade.
+- The plugin serves the MCP server itself (v1.34): `plugin:semantic-memory:vault` for `.claude/.vault` and, when `.documentation/` exists, `plugin:semantic-memory:docs` for it `--read-only` (tools `mcp__plugin_semantic-memory_vault__*` / `…_docs__*`). `/plugin` update upgrades hooks and server together. The first start after an install installs the server's npm dependencies (Claude Code does not), so it may show no tools until you reconnect it in `/mcp`. A project whose `.mcp.json` already has a `semantic-*` server keeps it and the plugin's servers stand down; `/normalize-config --to-plugin` moves it over. Switch the plugin server off for one project in `/mcp`.
 - Skills (`vault-first`, `research-mode`, `outage-silence`, `semantic-first`) and commands (`/mode`, `/vault`, `/healthcheck`, `/contract`, `/status`, `/update`, `/policy`, `/relink`, `/normalize-config`) become available.
 - Hooks register from `hooks/hooks.json`: `SessionStart`, `UserPromptSubmit` and `Stop`, plus `PostToolUseFailure`, which does nothing unless `SEMANTIC_MEMORY_FAILURE_HOOK=1`, and `PreToolUse` (Grep, Bash), which redirects a grep of an indexed docs folder to the MCP search once (`SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0` turns it off).
 
 The first server start builds the vector index (`.semantic-sidekick-index/` in each notes folder). To build it ahead of time, run `semantic-memory --notes <folder> --reindex`. After that, the hooks read the cache in under a second, and a running server reindexes when a note changes.
 
-Update an existing install with `claude plugin update semantic-memory@semantic-memory-marketplace` and restart Claude Code.
+Update an existing install with `claude plugin update semantic-memory@semantic-memory-marketplace` and restart Claude Code (or `/reload-plugins`). That updates the MCP server too, unless the project runs its own from `.mcp.json`.
 
 ## Using the modes
 

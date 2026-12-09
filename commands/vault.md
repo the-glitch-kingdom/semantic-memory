@@ -1,7 +1,7 @@
 ---
 description: Explicit vault search — escape hatch that works in any mode including outage-silence
 argument-hint: "<natural-language query>"
-allowed-tools: mcp__semantic-memory__search_hybrid, mcp__semantic-memory__read_note, mcp__semantic-memory__get_stats, mcp__semantic-vault__search_hybrid, mcp__semantic-vault__read_note, mcp__semantic-vault__get_stats
+allowed-tools: mcp__plugin_semantic-memory_vault__search_hybrid, mcp__plugin_semantic-memory_vault__read_note, mcp__plugin_semantic-memory_vault__get_stats, mcp__semantic-memory__search_hybrid, mcp__semantic-memory__read_note, mcp__semantic-memory__get_stats, mcp__semantic-vault__search_hybrid, mcp__semantic-vault__read_note, mcp__semantic-vault__get_stats
 ---
 
 # /vault — explicit vault search
