@@ -6,7 +6,7 @@ All notable changes to semantic-memory (formerly semantic-sidekick) will be docu
 
 ## [1.35.0] - 2026-12-09
 
-Issue #118 part 1 (memory footprint) and #119 (eval graph arm and resources). Search results are identical to 1.34.0 (same top-k paths and order, scores within 1e-6, checked through MCP with `scripts/compare-release.sh`), except the graph change named under Fixed. Not reached: the 100 MB settled-RSS goal. Fixes 1-3 save about 55-65 MB measured; the rest needs the opt-in int8 model or the 1.36.0 shared server.
+Issue #118 part 1 (memory footprint) and #119 (eval graph arm and resources). Search results are identical to 1.34.0 (same top-k paths and order, scores within 1e-6, checked through MCP with `scripts/compare-release.sh`), except the graph change named under Fixed. Not reached: the 100 MB settled-RSS goal. Fixes 1 and 3 save little on an unchanged warm start (measured settled RSS on a 25k-chunk corpus: 1,148 MB vs 1,148 MB and 1,145 MB vs 1,147 MB, same run); the cold reindex peak is 20% lower (2,415 MB to 1,940 MB). The rest needs the opt-in int8 model or the 1.36.0 shared server.
 
 ### Added
 
@@ -21,7 +21,6 @@ Issue #118 part 1 (memory footprint) and #119 (eval graph arm and resources). Se
 ### Changed
 
 - #118: vectors live in one binary `embeddings.bin` (float32), written by temp file and rename and not kept in memory after a save. A 1.34.0 `embeddings.json` is read once and migrated on the first save that changes something (never for `locked` sources). `embeddings.json` is left in place for 1.34.0 sessions sharing the folder; it goes stale (1.34.0 re-embeds chunks added after the migration) and is removed in 1.36.0 or later. A damaged `.bin` is logged and re-embedded.
-- #118: exact search uses hnswlib's own unit-length points (`searchKnn` with ef = node count), so the second copy of every vector is gone (about 32-37 MB on 25k chunks). A loaded index with deleted slots stays exact while the live count is within the limit.
 - #118: chunk text is read from the documents, not kept a second time in memory. `hnsw-meta.json` still writes `text` so a 1.34.0 `search` can read the folder; dropping it needs a schema bump (1.36.0).
 - #118: the embedding model loads on the first embed, not at warm start, when its config files are cached. `get_stats` shows runtime `unknown` until then.
 - #118: the plugin's dependency install skips the onnxruntime CUDA/TensorRT download (`ONNXRUNTIME_NODE_INSTALL=skip`) and prunes other platforms' onnxruntime binaries: a fresh install is about 500 MB smaller (939 MB to 436 MB). GPU use through the plugin install is gone; CPU MiniLM is unaffected. Existing installs keep their full `node_modules` until the data folder is rebuilt. The offline tarball gets the same prune.

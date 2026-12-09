@@ -30,7 +30,7 @@ async function open(dir: string, throttleMs = 0) {
 }
 
 async function top(ctx: ServerContext, query: string): Promise<string | undefined> {
-  return ctx.getVectorIndex()?.search(await ctx.embedder.embed(query), 3)[0]?.path;
+  return ctx.getVectorIndex()?.search(await ctx.embedder.embedQuery(query), 3)[0]?.path;
 }
 
 const inotifyLines = async () => {

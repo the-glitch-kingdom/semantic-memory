@@ -13,6 +13,9 @@ const lookup = new Map(docs.map((d) => [d.path, d]));
 const chunks = docs.flatMap(docChunks);
 const vecs = chunks.map((_, i) => vec(i + 1));
 
+// a loaded index scores from hnswlib's stored points, a built one from the raw vectors: equal to ~1e-8
+const rounded = (rs: { score: number; cosine: number }[]) => rs.map((r) => ({ ...r, score: +r.score.toFixed(6), cosine: +r.cosine.toFixed(6) }));
+
 describe("chunk text read from the documents", () => {
   it("answers exactly as an index that keeps the text, and the file keeps text for older servers", async () => {
     const kept = new VectorIndex(8);
@@ -35,11 +38,11 @@ describe("chunk text read from the documents", () => {
     back.useDocs((p) => lookup.get(p));
     expect(await back.load(dir)).toBe(true);
     expect(back.getChunkMeta().every((m) => m.text === undefined)).toBe(true);
-    expect(back.search(vec(3), 5)).toEqual(kept.search(vec(3), 5));
+    expect(rounded(back.search(vec(3), 5))).toEqual(rounded(kept.search(vec(3), 5)));
     await writeFile(join(dir, "hnsw-meta.json"), JSON.stringify(chunks.map(({ text, ...m }) => m)));
     const noText = new VectorIndex(8);
     noText.useDocs((p) => lookup.get(p));
     await noText.load(dir);
-    expect(noText.search(vec(3), 5)).toEqual(kept.search(vec(3), 5));
+    expect(rounded(noText.search(vec(3), 5))).toEqual(rounded(kept.search(vec(3), 5)));
   });
 });

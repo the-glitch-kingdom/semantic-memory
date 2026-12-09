@@ -36,6 +36,13 @@ const cosineOf = (a: ArrayLike<number>, b: ArrayLike<number>): number => {
 // code-unit order, not localeCompare: ICU can call distinct paths equal and differs by machine
 const byPath = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
+const unitOf = (v: ArrayLike<number>): Float32Array => {
+  let n = 0;
+  for (let i = 0; i < v.length; i++) n += v[i] * v[i];
+  const s = n ? 1 / Math.sqrt(n) : 0;
+  return Float32Array.from(v, (x) => x * s);
+};
+
 export class VectorIndex {
   private index: InstanceType<typeof HierarchicalNSW> | null = null;
   private dimensions: number;
@@ -43,6 +50,11 @@ export class VectorIndex {
   private chunkMeta: (ChunkMeta | null)[] = [];
   private labelsByDoc = new Map<string, number[]>();
   private live = 0;
+  // unit-length copy by label (null = deleted), what exact search scores; same indexing as chunkMeta. hnswlib's own ef=N search is NOT exact on
+  // real corpora (templated pages leave nodes unreachable: 2 of the top 24 docs missed on the 25k-chunk k8s corpus), so the copy stays (#118)
+  private unit: (Float32Array | null)[] = [];
+  // false after a load past exactMax: no copies are kept, and removeDoc/addChunks must not half-fill `unit`
+  private keepUnit = true;
   private docs: ((path: string) => ChunkSource | undefined) | null = null;
 
   getDimensions(): number {
@@ -77,6 +89,8 @@ export class VectorIndex {
   ): void {
     this.index = null;
     this.chunkMeta = [];
+    this.unit = [];
+    this.keepUnit = true;
     this.labelsByDoc.clear();
     this.live = 0;
     this.addChunks(embeddings, meta);
@@ -96,6 +110,7 @@ export class VectorIndex {
       const label = this.chunkMeta.length;
       this.index.addPoint(Array.from(embeddings[i]), label);
       this.chunkMeta.push(this.stripped(meta[i]));
+      if (this.keepUnit) this.unit.push(unitOf(embeddings[i]));
       const labels = this.labelsByDoc.get(meta[i].docPath);
       if (labels) labels.push(label);
       else this.labelsByDoc.set(meta[i].docPath, [label]);
@@ -110,6 +125,7 @@ export class VectorIndex {
     for (const label of labels) {
       this.index.markDelete(label);
       this.chunkMeta[label] = null;
+      if (this.keepUnit) this.unit[label] = null;
       this.live--;
     }
     this.labelsByDoc.delete(docPath);
@@ -126,18 +142,23 @@ export class VectorIndex {
     const numResults = Math.min(k, this.live);
     // nearest first
     const near: { label: number; cos: number }[] = [];
-    const exact = this.live <= this.exactMax;
-    // exact: ef = every node makes hnswlib's own (unit-vector) search return the true nearest, so no second copy of the vectors is kept;
-    // otherwise hnswlib searches at ef=10 unless told (recall 0.93 on real vectors); set per search so a loaded, grown or rebuilt index all get it
-    this.index.setEf(exact ? Math.max(this.chunkMeta.length, 1) : Math.max(EF_SEARCH, numResults));
-    // exact asks for twice k so a tie at the cut is settled by path below, not by HNSW's arbitrary order
-    const result = this.index.searchKnn(Array.from(queryEmbedding), exact ? Math.min(2 * numResults, this.live) : numResults);
-    result.neighbors.forEach((label, i) => near.push({ label, cos: 1 - result.distances[i] }));
-    if (exact) {
+    if (this.live <= this.exactMax && this.keepUnit) {
+      const q = unitOf(queryEmbedding);
+      this.unit.forEach((u, label) => {
+        if (!u) return;
+        let dot = 0;
+        for (let i = 0; i < u.length; i++) dot += u[i] * q[i];
+        near.push({ label, cos: dot });
+      });
       // ties by path, then label, so the order is total
       near.sort((a, b) => b.cos - a.cos || byPath(this.chunkMeta[a.label]!.docPath, this.chunkMeta[b.label]!.docPath) || a.label - b.label);
       // k nearest chunks, as HNSW's knn returns: keeping every chunk would hand fusion up to k docs instead, a wider pool (#85)
       near.length = Math.min(near.length, numResults);
+    } else {
+      // hnswlib searches at ef=10 unless told otherwise (recall 0.93 on real vectors); set per search so a loaded, grown or rebuilt index all get it
+      this.index.setEf(Math.max(EF_SEARCH, numResults));
+      const result = this.index.searchKnn(Array.from(queryEmbedding), numResults);
+      result.neighbors.forEach((label, i) => near.push({ label, cos: 1 - result.distances[i] }));
     }
 
     // per doc: the best body chunk and the best metadata chunk
@@ -256,7 +277,11 @@ export class VectorIndex {
 
     this.labelsByDoc.clear();
     this.live = 0;
+    // exact search needs the vectors; past the threshold HNSW answers and they are not kept
+    this.unit = [];
+    this.keepUnit = this.chunkMeta.length <= this.exactMax;
     this.chunkMeta.forEach((m, label) => {
+      if (this.keepUnit) this.unit.push(m ? unitOf(this.index!.getPoint(label)) : null);
       if (!m) return;
       this.live++;
       const labels = this.labelsByDoc.get(m.docPath);

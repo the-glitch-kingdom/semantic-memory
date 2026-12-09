@@ -56,12 +56,12 @@ describe("VectorIndex exact search", () => {
   });
 
   it("switches to HNSW past the threshold", () => {
-    // HNSW searches at EF_SEARCH; exact search sets ef to the node count (a full scan)
+    // HNSW sets ef before searching; exact search never touches it
     const ef = (v: VectorIndex): number => (v as any).index.getEf();
     const big = make(30, 20), small = make(15, 20);
     big.search(vec(1), 3);
     small.search(vec(1), 3);
     expect(ef(big)).toBe(100);
-    expect(ef(small)).toBe(15);
+    expect(ef(small)).not.toBe(100);
   });
 });

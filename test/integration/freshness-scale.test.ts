@@ -35,7 +35,7 @@ describe("freshness at ~1k docs", () => {
       const embedded = vi.spyOn(ctx.embedder, "embedBatch");
       expect(await ctx.tryLoadCachedIndex()).toBe(true);
       await ctx.ensureFresh();
-      const hits = ctx.getVectorIndex()!.search(await ctx.embedder.embed("reference code ZX3100"), 3);
+      const hits = ctx.getVectorIndex()!.search(await ctx.embedder.embedQuery("reference code ZX3100"), 3);
       times.push(performance.now() - t0);
       expect(hits.length).toBeGreaterThan(0);
       expect(parsed).not.toHaveBeenCalled();
