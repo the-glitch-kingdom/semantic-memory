@@ -24,3 +24,12 @@ re-runs `eval --via mcp --settle --check` (band 1) on every release. Verificatio
 - Fix 4 (shared server) → 1.36.0, its own plan, after 1.35.0 ships.
 - Rust (napi-rs stage 1, full server stage 2): revisit with measurements after 1.35.0.
 - npx/npm-installed consumers: their `node_modules` belongs to npm; the prune runs only in the plugin data dir and the offline tarball.
+
+## #119 folded in (user, 2026-12-09)
+#119 (TheGlitchKing, 2026-12-09 18:53): eval graph arm + resource section in `--baseline`/`--check`; no-`.git` warning;
+project-supplied entity probes; question on INDEX.md. Their 1.34.0 graph baseline (git checkout, 1,253 live notes,
+1,521 truth links): forward/back links P/R 1.000/0.972 (41 of 42 misses = hand-written INDEX.md, 1 false truth edge),
+graph_path 29/30, graph_statistics 1,548 nodes / 9,760 edges / 369 orphans, search_graph 93/134/149, entity cards 8/8.
+- Code: entity probes hard-coded `IDENTIFIERS` (`src/core/retrieval-eval/suite.ts:65`); `Baseline` (`suite.ts:189`) holds search arms only; no-git → `loadCodeData` null (`src/core/code-graph.ts:329`).
+- INDEX.md: dropped from the graph by name via `graph.exclude_hubs` (`src/core/graph.ts:14`, default schema `src/core/schema-default.ts:139`), meant for generated hubs; hand-written ones lose their edges. Configurable; documented only as a schema comment.
+- #118 baseline corrected (2026-12-09 18:49) to a git checkout: hybrid 111/142/160, p95 113 ms, first answer 8.8 s, peak RSS (whole eval tree) 1,162 MB.
