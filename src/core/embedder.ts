@@ -444,32 +444,56 @@ export class Embedder {
     return this.runtimeLabel;
   }
 
+  /**
+   * One file, `embeddings.bin`: u32 header length, a JSON header `{keys, dims}`, zero padding to a 4-byte boundary, then one
+   * float32 body (keys.length * dims). Written by temp + rename, so a reader never sees half a file.
+   */
   async saveEmbeddings(
     embeddings: Map<string, Float32Array>,
     indexPath: string
   ): Promise<void> {
-    const entries: Array<{ key: string; data: number[] }> = [];
-    for (const [key, vec] of embeddings) {
-      entries.push({ key, data: Array.from(vec) });
-    }
-    // temp + rename: a reader (or a crash) never sees half a file
-    const tmp = join(indexPath, `embeddings.json.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
-    await writeFile(tmp, JSON.stringify(entries));
-    await rename(tmp, join(indexPath, "embeddings.json"));
+    const keys = [...embeddings.keys()];
+    const dims = keys.length ? embeddings.get(keys[0])!.length : 0;
+    const head = Buffer.from(JSON.stringify({ keys, dims }));
+    const start = 4 + head.length + ((4 - ((4 + head.length) % 4)) % 4);
+    const buf = Buffer.alloc(start + keys.length * dims * 4);
+    buf.writeUInt32LE(head.length, 0);
+    head.copy(buf, 4);
+    const body = new Float32Array(buf.buffer, buf.byteOffset + start, keys.length * dims);
+    keys.forEach((k, i) => {
+      const v = embeddings.get(k)!;
+      if (v.length !== dims) throw new Error(`embedding ${k} has ${v.length} dimensions, expected ${dims}`);
+      body.set(v, i * dims);
+    });
+    const tmp = join(indexPath, `embeddings.bin.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
+    await writeFile(tmp, buf);
+    await rename(tmp, join(indexPath, "embeddings.bin"));
   }
 
+  /** Reads `embeddings.bin`; without it, a 1.34.0 `embeddings.json` (read in place, never rewritten here). */
   async loadEmbeddings(
     indexPath: string
   ): Promise<Map<string, Float32Array>> {
-    const filePath = join(indexPath, "embeddings.json");
-    if (!existsSync(filePath)) return new Map();
-
-    const raw = await readFile(filePath, "utf-8");
-    const entries: Array<{ key: string; data: number[] }> = JSON.parse(raw);
     const map = new Map<string, Float32Array>();
-    for (const entry of entries) {
-      map.set(entry.key, new Float32Array(entry.data));
+    const binPath = join(indexPath, "embeddings.bin");
+    if (existsSync(binPath)) {
+      const buf = await readFile(binPath);
+      const { keys, dims } = JSON.parse(buf.toString("utf-8", 4, 4 + buf.readUInt32LE(0))) as { keys: string[]; dims: number };
+      const start = 4 + buf.readUInt32LE(0);
+      const aligned = start + ((4 - (start % 4)) % 4);
+      if (buf.length !== aligned + keys.length * dims * 4) throw new Error("embeddings.bin is truncated");
+      // readFile may hand back a pooled Buffer: the offset keeps the 4-byte alignment only if we copy when it is off
+      const body = (buf.byteOffset + aligned) % 4 === 0
+        ? new Float32Array(buf.buffer, buf.byteOffset + aligned, keys.length * dims)
+        : new Float32Array(buf.buffer.slice(buf.byteOffset + aligned, buf.byteOffset + buf.length));
+      keys.forEach((k, i) => map.set(k, body.subarray(i * dims, (i + 1) * dims)));
+      return map;
     }
+    const filePath = join(indexPath, "embeddings.json");
+    if (!existsSync(filePath)) return map;
+
+    const entries: Array<{ key: string; data: number[] }> = JSON.parse(await readFile(filePath, "utf-8"));
+    for (const entry of entries) map.set(entry.key, new Float32Array(entry.data));
     return map;
   }
 }

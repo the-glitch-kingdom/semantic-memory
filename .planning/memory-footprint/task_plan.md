@@ -36,14 +36,14 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [x] RSS breakdown on 1.34.0 (heap snapshot or `process.memoryUsage()` split: heap, external/arrayBuffers, model): is the >= 100 MB settled goal reachable WITHOUT int8 (issue's own estimates for fixes 1–3 are ~40 + 10–30 MB; lazy load does not help a server measured after a query)? If not, post that on #118 now, with the numbers, not in Phase 11
   - [x] record the 1.34.0 baseline with the Phase 2 eval (`--baseline --cold`, graph and resources) on that corpus; numbers in notes.md (the corpus has no resolvable links, so the graph part is empty there; links are covered on this repo's `.documentation` and the federation fixture)
   - [x] `npm test` green, commit
-- [ ] Phase 4: Binary float32 vectors (fix 1)
-  - [ ] `saveEmbeddings`/`loadEmbeddings` (`src/core/embedder.ts`): ONE file written by temp + rename (header with keys and dims, then one float32 body); load = one `readFile`, one `Float32Array` over the buffer, `subarray` per key. No second file that can drift
-  - [ ] migration: no binary file but `embeddings.json` present → load the JSON once and write the binary. **Keep `embeddings.json` for this release** (a 1.34.0 session can share the folder after a plugin update; deleting it would make that server re-embed everything); the JSON is no longer updated, and is removed in 1.36.0 or later
-  - [ ] who migrates: only a writable, unlocked server, through the existing serialised save path under `index.lock`; `options.locked` sources and `--read-only` servers read the JSON in place and write nothing (federation checksums a frozen folder)
-  - [ ] when: migration runs on the first reconcile that needs vectors (a changed or new chunk), NOT on an unchanged warm start; an unchanged warm start must not load the vector cache at all (`src/mcp/context.ts` ~426: skip `getVectors()` when nothing was parsed). Acceptance "an older `embeddings.json` still loads" = it is read when needed, never re-embedded
-  - [ ] the vector cache is not kept resident after a reconcile that loaded it (reload on the next change)
-  - [ ] unit: bit-identical round trip vs the JSON path; migration from a 1.34.0 `embeddings.json`; crash between temp and rename; empty map; `rekeyPositional` (v1.7/1.8 keys) still works
-  - [ ] compare script: identical vs 1.34.0; `npm test` green, commit
+- [x] Phase 4: Binary float32 vectors (fix 1)
+  - [x] `saveEmbeddings`/`loadEmbeddings` (`src/core/embedder.ts`): ONE file written by temp + rename (header with keys and dims, then one float32 body); load = one `readFile`, one `Float32Array` over the buffer, `subarray` per key. No second file that can drift
+  - [x] migration: no binary file but `embeddings.json` present → load the JSON once and write the binary. **Keep `embeddings.json` for this release** (a 1.34.0 session can share the folder after a plugin update; deleting it would make that server re-embed everything); the JSON is no longer updated, and is removed in 1.36.0 or later
+  - [x] who migrates: only a writable, unlocked server, through the existing serialised save path under `index.lock`; `options.locked` sources and `--read-only` servers read the JSON in place and write nothing (federation checksums a frozen folder)
+  - [x] when: migration runs on the first reconcile that needs vectors (a changed or new chunk), NOT on an unchanged warm start; an unchanged warm start must not load the vector cache at all (`src/mcp/context.ts` ~426: skip `getVectors()` when nothing was parsed). Acceptance "an older `embeddings.json` still loads" = it is read when needed, never re-embedded
+  - [x] the vector cache is not kept resident after a reconcile that loaded it (reload on the next change)
+  - [x] unit (test/unit/embeddings-file.test.ts, test/integration/embeddings-migration.test.ts): bit-identical round trip vs the JSON path; migration from a 1.34.0 `embeddings.json`; crash between temp and rename; empty map; `rekeyPositional` (v1.7/1.8 keys) still works
+  - [x] compare script: identical vs 1.34.0; `npm test` green, commit
 - [ ] Phase 5: One copy of the vectors (fix 2)
   - [ ] `VectorIndex` (`src/core/vector.ts`): drop the `unit` array of per-chunk `Float32Array`s. First check whether hnswlib's `cosine` space already stores normalised points (`getPoint`); if so exact search reads them, else keep ONE contiguous normalised `Float32Array`
   - [ ] scores must match 1.34.0 within 1e-6 and top-k order exactly: if normalising at index time moves a tie, keep normalising at query time
@@ -128,7 +128,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - Phase 2: the default `results.exclude` already hides `**/INDEX.md` and `**/REGISTRY.md` from forwardlinks/backlinks output (`ctx.filterPathClass`), so `exclude_hubs: []` alone does not surface hand-written INDEX.md links unless `results.exclude` is also relaxed. The truth graph follows the server (results-excluded notes are not live); the report counts them separately. To confirm against the reporter's numbers in Phase 11 / the #119 comment.
 
 ## Status
-**Phases 1-3 complete.** Next: Phase 4 (binary float32 vectors, fix 1). Read "Eval results: Phase 3" in notes.md first: fix 1 does not touch the unchanged read-only warm start, and fixes 1-3 alone reach ~60 MB of settled RSS, not 100.
+**Phases 1-4 complete.** Next: Phase 5 (one copy of the vectors, fix 2). Fixes 1-3 alone reach ~60 MB of settled RSS, not 100 (notes.md, Eval results: Phase 3).
 
 ---
 

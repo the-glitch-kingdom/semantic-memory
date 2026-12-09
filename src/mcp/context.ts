@@ -1,5 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { groundDocs, loadCodeData, type CodeData } from "../core/code-graph.js";
 import { repoRoot } from "../core/skill-evidence.js";
@@ -242,7 +242,13 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
   }
   async function getVectors() {
     if (!vectorsLoaded) {
-      vectors = await embedder.loadEmbeddings(indexPath);
+      // a damaged file costs a re-embed, not a server that can never reconcile
+      vectors = await embedder.loadEmbeddings(indexPath).catch((err) => {
+        process.stderr.write(`Vector cache unreadable, chunks will be embedded again: ${err?.message ?? err}\n`);
+        return new Map<string, Float32Array>();
+      });
+      // 1.34.0 folder: the next save writes embeddings.bin (the JSON stays for an older server sharing the folder)
+      if (!options.locked && vectors.size > 0 && !existsSync(join(indexPath, "embeddings.bin"))) vectorsDirty = true;
       await rekeyPositional(vectors);
       vectorsLoaded = true;
     }
@@ -540,6 +546,9 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       }
       if (vectorsDirty) await embedder.saveEmbeddings(vectors, indexPath);
       vectorsDirty = false;
+      // not kept resident: reloaded from the one file on the next change
+      vectors = new Map();
+      vectorsLoaded = false;
     }
 
     dirty = false; // before the write: a change that lands while it runs (grounding, a sync) must stay dirty for the next save

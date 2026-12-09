@@ -7,7 +7,7 @@ import { indexExclude, type PathClassConfig } from "./path-class.js";
 import type { IndexFields } from "./fields.js";
 
 /**
- * Files that must all come from one commit. embeddings.json is not one of them: it is keyed by
+ * Files that must all come from one commit. embeddings.bin is not one of them: it is keyed by
  * chunk text, so any version of it is valid for any index.
  */
 export const COMMIT_FILES = ["hnsw.bin", "hnsw-meta.json", "graph.json", "docs.cache.json", "manifest.json"];

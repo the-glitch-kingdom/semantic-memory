@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { readEmbeddings, writeLegacyEmbeddings } from "../helpers/embeddings.js";
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -33,13 +34,13 @@ async function downgrade(dir: string, format: "v1.7.2" | "v1.9.0" | "v1.16.0") {
     return;
   }
   const labels: ({ docPath: string; chunkIndex: number; text: string } | null)[] = await readJson(dir, "hnsw-meta.json");
-  const byKey = new Map((await readJson(dir, "embeddings.json") as { key: string; data: number[] }[]).map((e) => [e.key, e.data]));
+  const byKey = new Map((await readEmbeddings(dir)).map((e) => [e.key, e.data]));
   const positional = labels.flatMap((m) => {
     const data = m && byKey.get(sha256(`${meta.model}\0${m.text}`));
     return data ? [{ key: `${m.docPath}:${m.chunkIndex}`, data }] : [];
   });
   expect(positional.length).toBe(meta.totalChunks);
-  await writeFile(idx(dir, "embeddings.json"), JSON.stringify(positional));
+  await writeLegacyEmbeddings(dir, positional);
   await rm(idx(dir, "manifest.json"));
   await writeFile(idx(dir, "meta.json"), JSON.stringify({ model: meta.model, dimensions: meta.dimensions, totalChunks: meta.totalChunks, indexedAt: meta.indexedAt }));
 }
@@ -124,7 +125,7 @@ describe("upgrading an index written by an older release", () => {
       const after = await readJson(dir, "meta.json");
       expect(after.totalChunks).toBe(before.totalChunks);
       // old positional keys are pruned: every stored vector is keyed by chunk text
-      const keys = (await readJson(dir, "embeddings.json") as { key: string }[]).map((e) => e.key);
+      const keys = (await readEmbeddings(dir)).map((e) => e.key);
       expect(keys.every((k) => /^[0-9a-f]{64}$/.test(k))).toBe(true);
       expect(JSON.parse((await search()).text).length).toBeGreaterThan(0);
       // the rebuild re-parsed every doc: sections are back
@@ -166,8 +167,8 @@ describe("schema 6 to 7 (chunk text keeps code)", () => {
       const labels = (await readJson(dir, "hnsw-meta.json") as ({ docPath: string; text: string } | null)[]).filter((m) => m?.docPath === "code-note.md");
       expect(labels[0]!.text).toContain("check_rls_coverage.py");
       const gone = sha256(`${meta.model}\0${labels[0]!.text}`);
-      const vecs = (await readJson(dir, "embeddings.json") as { key: string }[]).filter((e) => e.key !== gone);
-      await writeFile(idx(dir, "embeddings.json"), JSON.stringify(vecs));
+      const vecs = (await readEmbeddings(dir)).filter((e) => e.key !== gone);
+      await writeLegacyEmbeddings(dir, vecs);
       await writeFile(idx(dir, "meta.json"), JSON.stringify({ ...meta, schemaVersion: 6 }));
 
       let release!: () => void;

@@ -1,4 +1,5 @@
 import { describe, it, expect, afterAll, vi } from "vitest";
+import { readEmbeddings } from "../helpers/embeddings.js";
 import { AutoTokenizer } from "@huggingface/transformers";
 import { readFileSync } from "node:fs";
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
@@ -82,7 +83,7 @@ describe("pooling or prompt change forces a re-embed", () => {
     expect(second.pooling).toBe("cls");
     expect(second.generation).toBeGreaterThan(first.generation);
     // cls vectors are cached under their own keys: the mean ones are still there for a switch back
-    const keys = (JSON.parse(await readFile(join(dir, ".semantic-sidekick-index", "embeddings.json"), "utf-8")) as { key: string }[]).length;
+    const keys = (await readEmbeddings(dir)).length;
     expect(keys).toBeGreaterThanOrEqual(second.totalChunks);
   }, 180_000);
 });
