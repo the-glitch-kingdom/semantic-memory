@@ -87,14 +87,12 @@ describe("runHealthcheck — fast tier", () => {
     });
   });
 
-  it("flags missing semantic-* entry in .mcp.json as warn", async () => {
+  it("a .mcp.json with no semantic-* entry is fine: the plugin's own servers serve it (v1.34)", async () => {
     await writeFile(join(dir, ".mcp.json"), JSON.stringify({
       mcpServers: { "some-other-server": { command: "node", args: [] } },
     }), "utf-8");
     const r = await runHealthcheck({ projectRoot: dir, tier: "fast", force: true });
-    const drift = filterToDrift(r);
-    expect(drift.some((d) => d.check === "mcp_json_entry" && d.severity === "warn")).toBe(true);
-    expect(drift.find((d) => d.check === "mcp_json_entry")?.fixable_via).toBe("mcp-reconcile");
+    expect(filterToDrift(r).some((d) => d.check === "mcp_json_entry")).toBe(false);
   });
 
   it("accepts any semantic-* server name, e.g. semantic-memory-docs (v1.7.2)", async () => {

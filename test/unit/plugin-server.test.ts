@@ -39,10 +39,8 @@ describe("pluginSources: which plugin servers serve a project", () => {
     ]);
   });
 
-  it("docs only with hit-em-with-the-docs enabled and .documentation present", async () => {
+  it("docs whenever .documentation exists", async () => {
     await mkdir(join(proj, ".documentation"));
-    expect(pluginSources(proj, env()).map((s: any) => s.key)).toEqual(["vault"]);
-    await enableHewtd();
     expect(pluginSources(proj, env()).map((s: any) => [s.key, s.name, s.readOnly])).toEqual([
       ["vault", "plugin_semantic-memory_vault", false],
       ["docs", "plugin_semantic-memory_docs", true],

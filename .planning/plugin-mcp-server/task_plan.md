@@ -7,7 +7,7 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
 ## Phases
 - [x] Phase 1: Plan and research (empirical checks on Claude Code 2.1.340, see notes.md)
 - [x] Phase 2: Plugin server + dependency bootstrap
-  - [x] `hooks/reconcile.js`: one shared rule `pluginSources(projectRoot, env)`: plugin hook/server env, project has no semantic-* `.mcp.json` server with `--notes`, not switched off in `~/.claude.json` `projects[root].disabledMcpServers`; vault always, docs when hewtd is enabled and `.documentation` exists
+  - [x] `hooks/reconcile.js`: one shared rule `pluginSources(projectRoot, env)`: plugin hook/server env, project has no semantic-* `.mcp.json` server with `--notes`, not switched off in `~/.claude.json` `projects[root].disabledMcpServers`; vault always, docs whenever `.documentation` exists
   - [x] `bin/plugin-server.js` (dependency-free): stand down (zero tools) when `pluginSources` leaves the server out; install deps into `${CLAUDE_PLUGIN_DATA}` (script-free package.json, lock dir, detached npm) + `node_modules` symlink in the plugin root; wait <= 20 s, else zero-tool stub whose instructions say to reconnect; then run `serve --notes … [--read-only]`, creating `.claude/.vault` if missing
   - [x] `.claude-plugin/plugin.json` `mcpServers` `vault` and `docs`
   - [x] `npm test` green, commit
@@ -18,11 +18,11 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
   - [x] `findCliBin`: the plugin's own CLI when the vault is a plugin source (CLI matches the server that writes the index)
   - [x] `reconcile`: adds no `.mcp.json` entry when running as the plugin and the project has no semantic-* server of its own; never deletes entries
   - [x] unit tests for each, `npm test` green, commit
-- [ ] Phase 4: Migration
-  - [ ] `normalize-config --to-plugin`: remove our own entries serving `./.claude/.vault` / `./.documentation`, rewrite `mcp__<old>__` permission rules in `.claude/settings{,.local}.json` to `mcp__plugin_semantic-memory_<vault|docs>__`, backups, `--dry-run`, no local install needed
-  - [ ] `healthcheck` `mcp_json_entry`: ok when there is no semantic-* entry (the plugin serves)
-  - [ ] `commands/normalize-config.md`: the plugin-root invocation and `--to-plugin`
-  - [ ] tests, `npm test` green, commit
+- [x] Phase 4: Migration
+  - [x] `normalize-config --to-plugin`: remove our own entries serving `./.claude/.vault` / `./.documentation`, rewrite `mcp__<old>__` permission rules in `.claude/settings{,.local}.json` to `mcp__plugin_semantic-memory_<vault|docs>__`, backups, `--dry-run`, no local install needed; refuses while another semantic-* entry would keep the plugin standing down
+  - [x] `healthcheck` `mcp_json_entry`: ok when there is no semantic-* entry (the plugin serves)
+  - [x] `commands/normalize-config.md`: the plugin-root invocation and `--to-plugin`
+  - [x] tests, `npm test` green, commit
 - [ ] Phase 5: Release prep: bump 1.34.0 in all five fields + lockfile, CHANGELOG
 - [ ] Phase 6: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [ ] scratch plugin/projects under the session scratchpad (`p116/`), no `plugins/data/tplug-inline`
@@ -49,6 +49,7 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
 4. Do deps resolve on a fresh install? No (verified, ERR_MODULE_NOT_FOUND commander) → bootstrap needed.
 
 ## Decisions Made
+- docs plugin server whenever `.documentation` exists, no hewtd condition: simpler rule, and `--to-plugin` never drops a docs server the plugin would not replace.
 - Two plugin servers (vault, docs) instead of turning on `federation.project_docs`: parity with today's layout, no change to federation semantics or hook search.
 - Stand-down rule: the project has ANY semantic-* `.mcp.json` server with `--notes` → the plugin serves nothing (both servers zero tools, hooks use `.mcp.json`). One rule, in `hooks/reconcile.js`, used by launcher, hooks and reconcile.
 - Stand down / not ready = a zero-tool MCP server (connects cleanly, instructions reach the model), not an exit (shows failed).
@@ -61,4 +62,4 @@ already wire a semantic-* server in `.mcp.json` see no change, and a migration c
 - npm token in `.env` returns 401: ask the user for a new one at publish time.
 
 ## Status
-**Currently in Phase 4**
+**Currently in Phase 5**
