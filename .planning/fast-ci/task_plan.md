@@ -6,20 +6,20 @@ PR CI finishes in under 2 minutes of wall-clock time, from push to every check g
 Today CI takes 35 min: `npm test` 13 min plus `npm run eval` 21 min, one job (run 48229405000). It was under 2 min until 2026-11-07. Of the test time, 13 files of 60 s or more account for 77%, and 122 files under 5 s for 2% (notes.md).
 
 ## Phases
-- [ ] Phase 1: Plan and setup (branch `chore/fast-ci` from main 4b79cd0; commit the archived `vault-docs-federation` plan with this plan)
-- [ ] Phase 2: Test tiers
-  - [ ] `vitest.config.ts` gets three named projects with the shared settings (globals, testTimeout, globalSetup, setupFiles):
+- [x] Phase 1: Plan and setup (branch `chore/fast-ci` from main 4b79cd0; commit the archived `vault-docs-federation` plan with this plan)
+- [x] Phase 2: Test tiers
+  - [x] `vitest.config.ts` gets three named projects with the shared settings (globals, testTimeout, globalSetup, setupFiles):
     - `fast`: `test/**/*.test.ts` minus `test/retrieval-eval/**` and the HEAVY list.
     - `heavy`: the HEAVY list.
     - `eval`: `test/retrieval-eval/**`.
-  - [ ] HEAVY list: the 16 non-eval files at 20 s or more in CI run 48229405000 (notes.md). It is exported from the config with a one-line comment saying why.
-  - [ ] Scripts:
+  - [x] HEAVY list: the 16 non-eval files at 20 s or more in CI run 48229405000 (notes.md). It is exported from the config with a one-line comment saying why.
+  - [x] Scripts:
     - `test` → `vitest run --project fast`
     - `test:heavy` → `vitest run --project heavy`
     - `eval` → `vitest run --project eval`
     - `test:full` → `npm test && npm run test:heavy && npm run eval`, sequential, since overlap causes the known load flakes.
-  - [ ] `npx vitest run <file>` and `npx vitest related` still reach a file in any tier.
-  - [ ] Guard (fast tier): every HEAVY entry exists, and no HEAVY entry also matches `test/retrieval-eval/**`. Otherwise a rename would silently drop a test from every tier.
+  - [x] `npx vitest run <file>` and `npx vitest related` still reach a file in any tier.
+  - [x] Guard (fast tier): every HEAVY entry exists, and no HEAVY entry also matches `test/retrieval-eval/**`. Otherwise a rename would silently drop a test from every tier.
 - [ ] Phase 3: CI
   - [ ] `.github/workflows/ci.yml`:
     - `lint` job.
@@ -67,7 +67,7 @@ Today CI takes 35 min: `npm test` 13 min plus `npm run eval` 21 min, one job (ru
 (none yet)
 
 ## Status
-**Phase 1** in progress.
+**Phase 2** done (fast 155 files incl. the guard, heavy 16, eval 31 = 202). Next: Phase 3 (CI).
 
 ---
 

@@ -38,9 +38,11 @@
     "gate:release": "bash scripts/gate-release.sh",
     "build": "tsup",
     "dev": "tsup --watch",
-    "test": "vitest run --exclude 'test/retrieval-eval/**'",
+    "test": "vitest run --project fast",
+    "test:heavy": "vitest run --project heavy",
+    "test:full": "npm test && npm run test:heavy && npm run eval",
     "test:watch": "vitest",
-    "eval": "vitest run test/retrieval-eval",
+    "eval": "vitest run --project eval",
     "lint": "tsc --noEmit",
     "prepublishOnly": "npm run build",
     "postinstall": "node scripts/link-skills.js"

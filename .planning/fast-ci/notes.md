@@ -13,3 +13,7 @@
 - HEAVY at 20 s: e2e/abstention-parity 585, integration/stale-code-graph 123, e2e/abstention-variants 108, integration/search-sections 82, integration/freshness-scale 81, integration/long-term-hook 59, integration/freshness 42, integration/hook-failure 32, integration/eval-no-self-feeding 28, integration/long-term-edge 28, integration/long-term-cli 25, integration/hook-multi-source 24, integration/long-term-default 24, integration/long-term-optin 24, integration/docs-tree-hygiene 23, integration/help-topics-e2e 20.
 - The model download in CI takes about 1.5 s, so no cache is needed.
 - CI was under 2 min in 18 runs, the last on 2026-11-07, before the retrieval-eval suite grew.
+
+## Phase 2
+- Tiers via vitest projects: `vitest list --project` gives fast 154 (+1 guard = 155), heavy 16, eval 31; every test file in exactly one tier.
+- Local fast tier (8 cores): 155 files, 1201 tests, wall 117 s, summed test time 660 s, import 79 s.

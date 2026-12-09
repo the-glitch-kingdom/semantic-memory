@@ -1,14 +1,43 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+
+// Out-of-band tier (user, 2026-12-09): each builds real corpus indexes or runs multi-server e2e (>= 20 s in CI).
+// `npm test` and CI skip them; `npm run test:heavy` / `test:full` run them in a plan's final validation and before publish.
+export const HEAVY = [
+  "test/e2e/abstention-parity.test.ts",
+  "test/e2e/abstention-variants.test.ts",
+  "test/integration/stale-code-graph.test.ts",
+  "test/integration/search-sections.test.ts",
+  "test/integration/freshness-scale.test.ts",
+  "test/integration/long-term-hook.test.ts",
+  "test/integration/freshness.test.ts",
+  "test/integration/hook-failure.test.ts",
+  "test/integration/eval-no-self-feeding.test.ts",
+  "test/integration/long-term-edge.test.ts",
+  "test/integration/long-term-cli.test.ts",
+  "test/integration/hook-multi-source.test.ts",
+  "test/integration/long-term-default.test.ts",
+  "test/integration/long-term-optin.test.ts",
+  "test/integration/docs-tree-hygiene.test.ts",
+  "test/integration/help-topics-e2e.test.ts",
+];
+export const EVAL = "test/retrieval-eval/**/*.test.ts";
+
+const shared = {
+  globals: true,
+  testTimeout: 30_000,
+  // Pre-download the ONNX model once so parallel test files don't race
+  // on the same destination path. See test/global-setup.ts.
+  globalSetup: ["./test/global-setup.ts"],
+  // the developer's own feature switches and Jev key never reach a test
+  setupFiles: ["./test/clean-env.ts"],
+};
 
 export default defineConfig({
   test: {
-    globals: true,
-    testTimeout: 30_000,
-    include: ["test/**/*.test.ts"],
-    // Pre-download the ONNX model once so parallel test files don't race
-    // on the same destination path. See test/global-setup.ts.
-    globalSetup: ["./test/global-setup.ts"],
-    // the developer's own feature switches and Jev key never reach a test
-    setupFiles: ["./test/clean-env.ts"],
+    projects: [
+      { test: { ...shared, name: "fast", include: ["test/**/*.test.ts"], exclude: [...configDefaults.exclude, EVAL, ...HEAVY] } },
+      { test: { ...shared, name: "heavy", include: HEAVY } },
+      { test: { ...shared, name: "eval", include: [EVAL] } },
+    ],
   },
 });
