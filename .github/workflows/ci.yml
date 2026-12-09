@@ -5,9 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+# Target: every check green in under 2 minutes. Only the fast tier runs here; the heavy tier and the retrieval
+# eval (`npm run test:full`) run out of band, before every publish (see .documentation/testing/tests-and-validation.md).
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,14 +19,28 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run build
-      - run: npm test
-      # `npm test` excludes test/retrieval-eval/; this step runs it once. Retrieval floors (test/retrieval-eval/baseline.json): fails if answer@1, archive hits or link scores regress
-      - run: npm run eval
+      - run: npm test -- --shard=${{ matrix.shard }}/4
 
   smoke:
     # Fresh-install smoke test — mechanically prevents the v1.1.0-class packaging bug.
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
