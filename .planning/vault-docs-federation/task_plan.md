@@ -29,7 +29,7 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
   - [x] (covered by Phase 8, user 2026-12-08: Phase 8's fresh gate and all-sets no-slippage run measure the same thing, stricter, after the bump) `npm run eval` and fresh `BAND=1 bash scripts/gate-release.sh 1.32.0`: with the setting off, every count identical to `ranking-limit-and-diversity`'s final gate (its notes.md).
   - [x] By hand on this repo (vault `../sidekick-test-vault` per `.mcp.json`, docs `.documentation`): 10 questions, merged list vs the two separate lists. Record where the merge helps or hurts. Also record the extra cost: the docs tree is indexed a second time under the vault's index dir; note disk and first-build time.
 - [x] Phase 6: Release prep for the single release: bump all five version fields to 1.33.0 (package.json, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, AGENTS.md frontmatter) and the lockfile (`npm install --package-lock-only --ignore-scripts`); turn CHANGELOG `## [Unreleased]` into `## [1.33.0] - <date>` covering all three plans.
-- [ ] Phase 7: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+- [x] Phase 7: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY) -- reviewed the branch diff: no scratch files, debug logging, commented-out code or dead code; nothing to remove
 - [ ] Phase 8: Validate success through comprehensive testing (MANDATORY)
   - [ ] Every Phase 2 test passes as plain `it`.
   - [ ] **Unit:** `loadFederation` with `project_docs` (true, false, absent, the docs tree missing, docs_root escaping the repo, duplicate with `sources`, label collision with an existing `docs` source); the hook's choice between federated and per-source search.
@@ -71,6 +71,8 @@ Ships in the single **1.33.0** release (orchestrator, 2026-12-03), after `rankin
 (none yet)
 
 ## Status
+**Phase 7 done** (cleanup review found nothing to remove). Next: Phase 8 (validate).
+
 **Phase 6 done** (all five fields and lockfile at 1.33.0, CHANGELOG [1.33.0] - 2026-12-08 with #105 entry; `--version` prints 1.33.0). Next: Phase 7 (cleanup).
 
 **Phase 5 done** (by-hand measure, notes.md "Eval results: Phase 5"; merge helps mixed/vault questions, adds one off-topic vault hit to docs questions; second index 23.9 MB, ~42 s first build). Next: Phase 6 (release prep).
