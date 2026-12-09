@@ -83,3 +83,8 @@ So exact search below 100k vectors is deterministic across separate builds on bo
 - compare-release.sh --prev 1.34.0 --corpus . --notes .documentation --fixtures --federation (same-index arm): 186 questions x 4 tools, 385 forward links, 30 graph_path pairs: IDENTICAL, top3-changed 0; federation 41 questions IDENTICAL.
 - `getPoint` scan of 25k x 384: 416 ms/query (rejected). `searchKnn` ef=25k: 14 ms/query, exact on 20 random queries.
 - Memory (the ~32-37 MB `unit` copy removed) not re-measured this phase; the k8s corpus (25k chunks) exact-query p95 not re-measured either (Phase 11).
+
+## Eval results: Phase 6
+- compare-release.sh --prev 1.34.0 --corpus . --notes .documentation --fixtures --federation (same-index): 186 questions x 4 tools, 385 forward links: IDENTICAL, top3-changed 0 (snippets, matchedChunk, matched included); federation 41 questions IDENTICAL.
+- Mixed version: 1.34.0 `search` on a folder this build reindexed: same top hits, scores within 1e-7. With `text` removed from hnsw-meta.json it fails (see Decisions Made).
+- Memory saving (the in-memory `text` strings, up to ~19 MB of hnsw-meta.json, shared with the docs cache strings only when identical objects; the JSON-parsed copies are separate) not re-measured this phase; Phase 11.

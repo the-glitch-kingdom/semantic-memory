@@ -12,14 +12,17 @@ export const EXACT_MAX_VECTORS = 100_000;
 export interface ChunkMeta {
   docPath: string;
   chunkIndex: number;
-  text: string;
+  /** absent once the index reads chunk text from the documents (`useDocs`); always written to hnsw-meta.json so a 1.34.0 server sharing the folder still finds it */
+  text?: string;
   /** metadata chunk (purpose, symptom phrase, or the doc summary `field: "doc"`, which never shows as `matched`); absent on body chunks and on indexes from before it existed */
   kind?: "meta";
   field?: string;
 }
 
+export type ChunkSource = { chunks: string[]; meta?: { text: string }[] };
+
 /** Every chunk a doc contributes to the vector index: body chunks, then its metadata chunks. */
-export const docChunks = (d: { path: string; chunks: string[]; meta?: { field: string; text: string }[] }): ChunkMeta[] => [
+export const docChunks = (d: { path: string; chunks: string[]; meta?: { field: string; text: string }[] }): (ChunkMeta & { text: string })[] => [
   ...d.chunks.map((text, chunkIndex) => ({ docPath: d.path, chunkIndex, text })),
   ...(d.meta ?? []).map((m, i) => ({ docPath: d.path, chunkIndex: d.chunks.length + i, text: m.text, kind: "meta" as const, field: m.field })),
 ];
@@ -40,9 +43,28 @@ export class VectorIndex {
   private chunkMeta: (ChunkMeta | null)[] = [];
   private labelsByDoc = new Map<string, number[]>();
   private live = 0;
+  private docs: ((path: string) => ChunkSource | undefined) | null = null;
 
   constructor(dimensions: number, private metaWeight = 1, private exactMax = EXACT_MAX_VECTORS) {
     this.dimensions = dimensions;
+  }
+
+  /** Take chunk text from the documents (the same strings `docChunks` yields) instead of keeping a second copy in memory. */
+  useDocs(lookup: (path: string) => ChunkSource | undefined): void {
+    this.docs = lookup;
+    this.chunkMeta = this.chunkMeta.map((m) => (m ? this.stripped(m) : m));
+  }
+
+  private stripped(m: ChunkMeta): ChunkMeta {
+    if (!this.docs || m.text === undefined) return m;
+    const { text: _text, ...rest } = m;
+    return rest;
+  }
+
+  private textOf(m: ChunkMeta): string {
+    if (m.text !== undefined) return m.text;
+    const d = this.docs?.(m.docPath);
+    return (d && (m.chunkIndex < d.chunks.length ? d.chunks[m.chunkIndex] : d.meta?.[m.chunkIndex - d.chunks.length]?.text)) ?? "";
   }
 
   build(
@@ -69,7 +91,7 @@ export class VectorIndex {
     for (let i = 0; i < embeddings.length; i++) {
       const label = this.chunkMeta.length;
       this.index.addPoint(Array.from(embeddings[i]), label);
-      this.chunkMeta.push(meta[i]);
+      this.chunkMeta.push(this.stripped(meta[i]));
       const labels = this.labelsByDoc.get(meta[i].docPath);
       if (labels) labels.push(label);
       else this.labelsByDoc.set(meta[i].docPath, [label]);
@@ -140,7 +162,7 @@ export class VectorIndex {
       }
       const win = weighted > (found?.cos ?? -Infinity);
       const score = win ? weighted : found!.cos;
-      const text = (body ?? meta!).m.text;
+      const text = this.textOf((body ?? meta!).m);
       results.push({
         path,
         title: path,
@@ -148,7 +170,7 @@ export class VectorIndex {
         cosine: score,
         snippet: text.slice(0, 200),
         matchedChunk: text,
-        ...(win && meta!.m.field !== "doc" && { matched: { field: meta!.m.field ?? "meta", text: meta!.m.text } }),
+        ...(win && meta!.m.field !== "doc" && { matched: { field: meta!.m.field ?? "meta", text: this.textOf(meta!.m) } }),
       });
     }
     results.sort((a, b) => b.score - a.score || byPath(a.path, b.path));
@@ -162,7 +184,7 @@ export class VectorIndex {
       const m = this.chunkMeta[label];
       if (!m || m.kind === "meta" || !this.index) continue;
       const cos = cosineOf(this.index.getPoint(label), queryEmbedding);
-      if (!best || cos > best.cos) best = { cos, label, text: m.text };
+      if (!best || cos > best.cos) best = { cos, label, text: this.textOf(m) };
     }
     return best;
   }
@@ -210,7 +232,7 @@ export class VectorIndex {
     this.index.writeIndexSync(join(indexPath, "hnsw.bin"));
     await writeFile(
       join(indexPath, "hnsw-meta.json"),
-      JSON.stringify(this.chunkMeta)
+      JSON.stringify(this.chunkMeta.map((m) => (m && m.text === undefined ? { ...m, text: this.textOf(m) } : m)))
     );
   }
 
@@ -221,7 +243,8 @@ export class VectorIndex {
     if (!existsSync(hnswPath) || !existsSync(metaPath)) return false;
 
     const raw = await readFile(metaPath, "utf-8");
-    this.chunkMeta = JSON.parse(raw);
+    // text is read from the documents when useDocs was called first
+    this.chunkMeta = (JSON.parse(raw) as (ChunkMeta | null)[]).map((m) => (m ? this.stripped(m) : m));
 
     this.index = new HierarchicalNSW("cosine", this.dimensions);
     this.index.initIndex(Math.max(this.chunkMeta.length, 1));

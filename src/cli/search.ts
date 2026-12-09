@@ -129,6 +129,8 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
   }
 
   const vectorIndex = new VectorIndex(embedder.getDimensions(), fields.meta_weight);
+  const docByPath = new Map(docs.map((d) => [d.path, d]));
+  vectorIndex.useDocs((p) => docByPath.get(p));
   const loaded = await vectorIndex.load(indexPath);
   if (!loaded) {
     throw new Error(`could not load vector index at ${indexPath} — run --reindex`);
@@ -137,7 +139,6 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
   const graph = new GraphBuilder();
   await graph.load(indexPath);
 
-  const docByPath = new Map(docs.map((d) => [d.path, d]));
   const pathClass = loadPathClassConfig(notesPath);
   const bm25 = new Bm25Index();
   for (const d of docs) bm25.addDoc(d.path, d.chunks, bm25Fields(d), isSearchableDoc(d, pathClass), inCorpusStats(d.path, pathClass));

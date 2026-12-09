@@ -326,6 +326,12 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     for (const d of docs) bm25.addDoc(d.path, d.chunks, bm25Fields(d), isSearchableDoc(d, getPathClassConfig()), inCorpusStats(d.path, getPathClassConfig()));
   }
 
+  function newVector(): VectorIndex {
+    const v = new VectorIndex(embedder.getDimensions(), fields.meta_weight);
+    v.useDocs((p) => docByPath.get(p));
+    return v;
+  }
+
   /** Adopt what another process (or an earlier run) committed. False leaves the current state alone. */
   async function loadFromDisk(allowOlder = false): Promise<boolean> {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -342,7 +348,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
         await new Promise((r) => setTimeout(r, 100)); // a commit may be mid-rename
         continue;
       }
-      const tempVector = new VectorIndex(embedder.getDimensions(), fields.meta_weight);
+      const tempVector = newVector();
       const docs = await indexer.loadDocsCache(indexPath);
       let loadedManifest: Manifest | null = older ? {} : null;
       try {
@@ -482,7 +488,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       if (date) d.gitDate = date;
     }
     const byPath = new Map(rebuild ? [] : documents.map((d) => [d.path, d] as const));
-    const vec = rebuild || !vectorIndex ? new VectorIndex(embedder.getDimensions(), fields.meta_weight) : vectorIndex;
+    const vec = rebuild || !vectorIndex ? newVector() : vectorIndex;
     if (rebuild) bm25.clear();
     for (const path of [...plan.gone, ...parsed.map((d) => d.path)]) {
       vec.removeDoc(path);
@@ -501,7 +507,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       // markDelete leaves the node in the graph; past this ratio a rebuild from cached vectors is cheaper than carrying them
       const chunks = docs.flatMap(docChunks);
       if (chunks.every((c) => cache.has(vectorKey(c.text)))) {
-        next = new VectorIndex(embedder.getDimensions(), fields.meta_weight);
+        next = newVector();
         next.build(chunks.map((c) => cache.get(vectorKey(c.text))!), chunks);
       }
     }
