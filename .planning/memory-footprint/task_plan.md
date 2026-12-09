@@ -22,8 +22,10 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [ ] resource section (`--via mcp` only: the driver owns the server pid; Linux `/proc/<pid>/status`, elsewhere null): time to first answer, peak RSS during start-up (VmHWM), settled RSS after the run, CPU seconds, load average at start and end; opt-in `--cold` adds a cold reindex measurement (wall, peak RSS, CPU) since it can take minutes. Gated with a tolerance (default +20% RSS and time, a flag to change it); the report names the load average next to any time failure
   - [ ] `baseline.json` gains `graph` and `resources`; `--check` fails on a graph or resource regression, passes on an unchanged build; an older `baseline.json` without them still checks the search counts (and says the graph/resource sections are missing)
   - [ ] no `.git` at the project root (`src/core/code-graph.ts:329` returns null): the eval report and the CLI print a warning that entity cards and code grounding are off
-  - [ ] `graph.exclude_hubs` (`src/core/graph.ts:14`, default `**/INDEX.md`, `**/REGISTRY.md`) drops hand-written INDEX.md edges too: intended, documented in Phase 12 and answered on #119; NOT changed in this release (it would move graph results)
-  - [ ] unit: truth-graph parser (links, wikilinks, frontmatter ignored, archived/generated skipped); precision/recall math; seeded pairs deterministic; baseline round trip; old baseline without graph/resources
+  - [ ] `graph.exclude_hubs` (`src/core/graph.ts:14`, default `**/INDEX.md`, `**/REGISTRY.md`) drops hand-written INDEX.md edges too. Default NOT changed (it would move graph results). `generated: true` docs are dropped from the graph regardless (`graph.ts:53`), so `exclude_hubs: []` already is the "generated hubs only" opt-in the reporter asked for: document that (Phase 12), no new keyword
+  - [ ] graph arm reports how many truth edges `exclude_hubs` removed (and how many notes it dropped), so the trade-off shows in the eval (#119 comment, request 3)
+  - [ ] same-name wikilink resolution (#119 comment): `pathLookup` (`graph.ts:66–72`) maps a basename to the last doc that has it, so `[[INDEX]]` between two `INDEX.md` files in different folders points at the wrong one (or at the source itself, and is dropped). Reproduce with a fixture first. If confirmed, fix (an ambiguous basename resolves to the closest path, or to no edge, never an arbitrary one), measure the graph change on the gate corpora, and name it in the CHANGELOG and the #119 release comment so the reporter re-records their graph baseline
+  - [ ] unit: truth-graph parser (links, wikilinks, frontmatter ignored, archived/generated skipped); `exclude_hubs` edge count; ambiguous-basename wikilink (if fixed); precision/recall math; seeded pairs deterministic; baseline round trip; old baseline without graph/resources
   - [ ] acceptance on the plugin's own fixture: a planted link change and a removed entity card each make `--check` exit 1; a same-build rerun exits 0
   - [ ] `npm test` green, commit
 - [ ] Phase 3: No-regression harness and 1.34.0 baselines, so every later phase is checked against 1.34.0
@@ -85,7 +87,8 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [ ] index file layout doc in `.documentation/` (find with search: `embeddings.json`, `hnsw-meta.json`): binary vectors, migration, text no longer in `hnsw-meta.json`
   - [ ] int8 opt-in setting: README configuration, `src/core/help/topics.ts`, schema default (`schema-default.ts`) if a vault setting
   - [ ] model-cache prune command: README, CLI reference doc, help topic; `.claude/rules/operational-runbook.md` (`.tmp` files now swept; offline tarball size note)
-  - [ ] `docs/measure-and-tune.md` (#119 acceptance): the graph arm, the resource section and their gates, entity probe file format, the no-`.git` warning, and what `graph.exclude_hubs` drops (hand-written INDEX.md included) and how to change it
+  - [ ] `docs/measure-and-tune.md` (#119 acceptance): the graph arm, the resource section and their gates, entity probe file format, the no-`.git` warning, and what `graph.exclude_hubs` drops (hand-written INDEX.md included), that `generated: true` docs are excluded anyway, and `exclude_hubs: []` as the way to keep hand-written index pages
+  - [ ] README / schema reference: a `graph.exclude_hubs` entry (today only a comment in `schema-default.ts`)
   - [ ] release gate doc: the new 1.34.0 top-3 step
   - [ ] eval CLI reference / help topic: `--cold`, resource tolerance flag, entity probes
   - [ ] troubleshooting: plugin install trim (what was pruned, how a non-x64 platform is handled)
@@ -109,6 +112,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - `embeddings.json` is kept (not updated) through 1.35.0 so a 1.34.0 server sharing the folder keeps working; removed in a later release.
 - Migration happens on the first reconcile that needs vectors, not on an unchanged warm start (that start must not load the cache at all).
 - CUDA/TensorRT via `ONNXRUNTIME_NODE_INSTALL=skip` at install, not by deleting files.
+- `exclude_hubs: []` is the documented opt-in for "drop generated hubs only" (generated docs are never graph nodes); no new `generated` keyword (#119 comment 2026-12-09: the reporter measured `[]` on 1.34.0: link recall 0.972 → 0.999, search and graph scores unchanged).
 - #119 folded into 1.35.0 (user, 2026-12-09): the eval's graph arm and resource section replace an ad-hoc memory script and are the reporter's gate for every #118 build. `graph.exclude_hubs` is documented, not changed.
 - Harness first (Phases 2–3) so each fix is proven identical when it lands, not only at the end.
 
