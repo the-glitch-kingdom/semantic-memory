@@ -232,7 +232,7 @@ describe("existing eval output is kept", () => {
   it("--json keeps every field the gate scripts and baseline read", () => {
     const out = json(join(dir, "ev-guard"), sets.plain);
     for (const k of ["cases", "setHash", "corpus", "stale", "settings", "arms"]) expect(out, k).toHaveProperty(k);
-    expect(Object.keys(out.arms)).toEqual(["search_hybrid", "search_semantic", "search_text", "grep"]);
+    expect(Object.keys(out.arms)).toEqual(["search_hybrid", "search_semantic", "search_text", "search_graph", "grep"]);
     const a = out.arms.search_hybrid.all;
     for (const k of ["tiers", "negativesFlagged", "answerableFlagged", "latencyMs", "cov", "dominance"]) expect(a, k).toHaveProperty(k);
     expect(a.tiers.all.at).toHaveProperty("1");

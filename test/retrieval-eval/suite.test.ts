@@ -44,7 +44,7 @@ describe("normalizeCase (#71)", () => {
 
 describe("formatSuite settings (#71)", () => {
   it("prints whether decay.code ran", () => {
-    const r = (decayCode: boolean) => formatSuite({ cases: 1, setHash: "s", corpus: { docs: 1, hash: "c" }, stale: [], settings: { granularity: "section", decay: true, decayCode }, arms: {} });
+    const r = (decayCode: boolean) => formatSuite({ cases: 1, setHash: "s", corpus: { docs: 1, hash: "c" }, stale: [], settings: { granularity: "section", decay: true, decayCode }, arms: {}, warnings: [], graph: { truth: { skipped: { generated: 0, excluded: 0, resultsExcluded: 0, hubs: 0, hubEdges: 0 }, nodes: 0, edges: 0 }, forward: { precision: 1, recall: 1 }, back: { precision: 1, recall: 1 }, lists: { forward: {}, back: {} }, paths: [], stats: { nodes: 0, edges: 0, orphans: 0 }, latencyMs: {} } });
     expect(r(false)).toContain("settings: granularity=section decay=on decay.code=off");
     expect(r(true)).toContain("decay.code=on");
   });
@@ -92,7 +92,7 @@ describe("eval CLI", () => {
     expect(Date.now() - t0).toBeLessThan(120_000); // #56 check 1
     expect(r.status).toBe(0);
     const out = JSON.parse(r.stdout);
-    expect(Object.keys(out.arms)).toEqual(["search_hybrid", "search_semantic", "search_text", "grep"]);
+    expect(Object.keys(out.arms)).toEqual(["search_hybrid", "search_semantic", "search_text", "search_graph", "grep"]);
     expect(out.stale.map((s: any) => s.id)).toEqual(["stale"]);
     expect(out.arms.search_hybrid.all.tiers.all.n).toBeGreaterThan(0);
     expect(out.arms.search_hybrid.all.latencyMs.p95).toBeGreaterThan(0);

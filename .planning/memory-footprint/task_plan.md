@@ -10,24 +10,24 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 ## Phases
 - [x] Phase 1: Plan and research (code checks in notes.md; verification comment posted on #118)
   - [x] commit the staged `.planning/plugin-mcp-server` archive deletion with this plan
-- [ ] Phase 2: `eval` measures the knowledge graph and resources (#119)
-  - [ ] graph arm (`src/core/retrieval-eval/`), through the same transport as the search arms (in-process and `--via mcp`, so it runs against an older release's server with `--server`):
-    - [ ] truth graph parsed from the files by its OWN small parser (not the indexer's): body markdown links and wikilinks (frontmatter excluded), resolved to live notes; skips archived, `path_class.exclude`d-from-graph and `generated: true` notes and `graph.exclude_hubs` (report how many were skipped and why)
-    - [ ] `forwardlinks`/`backlinks` (`types: ["link","wikilink"]`) on every live note: precision and recall vs the truth graph; per-note link lists stored in the baseline and must match exactly
-    - [ ] `graph_path` on N seeded connected pairs (seed + pair list frozen into `baseline.json`): found, every hop a real link, length equal to BFS on the truth graph; returned paths must match the baseline exactly
-    - [ ] `graph_statistics`: nodes, edges, orphans next to the truth counts (reported; a change is noted, not failed)
-    - [ ] `search_graph` @1/@3/@8: each eval question as `concept`, scored with the search arms' `facetRank` rule; gated with the search band
-    - [ ] entity cards: probes from the project's eval dir (one format: an `entities` list `{ name, path }` in the eval dir, or `tier: "entity"` questions, pick the one that leaves the search tier counts untouched); card present and its path exists; gate: must not drop. Remove the four hard-coded `IDENTIFIERS` (`suite.ts:65`); no list → the line is omitted, not reported as false
-    - [ ] p50/p95 per graph tool, like the search arms
-  - [ ] resource section (`--via mcp` only: the driver owns the server pid; Linux `/proc/<pid>/status`, elsewhere null): time to first answer, peak RSS during start-up (VmHWM), settled RSS after the run, CPU seconds, load average at start and end; opt-in `--cold` adds a cold reindex measurement (wall, peak RSS, CPU) since it can take minutes. Gated with a tolerance (default +20% RSS and time, a flag to change it); the report names the load average next to any time failure
-  - [ ] `baseline.json` gains `graph` and `resources`; `--check` fails on a graph or resource regression, passes on an unchanged build; an older `baseline.json` without them still checks the search counts (and says the graph/resource sections are missing)
-  - [ ] no `.git` at the project root (`src/core/code-graph.ts:329` returns null): the eval report and the CLI print a warning that entity cards and code grounding are off
-  - [ ] `graph.exclude_hubs` (`src/core/graph.ts:14`, default `**/INDEX.md`, `**/REGISTRY.md`) drops hand-written INDEX.md edges too. Default NOT changed (it would move graph results). `generated: true` docs are dropped from the graph regardless (`graph.ts:53`), so `exclude_hubs: []` already is the "generated hubs only" opt-in the reporter asked for: document that (Phase 12), no new keyword
-  - [ ] graph arm reports how many truth edges `exclude_hubs` removed (and how many notes it dropped), so the trade-off shows in the eval (#119 comment, request 3)
-  - [ ] same-name wikilink resolution (#119 comment): `pathLookup` (`graph.ts:66–72`) maps a basename to the last doc that has it, so `[[INDEX]]` between two `INDEX.md` files in different folders points at the wrong one (or at the source itself, and is dropped). Reproduce with a fixture first. If confirmed, fix (an ambiguous basename resolves to the closest path, or to no edge, never an arbitrary one), measure the graph change on the gate corpora, and name it in the CHANGELOG and the #119 release comment so the reporter re-records their graph baseline
-  - [ ] unit: truth-graph parser (links, wikilinks, frontmatter ignored, archived/generated skipped); `exclude_hubs` edge count; ambiguous-basename wikilink (if fixed); precision/recall math; seeded pairs deterministic; baseline round trip; old baseline without graph/resources
-  - [ ] acceptance on the plugin's own fixture: a planted link change and a removed entity card each make `--check` exit 1; a same-build rerun exits 0
-  - [ ] `npm test` green, commit
+- [x] Phase 2: `eval` measures the knowledge graph and resources (#119)
+  - [x] graph arm (`src/core/retrieval-eval/graph.ts`), through the same transport as the search arms (in-process and `--via mcp`, so it runs against an older release's server with `--server`):
+    - [x] truth graph parsed from the files by its OWN small parser (not the indexer's): body markdown links and wikilinks (frontmatter excluded), resolved to live notes; skips archived, `path_class.exclude`d-from-graph and `generated: true` notes and `graph.exclude_hubs` (report how many were skipped and why)
+    - [x] `forwardlinks`/`backlinks` (`types: ["link","wikilink"]`) on every live note: precision and recall vs the truth graph; per-note link lists stored in the baseline and must match exactly
+    - [x] `graph_path` on N seeded connected pairs (seed + pair list frozen into `baseline.json`): found, every hop a real link, length equal to BFS on the truth graph; returned paths must match the baseline exactly
+    - [x] `graph_statistics`: nodes, edges, orphans next to the truth counts (reported; a change is noted, not failed)
+    - [x] `search_graph` @1/@3/@8: each eval question as `concept`, scored with the search arms' `facetRank` rule; gated with the search band
+    - [x] entity cards: probes from the project's eval dir (one format: an `entities` list `{ name, path }` in the eval dir, or `tier: "entity"` questions, pick the one that leaves the search tier counts untouched); card present and its path exists; gate: must not drop. Remove the four hard-coded `IDENTIFIERS` (`suite.ts:65`); no list → the line is omitted, not reported as false
+    - [x] p50/p95 per graph tool, like the search arms
+  - [x] resource section (`--via mcp` only: the driver owns the server pid; Linux `/proc/<pid>/status`, elsewhere null): time to first answer, peak RSS during start-up (VmHWM), settled RSS after the run, CPU seconds, load average at start and end; opt-in `--cold` adds a cold reindex measurement (wall, peak RSS, CPU) since it can take minutes. Gated with a tolerance (default +20% RSS and time, a flag to change it); the report names the load average next to any time failure
+  - [x] `baseline.json` gains `graph` and `resources`; `--check` fails on a graph or resource regression, passes on an unchanged build; an older `baseline.json` without them still checks the search counts (and says the graph/resource sections are missing)
+  - [x] no `.git` at the project root (`src/core/code-graph.ts:329` returns null): the eval report and the CLI print a warning that entity cards and code grounding are off
+  - [x] `graph.exclude_hubs` (`src/core/graph.ts:14`, default `**/INDEX.md`, `**/REGISTRY.md`) drops hand-written INDEX.md edges too. Default NOT changed (it would move graph results). `generated: true` docs are dropped from the graph regardless (`graph.ts:53`), so `exclude_hubs: []` already is the "generated hubs only" opt-in the reporter asked for: document that (Phase 12), no new keyword
+  - [x] graph arm reports how many truth edges `exclude_hubs` removed (and how many notes it dropped), so the trade-off shows in the eval (#119 comment, request 3)
+  - [x] same-name wikilink resolution (#119 comment): `pathLookup` (`graph.ts:66–72`) maps a basename to the last doc that has it, so `[[INDEX]]` between two `INDEX.md` files in different folders points at the wrong one (or at the source itself, and is dropped). Reproduce with a fixture first. If confirmed, fix (an ambiguous basename resolves to the closest path, or to no edge, never an arbitrary one), measure the graph change on the gate corpora, and name it in the CHANGELOG and the #119 release comment so the reporter re-records their graph baseline
+  - [x] unit: truth-graph parser (links, wikilinks, frontmatter ignored, archived/generated skipped); `exclude_hubs` edge count; ambiguous-basename wikilink (if fixed); precision/recall math; seeded pairs deterministic; baseline round trip; old baseline without graph/resources
+  - [x] acceptance on the plugin's own fixture: a planted link change and a removed entity card each make `--check` exit 1; a same-build rerun exits 0
+  - [x] `npm test` green, commit
 - [ ] Phase 3: No-regression harness and 1.34.0 baselines, so every later phase is checked against 1.34.0
   - [ ] corpus: a frozen GIT checkout outside the repo with >= 10k chunks (no `.git` silently turns off entity cards and grounding: #118's corrected baseline); note its path and commit
   - [ ] a compare script (`scripts/compare-release.sh` or a `--probes-out` on eval, whichever is smaller): runs the held-out sets plus the two-source federation set through `eval --via mcp` on 1.34.0 (`--server`) and on the local build, same corpus, and diffs per question the top-k paths, order and scores (1e-6), `search_text` and `search_hybrid` snippets and `matchedChunk`, and the Phase 2 graph outputs (per-note forward/back links, `graph_path` paths, `search_graph` top-k, entity cards)
@@ -106,6 +106,11 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 8. Which int8 file: `quint8_avx2` runs on any x64 with AVX2; `qint8_avx512` may need AVX-512. Phase 7.
 
 ## Decisions Made
+- Phase 2, same-name wikilinks: CONFIRMED with a fixture (`test/unit/graph-links.test.ts`, "same-name wikilinks (#119)"): with `[[INDEX]]` in `a/note.md` and an `INDEX.md` in a, b and c, `pathLookup` last-wins linked it to `c/INDEX.md`. Fixed in `GraphBuilder` (`lookup`): a bare name resolves to the candidate sharing the most leading folders with the source; a tie, or the source itself being closest, gives no edge; live notes still beat archived copies; `dir/name` forms resolve by path as before. Also applies to `related_docs` and `cites` (same lookup). Graph change on the gate corpora: none (this repo's `.documentation`: 384 forward edges, identical; `test/fixtures/docs-vault` with archive handling: identical). Name it in the CHANGELOG and the #119 release comment so the reporter re-records.
+- Phase 2, entity probes: a separate `entities.json` (`[{ name, path? }]`) in the eval dir, not `tier: "entity"` questions (those would change the search tier counts). `path` given: the card's path must equal it, and a probe whose path is not in the repo is skipped with a warning; no file: no entity line.
+- Phase 2, `graph_path` pairs: 30 seeded (seed 119) connected pairs, queried with `types: ["link","wikilink"]`, frozen into `baseline.json`; `--check` re-runs those. A frozen pair no longer connected in the files is "stale" and not a failure.
+- Phase 2, check rules: per-note forward/back lists must equal the baseline (a doc edit that changes links also fails, and the corpus-changed warning shows); `graph_statistics` changes are noted only; entity cards must not drop; `search_graph` rides the search band as an arm. Resources: `--tolerance` (default 0.2) on firstAnswerMs, peakMb (VmHWM at the end), settledMb (VmRSS at the end), cold wall and peak, each with an absolute noise floor (500 ms, 20 MB, 2 s cold); CPU seconds and start-up peak are reported, not gated.
+- Phase 2, resources: the real server pid is the largest-VmHWM process in the transport pid's descendant tree (a launcher shim is tolerated). `--cold` reindexes a COPY of the notes folder (never the user's index), so the repo's code graph is not in that number.
 - Split (user, 2026-12-09): 1.35.0 = fixes 1–3, lazy model load, int8 opt-in, fix 6, the 1.34.0 top-3 gate step; 1.36.0 = shared server (fix 4); Rust out of scope until 1.35.0 is measured.
 - `onnxruntime-web` stays: WASM fallback, and a dependency of `@huggingface/transformers` anyway.
 - int8 is opt-in only (reporter's requirement); default stays fp32 with 1.34.0's keys.
@@ -117,10 +122,11 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - Harness first (Phases 2–3) so each fix is proven identical when it lands, not only at the end.
 
 ## Errors Encountered
-- (none yet)
+- Phase 2: `search_graph` joins `arms` (so `Object.keys(arms)` gains it; suite.test and operating-targets.test updated). It has no score, so negatives are not run on it.
+- Phase 2: the default `results.exclude` already hides `**/INDEX.md` and `**/REGISTRY.md` from forwardlinks/backlinks output (`ctx.filterPathClass`), so `exclude_hubs: []` alone does not surface hand-written INDEX.md links unless `results.exclude` is also relaxed. The truth graph follows the server (results-excluded notes are not live); the report counts them separately. To confirm against the reporter's numbers in Phase 11 / the #119 comment.
 
 ## Status
-**Phase 1 complete.** Next: Phase 2 (#119 eval graph arm and resources).
+**Phases 1-2 complete.** Next: Phase 3 (no-regression harness and 1.34.0 baselines).
 
 ---
 

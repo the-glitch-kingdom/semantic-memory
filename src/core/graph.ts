@@ -62,15 +62,34 @@ export class GraphBuilder {
       });
     }
 
-    const pathLookup = new Map<string, string>();
-    // live docs last, so they win a name shared with an archived copy
+    // A name shared by several notes resolves to the one closest to the source (most leading folders in common); a tie is no edge, never an arbitrary one (#119)
+    const byPath = new Map<string, string>();
+    const byName = new Map<string, { live: string[]; archived: string[] }>();
     const archived = this.opts.isArchived ?? (() => false);
-    for (const doc of [...documents.filter((d) => archived(d.path)), ...documents.filter((d) => !archived(d.path))]) {
+    for (const doc of documents) {
       const nameNoExt = doc.path.replace(/\.md$/, "");
-      const basename = nameNoExt.split("/").pop()!;
-      pathLookup.set(basename.toLowerCase(), doc.path);
-      pathLookup.set(nameNoExt.toLowerCase(), doc.path);
+      byPath.set(nameNoExt.toLowerCase(), doc.path);
+      const name = nameNoExt.split("/").pop()!.toLowerCase();
+      if (!byName.has(name)) byName.set(name, { live: [], archived: [] });
+      byName.get(name)![archived(doc.path) ? "archived" : "live"].push(doc.path);
     }
+    const shared = (a: string, b: string) => {
+      const [x, y] = [a.split("/").slice(0, -1), b.split("/").slice(0, -1)];
+      let n = 0;
+      while (n < x.length && x[n] === y[n]) n++;
+      return n;
+    };
+    const lookup = (name: string, from: string): string | undefined => {
+      const key = name.toLowerCase();
+      if (key.includes("/")) return byPath.get(key);
+      const e = byName.get(key);
+      // live notes beat an archived copy of the same name
+      const found = e && (e.live.length ? e.live : e.archived);
+      if (!found?.length) return undefined;
+      const best = Math.max(...found.map((p) => shared(from, p)));
+      const closest = found.filter((p) => shared(from, p) === best);
+      return closest.length === 1 ? closest[0] : undefined;
+    };
 
     // Add markdown-link edges (weight 1.0); targets are already vault-relative paths
     for (const doc of documents) {
@@ -84,7 +103,7 @@ export class GraphBuilder {
     // Add wikilink edges (weight 1.0)
     for (const doc of documents) {
       for (const link of doc.wikilinks) {
-        const target = pathLookup.get(link.toLowerCase());
+        const target = lookup(link, doc.path);
         if (target && target !== doc.path && !this.graph.hasEdge(doc.path, target)) {
           this.graph.addEdge(doc.path, target, { type: "wikilink", weight: 1.0 });
         }
@@ -99,7 +118,7 @@ export class GraphBuilder {
         // Try full normalized path first, then basename — same strategy as wikilinks
         const normalized = ref.replace(/\.md$/, "").toLowerCase();
         const base = normalized.split("/").pop()!;
-        const target = pathLookup.get(normalized) ?? pathLookup.get(base);
+        const target = lookup(normalized, doc.path) ?? lookup(base, doc.path);
         if (target && target !== doc.path && !this.graph.hasEdge(doc.path, target)) {
           this.graph.addEdge(doc.path, target, { type: "related", weight: 1.0 });
         }
@@ -109,7 +128,7 @@ export class GraphBuilder {
     // cites: playbook -> the fact ids its symptoms cite (a fact id is the file's basename)
     for (const doc of documents) {
       for (const id of doc.cites ?? []) {
-        const target = pathLookup.get(id.replace(/\.md$/, "").split("/").pop()!.toLowerCase());
+        const target = lookup(id.replace(/\.md$/, "").split("/").pop()!, doc.path);
         if (target && target !== doc.path && !this.graph.hasEdge(doc.path, target)) {
           this.graph.addEdge(doc.path, target, { type: "cites", weight: 1.0 });
         }
