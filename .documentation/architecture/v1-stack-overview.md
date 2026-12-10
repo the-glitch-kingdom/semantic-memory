@@ -170,7 +170,7 @@ Shipped since this overview was first written (no longer deferred):
 ┌────────────────────────────────────────────────────────────────────────┐
 │  <vault>/.semantic-sidekick-index/ (kept at this name for v1.x compat) │
 │   • meta.json, hnsw.bin, hnsw-meta.json (vector index)                 │
-│   • embeddings.json (~MB to MBs)                                       │
+│   • embeddings.bin (~MB to MBs)                                        │
 │   • graph.json (knowledge graph)                                       │
 │   • docs.cache.json (parsed-frontmatter cache)                         │
 └────────────────────────────────────────────────────────────────────────┘

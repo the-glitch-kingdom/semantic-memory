@@ -59,8 +59,9 @@ Lives inside the vault: `<vault>/.semantic-sidekick-index/`. Created on first `r
 |---|---|---|---|
 | `meta.json` | Index metadata: model name, dimensions, totalChunks, indexedAt timestamp, and (v1.9.1) `bm25SelfTop`, the per-index BM25 abstention threshold base. Used for freshness checks at startup. | `src/mcp/context.ts:208` (atomic write at end of `fullIndex()`) | Yes — rebuilds on next reindex |
 | `hnsw.bin` | Binary hnswlib graph — the actual approximate-nearest-neighbor index | `src/core/vector.ts:73` | Yes — rebuilds |
-| `hnsw-meta.json` | Per-chunk metadata sidecar for hnsw.bin: maps each vector ID back to `(docPath, chunkIndex, text)` | `src/core/vector.ts:75` | Yes — rebuilds |
-| `embeddings.json` | Raw float32 embeddings keyed by `<docPath>:<chunkIndex>`. Lets `reindex` resume from a partial state without re-embedding chunks that haven't changed. **Largest file by far.** | `src/core/embedder.ts:476` | Yes — rebuilds (slow: full re-embed) |
+| `hnsw-meta.json` | Per-chunk metadata sidecar for hnsw.bin: maps each vector ID back to `(docPath, chunkIndex, text)`. The file still carries `text` (so a 1.34.0 `search` can read the folder); since v1.35 the running server does not keep it in memory but reads it from the documents. Dropping it from the file needs a schema bump (1.36.0) | `src/core/vector.ts:75` | Yes — rebuilds |
+| `embeddings.bin` (v1.35) | Raw float32 embeddings keyed by a hash of the model and chunk text, in one file: u32 header length, JSON header `{keys, dims}`, padding, one float32 body. Lets `reindex` resume from a partial state without re-embedding chunks that haven't changed. **Largest file by far.** Written by temp file and rename; read with one `readFile`. | `src/core/embedder.ts` (`saveEmbeddings`, `loadEmbeddings`) | Yes — rebuilds (slow: full re-embed) |
+| `embeddings.json` (before v1.35) | The same vectors as JSON (`<docPath>:<chunkIndex>` before v1.9, hashed keys since). Read once when there is no `embeddings.bin`, then left in place and **never updated**: it goes stale. 1.34.0 sessions sharing the folder still read it and re-embed chunks added after the migration. Removed in 1.36.0 or later. | `src/core/embedder.ts` | Yes |
 | `graph.json` | Knowledge graph: nodes (notes), edges (wikilinks, related_docs, tag-based links). Used by `search_graph`, `search_hybrid`, `backlinks`, `forwardlinks`, `graph_path`, `graph_statistics`. | `src/core/graph.ts:197` | Yes — rebuilds |
 | `docs.cache.json` | Verbatim JSON dump of the last `indexAll()` result. The vault-context.js hook reads this to avoid re-parsing every note on every UserPromptSubmit (the 9× speedup). | `src/core/indexer.ts:58` | Yes — rebuilds (fast) |
 
@@ -75,14 +76,15 @@ Each federation source gets its own index under `<vault>/.semantic-sidekick-inde
   meta.json                   ~ 200 B
   hnsw.bin                    ~ 4–15 MB     (depends on chunk count + ef_construction)
   hnsw-meta.json              ~ 1–3 MB
-  embeddings.json             ~ 30–50 MB    (dominant — float32 × 384 dims × N chunks)
+  embeddings.bin              ~ 15–30 MB    (dominant — float32 × 384 dims × N chunks, no JSON overhead)
+  embeddings.json             stale copy of a 1.34.0 index only (about twice the .bin)
   graph.json                  ~ 100–500 KB
   docs.cache.json             ~ 5–15 MB
                               ─────────────
   Total                       ~ 40–80 MB
 ```
 
-`embeddings.json` dominates. If you're tight on disk, this is the file to watch. The model dimension (384 for `all-MiniLM-L6-v2`) and total chunk count are the levers.
+`embeddings.bin` dominates (and `embeddings.json` while a migrated folder still has it: delete it once no 1.34.0 server uses the folder). If you're tight on disk, these are the files to watch. The model dimension (384 for `all-MiniLM-L6-v2`) and total chunk count are the levers.
 
 ### Freshness: pull-based reconcile (v1.9.0+)
 
@@ -90,7 +92,7 @@ Nothing watches the tree. Before a search (at most once per 2 s, `reconcileThrot
 
 **Code graph (v1.16).** `graph.json` also holds `code:` and `symbol:` nodes, and `docs.cache.json` holds each doc's `codeRefs` and `grounding` (schema 8, a re-parse only). The optional `.hewtd/graph.json` is read, never written; see [code-graph.md](./code-graph.md).
 
-**Index files and commit.** `hnsw.bin`, `hnsw-meta.json`, `graph.json`, `docs.cache.json` and `manifest.json` must come from one commit. `meta.json` records `schemaVersion` (the parser), `chunker`, the ignore-glob hash, a `generation` counter and the size and mtime of each commit file, and is written last, so it is the commit marker. Each file is written to a temp name and renamed. A reader that finds files not matching `meta.json` (a crash or a second process mid-save) treats the index as unusable for that part and rebuilds only what it must. `embeddings.json` is exempt: it is keyed by chunk text, so any version is valid. **Chunk size (v1.22, schema 11).** Body chunks are at most 1000 characters (about 256 tokens, MiniLM's trained window; characters stand in for tokens) with one sentence of overlap, each keeping its section. Upgrading re-embeds once. Bumping `INDEX_SCHEMA_VERSION` re-parses everything and re-embeds nothing whose chunk text is unchanged. **Upgrade (v1.9.1):** an index with an older schema, including v1.7.2/v1.8 ones with no manifest, is served with `_meta.stale: true` while the first reconcile rebuilds. Old positional `path:chunkIndex` vectors in `embeddings.json` are re-keyed to `sha256(model \0 text)` through the text in `hnsw-meta.json`; only chunks whose text changed are re-embedded. `meta.ignoreGlobs` hashes the ignore list plus the effective `path_class.exclude`, so editing the exclude list re-parses once.
+**Index files and commit.** `hnsw.bin`, `hnsw-meta.json`, `graph.json`, `docs.cache.json` and `manifest.json` must come from one commit. `meta.json` records `schemaVersion` (the parser), `chunker`, the ignore-glob hash, a `generation` counter and the size and mtime of each commit file, and is written last, so it is the commit marker. Each file is written to a temp name and renamed. A reader that finds files not matching `meta.json` (a crash or a second process mid-save) treats the index as unusable for that part and rebuilds only what it must. `embeddings.bin` (and the legacy `embeddings.json`) is exempt: it is keyed by chunk text, so any version is valid. **Chunk size (v1.22, schema 11).** Body chunks are at most 1000 characters (about 256 tokens, MiniLM's trained window; characters stand in for tokens) with one sentence of overlap, each keeping its section. Upgrading re-embeds once. Bumping `INDEX_SCHEMA_VERSION` re-parses everything and re-embeds nothing whose chunk text is unchanged. **Upgrade (v1.9.1):** an index with an older schema, including v1.7.2/v1.8 ones with no manifest, is served with `_meta.stale: true` while the first reconcile rebuilds. Old positional `path:chunkIndex` vectors in `embeddings.json` are re-keyed to `sha256(model \0 text)` through the text in `hnsw-meta.json`; only chunks whose text changed are re-embedded. `meta.ignoreGlobs` hashes the ignore list plus the effective `path_class.exclude`, so editing the exclude list re-parses once.
 
 **State-dir files.** The selection log (`selection.jsonl`) of a `--read-only` server is written to `.semantic-sidekick-index/` (`ctx.telemetryDir`), never into the notes tree; usage boost reads the legacy `.claude/.semantic-memory/` location first, then this one. **Self-ignoring (v1.33, #110):** the index folder writes its own `.gitignore` containing `*` on first use (flag `wx`: an existing file is never overwritten, a failed write is ignored), so a docs tree under git never shows it as untracked. An older index folder gains the file on the next start. The healthcheck `docs_server_writes` warns about a docs-tree server without `--read-only` and about a legacy tracked `<notes>/.claude/.semantic-memory/selection.jsonl`; it deletes nothing.
 
@@ -102,11 +104,11 @@ Pre-1.9 behaviour (chokidar watcher, chunk-count staleness check, full reindex o
 
 ### Resume-on-crash semantics
 
-`embeddings.json` is saved every 100 chunks during `fullIndex()` (`src/mcp/context.ts:181`). If a reindex is interrupted, the next `fullIndex()` reads `embeddings.json`, picks up where it left off, and only embeds chunks that don't yet have entries. This means:
+`embeddings.bin` is saved every 100 chunks during `fullIndex()` (`src/mcp/context.ts:181`). If a reindex is interrupted, the next `fullIndex()` reads `embeddings.bin`, picks up where it left off, and only embeds chunks that don't yet have entries. This means:
 
 - Killing a reindex mid-run is safe — no corrupted state, just resume work
 - A long initial reindex on a large vault can be paused / restarted across sessions
-- If you've never seen a complete reindex, `embeddings.json` may already have most of the work — keep it
+- If you've never seen a complete reindex, `embeddings.bin` may already have most of the work — keep it
 
 ### v2.0 migration
 
@@ -296,7 +298,7 @@ du -sh <vault>/.semantic-sidekick-index/ <project>/.claude/.semantic-memory/
 du -sh <vault> --exclude=.semantic-sidekick-index/
 ```
 
-Index size should be ~0.5× to 2× the vault size for a typical markdown vault. If it's 10× the vault, you have an unusually high embedding-to-text ratio (e.g. very short notes) and `embeddings.json` is the culprit.
+Index size should be ~0.5× to 2× the vault size for a typical markdown vault. If it's 10× the vault, you have an unusually high embedding-to-text ratio (e.g. very short notes) and `embeddings.bin` is the culprit.
 
 ## See also
 
@@ -304,3 +306,12 @@ Index size should be ~0.5× to 2× the vault size for a typical markdown vault. 
 - [mcp-internals.md](./mcp-internals.md) — how the indexer state is exposed to tools
 - [state-migration.md](../operational/state-migration.md) — operational guide for v1.2 state migration
 - [drift-detection.md](../operational/drift-detection.md) — `/healthcheck` checks index freshness
+
+### Vector file migration and memory (v1.35, #118)
+
+- **Migration.** With no `embeddings.bin`, the 1.34.0 `embeddings.json` is read as before and left untouched. The first reconcile that has something to save writes `embeddings.bin` (one temp file, one rename); an unchanged warm start writes nothing. A `locked` federation source never migrates (frozen folders write nothing). `readOnly` sources and `--read-only` servers still reconcile and save, because those flags only affect telemetry and citations.
+- **Not kept resident.** The vector map is dropped after each save and reloaded on the next change; a warm start with no changes never loads it. A damaged or truncated `.bin` is logged and the chunks are re-embedded; it does not crash the server.
+- **Chunk text.** Search reads each chunk's text (snippet, `matchedChunk`) from the parsed documents instead of a second in-memory copy (`VectorIndex.useDocs`). `hnsw-meta.json` still stores it.
+- **Lazy model.** When the model's two config files are cached, the model loads on the first embed (a query, or a reconcile with chunks to embed), not at warm start. Dimensions come from the loaded index; `get_stats` reports runtime `unknown` until then. Without cached configs the server initialises eagerly, as before.
+- **int8 (opt-in).** `serve --int8` or `embedding.int8: true` uses `model_quint8_avx2.onnx` (x64) or `model_qint8_arm64.onnx` (arm64), MiniLM only. Vector keys get a `\0int8` suffix, `meta.json` records `int8: true`, and a mismatch reindexes. Do not share an int8 folder with a 1.34.0 server: it ignores the field and would query int8 vectors with fp32 queries.
+- **Measured.** A one-shot GC after the warm load or rebuild (`settleHeap` in `src/mcp/context.ts`, waits for the code-graph load) makes settled RSS about 1,145 MB on a 25k-chunk corpus, 450 MB under an un-collected 1.34.0 (1,600 MB) and level with a 1.34.0 whose V8 collected the garbage itself (859 MB in one run). The start-up peak is unchanged (about 1,515 MB); the cold reindex peak is about 19% lower (2,418 to 1,964 MB). The exact-search second copy of the vectors stays: reading hnswlib's own points (`searchKnn` at ef = node count) is not exact on real corpora.

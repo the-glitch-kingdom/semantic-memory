@@ -119,8 +119,8 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
   const metaPath = join(indexPath, "meta.json");
   if (existsSync(metaPath)) {
     try {
-      const meta = JSON.parse(await readFile(metaPath, "utf-8")) as { model?: string; pooling?: string; queryPrompt?: string };
-      if (meta.model && (meta.model !== embedder.getModel() || (meta.pooling ?? "mean") !== embedder.getPooling() || (meta.queryPrompt ?? "") !== embedder.getQueryPrompt())) {
+      const meta = JSON.parse(await readFile(metaPath, "utf-8")) as { model?: string; pooling?: string; queryPrompt?: string; int8?: boolean };
+      if (meta.model && (meta.model !== embedder.getModel() || Boolean(meta.int8) !== embedder.isInt8() || (meta.pooling ?? "mean") !== embedder.getPooling() || (meta.queryPrompt ?? "") !== embedder.getQueryPrompt())) {
         throw new Error(`model mismatch (cached=${meta.model}/${meta.pooling ?? "mean"}, current=${embedder.getModel()}/${embedder.getPooling()}) — run --reindex`);
       }
     } catch (e) {
@@ -129,6 +129,8 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
   }
 
   const vectorIndex = new VectorIndex(embedder.getDimensions(), fields.meta_weight);
+  const docByPath = new Map(docs.map((d) => [d.path, d]));
+  vectorIndex.useDocs((p) => docByPath.get(p));
   const loaded = await vectorIndex.load(indexPath);
   if (!loaded) {
     throw new Error(`could not load vector index at ${indexPath} — run --reindex`);
@@ -137,7 +139,6 @@ export async function openSearch(notes: string, opts: { textOnly?: boolean; gran
   const graph = new GraphBuilder();
   await graph.load(indexPath);
 
-  const docByPath = new Map(docs.map((d) => [d.path, d]));
   const pathClass = loadPathClassConfig(notesPath);
   const bm25 = new Bm25Index();
   for (const d of docs) bm25.addDoc(d.path, d.chunks, bm25Fields(d), isSearchableDoc(d, pathClass), inCorpusStats(d.path, pathClass));

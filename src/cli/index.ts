@@ -638,6 +638,19 @@ program
   });
 
 program
+  .command("models")
+  .description("List the cached embedding models other than the configured one; --delete removes them (dry run by default)")
+  .option("--model <name>", "The configured model, never removed (default: all-MiniLM-L6-v2; pass the one you serve with --model or embedding.model)")
+  .option("--delete", "Remove the listed models")
+  .action(async (opts) => {
+    const { CACHE_DIR, DEFAULT_MODEL } = await import("../core/embedder.js");
+    const { pruneModels } = await import("../core/model-cache.js");
+    const rows = await pruneModels(CACHE_DIR, opts.model ?? DEFAULT_MODEL, !!opts.delete);
+    for (const r of rows) console.log(`${opts.delete ? "removed" : "would remove"} ${r.name} (${(r.bytes / 1e6).toFixed(0)} MB)`);
+    if (!rows.length) console.log("no other cached models");
+  });
+
+program
   .command("serve", { isDefault: true })
   .description("Start the MCP server (default command)")
   .requiredOption("--notes <path>", "Markdown notes folder (required), e.g. .documentation")
@@ -652,6 +665,7 @@ program
   .option("--workers <n>", "Number of worker threads for parallel embedding", parseInt)
   .option("--batch-size <n>", "Texts per ONNX forward pass (default: 8)", parseInt)
   .option("--no-quantized", "Use full-precision model instead of quantized (slower, slightly higher quality)")
+  .option("--int8", "Use the int8 MiniLM model: ~65 MB less memory, slightly different vectors (own index, re-embeds when switched). Also embedding.int8 in vault.schema.yml")
   .option("--no-watch", "Deprecated no-op: nothing watches the tree any more, the index is reconciled on demand")
   .action(async (opts) => {
     if (opts.pooling && opts.pooling !== "cls" && opts.pooling !== "mean") {
@@ -690,6 +704,7 @@ program
         workers: opts.workers,
         batchSize: opts.batchSize,
         quantized: opts.quantized,
+        int8: opts.int8,
         pooling: opts.pooling,
         queryPrompt: opts.queryPrompt,
         onProgress: (embedded, total) => {
@@ -712,6 +727,7 @@ program
       workers: opts.workers,
       batchSize: opts.batchSize,
       quantized: opts.quantized,
+      int8: opts.int8,
       pooling: opts.pooling,
       queryPrompt: opts.queryPrompt,
       readOnly: opts.readOnly,

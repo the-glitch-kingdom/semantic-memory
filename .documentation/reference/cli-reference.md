@@ -44,6 +44,7 @@ Binary: `node node_modules/@theglitchking/semantic-memory/bin/semantic-memory` (
 | `skill-eval <action>` (v1.7+) | Measurement | Trigger, task and description-tuning evals for one skill |
 | `gaps` (v1.15+) | Measurement | Report searches that ended in no doc; `--json` is hewtd's `gaps.v1` |
 | `usage-set` (v1.15+) | Measurement | Write `eval/usage.jsonl` from searches that ended in a used doc |
+| `models` (v1.35+) | Maintenance | List cached embedding models other than the configured one; `--delete` removes them |
 | `eval`, `eval generate` (v1.13+) | Measurement | Measure retrieval on your vault; generate blind questions. v1.31+: `eval init`, `--no-oracle`, `--gaps-out`, Targets table and diagnosis |
 | `update` / `policy` | Plugin runtime | Inherited from `@theglitchking/claude-plugin-runtime` |
 
@@ -56,7 +57,7 @@ All subcommands accept `--help`.
 ```bash
 semantic-memory --notes <path> [--reindex] [--stats] [--wait-for-ready] [--read-only]
                                [--model <name>] [--workers <n>] [--batch-size <n>]
-                               [--no-quantized] [--no-watch (deprecated)]
+                               [--no-quantized] [--int8] [--no-watch (deprecated)]
 ```
 
 - `--reindex` — force full reindex and exit. Ends with a `not searchable: N (generated 1, path_class.exclude 2, results.exclude 0)` line when search can never return some docs (v1.33, #106); no line when every doc is searchable.
@@ -64,6 +65,7 @@ semantic-memory --notes <path> [--reindex] [--stats] [--wait-for-ready] [--read-
 - `--wait-for-ready` — block until index fully built (default: lazy; search tools return "Indexing in progress" until ready).
 - `--read-only` — suppress write tools. Read-only mode exposes 20 tools (search × 4, read × 3, get_frontmatter, `log_query`, lint × 5, graph × 4, system × 2). `verify_note`, `manage_lexicon`, `manage_dossier`, `manage_profile` and, since v1.6.1, `log_event` are write-gated (21 before 1.6.1). Write-mode exposes 44 (v1.5+; was 42 in v1.4, 41 in v1.3, 40 in v1.2).
 - `--model <name>` — override the embedding model (default: `all-MiniLM-L6-v2`). Switching models invalidates the existing index — startup detects mismatch and forces a reindex.
+- `--int8` (v1.35) — use the int8 MiniLM (smaller, own vector keys, reindexes when switched). Also `embedding.int8` in `vault.schema.yml`. See [configuration-reference](./configuration-reference.md).
 - `--no-watch` — deprecated no-op since v1.9.0 (nothing watches the tree; the index reconciles on demand). Accepted until v2.0.0.
 - `--workers <n>` — number of worker threads for parallel embedding.
 - `--batch-size <n>` — batch size for embedding requests.
@@ -476,16 +478,26 @@ Building the inputs from real failures: [failure-lookup-guide.md](../operational
 ## `eval` (v1.13+) — measure retrieval on your vault
 
 ```bash
-semantic-memory eval --notes <dir> [--set <files...>] [--dir <evaldir>] [--baseline | --check [--band 1]] [--json]
+semantic-memory eval --notes <dir> [--set <files...>] [--dir <evaldir>] [--baseline | --check [--band 1]] [--via mcp [--cold] [--tolerance 0.2]] [--json]
 semantic-memory eval generate --notes <dir> [--docs 20] [--model <name>] [--dir <evaldir>]
 ```
 
 - `--set` — JSONL question sets; default every `*.jsonl` in the eval dir (`<project>/.claude/.semantic-memory/eval/`, gitignored; `--dir` overrides).
 - `--baseline` — write `baseline.json` (floors) in the eval dir. `--check` — exit 1 when answered @1/@3/@8 or negatives flagged drop by more than `--band` questions. The two cannot be combined.
+- `--cold` (v1.35, with `--via mcp`) — also reindex a copy of the notes folder and report wall time and peak RSS (can take minutes; never touches your index). `--tolerance <fraction>` (default 0.2) — growth `--check` allows in first answer, peak and settled RSS and cold wall/peak before it fails, plus an absolute noise floor (500 ms, 20 MB, 2 s cold). Resource sampling reads Linux `/proc`; elsewhere it is skipped.
+- `--baseline`/`--check` also cover the knowledge graph (v1.35, #119): per-note forwardlinks/backlinks, seeded `graph_path` pairs, `graph_statistics`, entity cards. See the [retrieval eval guide](../operational/retrieval-eval-guide.md#graph-arm-resources-and-entity-probes-v135).
 - `--json` — print the report as JSON. Exit 1 also when there is no index or no baseline.
 - `generate` — blind questions from sampled docs via the host `claude`, validated, written to `generated.jsonl`; exit 1 when none were kept.
 
 Never re-embeds the index or writes search logs. Notes changed since the last index are indexed first, as on a server start. Guide: [retrieval eval guide](../operational/retrieval-eval-guide.md).
+
+## `models` (v1.35+) — cached embedding models
+
+```bash
+semantic-memory models [--model <name>] [--delete]
+```
+
+Lists the models cached under `~/.semantic-sidekick/models/` other than the configured one (`--model`, default `all-MiniLM-L6-v2`; a model set only in `vault.schema.yml` is not seen, so pass it). A dry run unless `--delete`. Removes a model's tokenizer folder with it. Dead `model.onnx.<pid>.<ts>.tmp` partial downloads are swept automatically before any model download.
 
 ## `gaps` (v1.15+) — searches that found nothing
 

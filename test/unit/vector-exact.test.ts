@@ -28,6 +28,13 @@ describe("VectorIndex exact search", () => {
     expect(b.search(vec(1), 3).map((r) => r.path)).toEqual(["a.md", "b.md", "c.md"]);
   });
 
+  it("settles a tie at the cut by path, not by HNSW order", () => {
+    const names = ["e", "c", "a", "d", "b"];
+    const v = new VectorIndex(8);
+    v.build(names.map(() => vec(1)).concat([vec(2)]), names.map((n, i) => chunk(i, `${n}.md`)).concat([chunk(9, "z.md")]));
+    expect(v.search(vec(1), 2).map((r) => r.path)).toEqual(["a.md", "b.md"]);
+  });
+
   it("takes the k nearest chunks, as HNSW does, not k docs", () => {
     // two chunks of a.md are nearest; at k=2 b.md must not come in, or the pool fusion sees is wider than with HNSW
     const at = (...xs: number[]) => Float32Array.from({ length: 8 }, (_, i) => xs[i] ?? 0);

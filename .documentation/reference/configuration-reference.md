@@ -65,7 +65,7 @@ Per-vault schema override. If absent, the default from `src/core/schema-default.
 Path retains legacy name through all of v1.x per the v1.0 storage promise. v2.0 will move to `.claude/.semantic-memory/index/`.
 
 - `hnsw.bin`, `hnsw-meta.json` — HNSW vector index.
-- `embeddings.json` — per-chunk vectors, keyed by a hash of the chunk text (v1.9.0; was `<path>:<chunkIndex>`).
+- `embeddings.bin` — per-chunk float32 vectors, keyed by a hash of the chunk text (v1.35; `embeddings.json` before, kept as a stale copy for 1.34.0 sessions, see [indices-and-storage](../architecture/indices-and-storage.md#vector-file-migration-and-memory-v135-118)).
 - `graph.json` — built graph.
 - `meta.json` — commit marker, written last: `schemaVersion`, `chunker`, ignore-glob hash, `generation`, model, dimensions, totalChunks, indexedAt, and size+mtime of each commit file.
 - `manifest.json` (v1.9.0) — per file: mtime, size, inode, content hash; what the reconcile diffs against.
@@ -385,11 +385,14 @@ Overrides for what the embedding model declares in its own `1_Pooling/config.jso
 embedding:
   pooling: cls            # mean | cls
   query_prompt: "Represent this sentence for searching relevant passages: "
+  int8: false             # true | false (v1.35, MiniLM only)
 ```
 
 - **`pooling`** — how token vectors become one vector. A CLS model (bge, arctic) mean-pooled quietly retrieves worse.
 - **`query_prompt`** — text put in front of every query (never a document). `serve --pooling` and `--query-prompt` override the schema; the schema overrides the model config.
 - The index records both. Changing either, or the model, forces a reindex on the next start (a prompt-only change keeps the document vectors). A CLI `search` against an index built with other settings refuses with a mismatch.
+- **`int8`** (v1.35, #118) — opt-in. Uses the int8 MiniLM (`model_quint8_avx2.onnx` on x64, `model_qint8_arm64.onnx` on arm64; about 23 MB against 90 MB, roughly 65 MB less memory) with slightly different vectors. `serve --int8` overrides the schema. It has its own vector keys and `meta.json` records `int8: true`, so switching reindexes and int8 and fp32 vectors are never mixed. It is separate from `--no-quantized` (commander makes that default true, which MiniLM answers with a 404 and an fp32 fallback). MiniLM only: any other model fails at init. Do not share an int8 folder with a 1.34.0 server. On this repo's `.documentation` (held-out, 37 questions) int8 matched fp32 within a question or two at @1/@3/@8.
+- Since v1.35 the model loads on the first embed when its config files are cached, so `get_stats` shows runtime `unknown` until the first query.
 - Offline with the model's config files not cached, pooling falls back to mean with no prompt and the next online start reindexes. `nomic-embed-text-v1.5` also needs a document prefix, which is not configurable; it is not supported.
 
 ### `telemetry` (vault.schema.yml) — 🆕 v1.3.1+
@@ -446,6 +449,8 @@ graph:
 ```
 
 Generated hub files link to every note and made every note a neighbour of every other, so matching files are left out of the graph (not nodes, so not traversed, ranked by degree or counted). Read at server start: restart after changing it.
+
+**Keeping hand-written index pages (v1.35, #119).** `exclude_hubs: []` keeps hand-written `INDEX.md`/`REGISTRY.md` links in the graph. Notes with `generated: true` are never graph nodes whatever this says, so the generated hubs stay out. The default `results.exclude` (below) also hides those files from `forwardlinks` and `backlinks` output, so relax both to see them; restart, then re-record the eval baseline. The eval's graph arm prints how many edges `exclude_hubs` removed. A bare `[[name]]` shared by notes in several folders resolves to the one sharing the most leading folders with the source (a tie gives no edge); write `[[dir/name]]` to be explicit.
 
 ### `results` (vault.schema.yml) — 🆕 v1.9.1
 

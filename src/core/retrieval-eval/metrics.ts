@@ -215,7 +215,7 @@ export function facetCoverage(facets: string[], paths: string[], textOf: (p: str
   return facets.filter((f) => live.some((p) => new RegExp(f, "i").test(textOf(p)))).length / facets.length;
 }
 
-const percentile = (xs: number[], p: number) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))] : 0);
+export const percentile = (xs: number[], p: number) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))] : 0);
 
 export async function runFacetEval(cases: FacetCase[], arm: ArmFn, textOf: (p: string) => string): Promise<ArmMetrics> {
   const maxK = Math.max(...FACET_KS);

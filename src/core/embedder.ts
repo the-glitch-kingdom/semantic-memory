@@ -8,10 +8,11 @@ import { pipeline as streamPipeline } from "node:stream/promises";
 import { Worker } from "node:worker_threads";
 import { MODEL_CONFIG_FILES, poolAndNormalizeMany, resolveEmbedSettings, type EmbedSettings } from "./pooling.js";
 import { fileURLToPath } from "node:url";
+import { sweepTmp } from "./model-cache.js";
 
 // MiniLM-L6-v2 is the default: ~3 min to index 2,853 chunks on CPU vs ~16 min for nomic.
 // nomic-embed-text-v1.5 gives higher quality embeddings but is much slower on CPU.
-const DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2";
+export const DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2";
 export const CACHE_DIR = join(homedir(), ".semantic-sidekick", "models");
 // Default to 1 worker (serial). Worker threads only help on memory-rich machines
 // (each worker loads its own ONNX session). On typical dev machines
@@ -36,6 +37,11 @@ const ONNX_MODEL_PATHS: Record<string, string> = {
 const ONNX_QUANTIZED_MODEL_PATHS: Record<string, string> = {
   "nomic-ai/nomic-embed-text-v1.5": "onnx/model_quantized.onnx",
   "sentence-transformers/all-MiniLM-L6-v2": "onnx/model_quantized.onnx",
+};
+
+// Opt-in int8 files (MiniLM only). quint8_avx2 runs on any x64 with AVX2; the default model stays fp32.
+const ONNX_INT8_PATHS: Record<string, Record<string, string>> = {
+  "sentence-transformers/all-MiniLM-L6-v2": { x64: "onnx/model_quint8_avx2.onnx", arm64: "onnx/model_qint8_arm64.onnx" },
 };
 
 export interface OrtSession {
@@ -131,11 +137,21 @@ export class Embedder {
     overrides: Partial<EmbedSettings> = {}
   ) {
     this.overrides = overrides;
-    this.settings = { pooling: overrides.pooling ?? "mean", queryPrompt: overrides.queryPrompt ?? "" };
+    this.settings = { pooling: overrides.pooling ?? "mean", queryPrompt: overrides.queryPrompt ?? "", int8: overrides.int8 === true };
     this.model = model;
     this.numWorkers = numWorkers;
     this.batchSize = batchSize;
     this.quantized = quantized;
+    if (this.settingsReady()) this.settings = resolveEmbedSettings(this.modelDir(), overrides);
+  }
+
+  private modelDir(): string {
+    return join(CACHE_DIR, this.model.replace(/\//g, "--"));
+  }
+
+  /** True when pooling, prompt and int8 are known without loading the model (the model's config files are cached), so a warm start can serve before init. */
+  settingsReady(): boolean {
+    return this.initialized || MODEL_CONFIG_FILES.every((f) => existsSync(join(this.modelDir(), f)));
   }
 
   private initing: Promise<void> | null = null;
@@ -148,8 +164,9 @@ export class Embedder {
 
   private async load(): Promise<void> {
 
-    const modelDir = join(CACHE_DIR, this.model.replace(/\//g, "--"));
+    const modelDir = this.modelDir();
     await mkdir(modelDir, { recursive: true });
+    await sweepTmp(modelDir);
 
     // Resolve ONNX runtime (native C++ or WASM fallback)
     const { ort, label } = await resolveOnnxRuntime();
@@ -158,19 +175,21 @@ export class Embedder {
 
     // Download ONNX model if not cached. Tries quantized first if requested,
     // falls back to fp32 if the quantized file is not available for this model.
-    let useQuantized = this.quantized;
+    const int8Path = this.overrides.int8 ? ONNX_INT8_PATHS[this.model]?.[process.arch] : undefined;
+    if (this.overrides.int8 && !int8Path) throw new Error(`int8 is not available for ${this.model} on ${process.arch}`);
+    let useQuantized = this.quantized && !int8Path;
     // a model without a quantized file (MiniLM) leaves only model.onnx cached: use it, or every start re-downloads it (and fails offline)
     if (useQuantized && !existsSync(join(modelDir, "model_quantized.onnx")) && existsSync(join(modelDir, "model.onnx"))) {
       useQuantized = false;
     }
-    const modelFileName = useQuantized ? "model_quantized.onnx" : "model.onnx";
+    const modelFileName = int8Path ? int8Path.split("/").pop()! : useQuantized ? "model_quantized.onnx" : "model.onnx";
     this.modelPath = join(modelDir, modelFileName);
     const modelPath = this.modelPath;
     if (!existsSync(modelPath)) {
       const pathMap = useQuantized ? ONNX_QUANTIZED_MODEL_PATHS : ONNX_MODEL_PATHS;
-      const onnxSubpath = pathMap[this.model] ?? (useQuantized ? "onnx/model_quantized.onnx" : "onnx/model.onnx");
+      const onnxSubpath = int8Path ?? pathMap[this.model] ?? (useQuantized ? "onnx/model_quantized.onnx" : "onnx/model.onnx");
       const url = `https://huggingface.co/${this.model}/resolve/main/${onnxSubpath}`;
-      process.stderr.write(`Downloading ONNX model: ${this.model} (${useQuantized ? "quantized" : "fp32"})...\n`);
+      process.stderr.write(`Downloading ONNX model: ${this.model} (${int8Path ? "int8" : useQuantized ? "quantized" : "fp32"})...\n`);
       try {
         await downloadFile(url, modelPath);
       } catch (err: any) {
@@ -420,12 +439,17 @@ export class Embedder {
   }
 
   /** A search query: the model's query prompt (if any) in front. Documents go through embed / embedBatch, never this. */
-  embedQuery(text: string): Promise<Float32Array> {
+  async embedQuery(text: string): Promise<Float32Array> {
+    await this.init(); // a warm start serves before the model is loaded
     return this.embed(this.settings.queryPrompt + text);
   }
 
   getPooling(): EmbedSettings["pooling"] {
     return this.settings.pooling;
+  }
+
+  isInt8(): boolean {
+    return this.settings.int8;
   }
 
   getQueryPrompt(): string {
@@ -440,36 +464,60 @@ export class Embedder {
     return this.model;
   }
 
-  getRuntime(): RuntimeLabel {
-    return this.runtimeLabel;
+  getRuntime(): RuntimeLabel | "unknown" {
+    return this.initialized ? this.runtimeLabel : "unknown"; // not loaded yet (warm start, no query)
   }
 
+  /**
+   * One file, `embeddings.bin`: u32 header length, a JSON header `{keys, dims}`, zero padding to a 4-byte boundary, then one
+   * float32 body (keys.length * dims). Written by temp + rename, so a reader never sees half a file.
+   */
   async saveEmbeddings(
     embeddings: Map<string, Float32Array>,
     indexPath: string
   ): Promise<void> {
-    const entries: Array<{ key: string; data: number[] }> = [];
-    for (const [key, vec] of embeddings) {
-      entries.push({ key, data: Array.from(vec) });
-    }
-    // temp + rename: a reader (or a crash) never sees half a file
-    const tmp = join(indexPath, `embeddings.json.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
-    await writeFile(tmp, JSON.stringify(entries));
-    await rename(tmp, join(indexPath, "embeddings.json"));
+    const keys = [...embeddings.keys()];
+    const dims = keys.length ? embeddings.get(keys[0])!.length : 0;
+    const head = Buffer.from(JSON.stringify({ keys, dims }));
+    const start = 4 + head.length + ((4 - ((4 + head.length) % 4)) % 4);
+    const buf = Buffer.alloc(start + keys.length * dims * 4);
+    buf.writeUInt32LE(head.length, 0);
+    head.copy(buf, 4);
+    const body = new Float32Array(buf.buffer, buf.byteOffset + start, keys.length * dims);
+    keys.forEach((k, i) => {
+      const v = embeddings.get(k)!;
+      if (v.length !== dims) throw new Error(`embedding ${k} has ${v.length} dimensions, expected ${dims}`);
+      body.set(v, i * dims);
+    });
+    const tmp = join(indexPath, `embeddings.bin.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
+    await writeFile(tmp, buf);
+    await rename(tmp, join(indexPath, "embeddings.bin"));
   }
 
+  /** Reads `embeddings.bin`; without it, a 1.34.0 `embeddings.json` (read in place, never rewritten here). */
   async loadEmbeddings(
     indexPath: string
   ): Promise<Map<string, Float32Array>> {
-    const filePath = join(indexPath, "embeddings.json");
-    if (!existsSync(filePath)) return new Map();
-
-    const raw = await readFile(filePath, "utf-8");
-    const entries: Array<{ key: string; data: number[] }> = JSON.parse(raw);
     const map = new Map<string, Float32Array>();
-    for (const entry of entries) {
-      map.set(entry.key, new Float32Array(entry.data));
+    const binPath = join(indexPath, "embeddings.bin");
+    if (existsSync(binPath)) {
+      const buf = await readFile(binPath);
+      const { keys, dims } = JSON.parse(buf.toString("utf-8", 4, 4 + buf.readUInt32LE(0))) as { keys: string[]; dims: number };
+      const start = 4 + buf.readUInt32LE(0);
+      const aligned = start + ((4 - (start % 4)) % 4);
+      if (buf.length !== aligned + keys.length * dims * 4) throw new Error("embeddings.bin is truncated");
+      // readFile may hand back a pooled Buffer: the offset keeps the 4-byte alignment only if we copy when it is off
+      const body = (buf.byteOffset + aligned) % 4 === 0
+        ? new Float32Array(buf.buffer, buf.byteOffset + aligned, keys.length * dims)
+        : new Float32Array(buf.buffer.slice(buf.byteOffset + aligned, buf.byteOffset + buf.length));
+      keys.forEach((k, i) => map.set(k, body.subarray(i * dims, (i + 1) * dims)));
+      return map;
     }
+    const filePath = join(indexPath, "embeddings.json");
+    if (!existsSync(filePath)) return map;
+
+    const entries: Array<{ key: string; data: number[] }> = JSON.parse(await readFile(filePath, "utf-8"));
+    for (const entry of entries) map.set(entry.key, new Float32Array(entry.data));
     return map;
   }
 }

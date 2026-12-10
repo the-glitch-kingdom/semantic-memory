@@ -4,6 +4,31 @@ All notable changes to semantic-memory (formerly semantic-sidekick) will be docu
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-12-09
+
+Issue #118 part 1 (memory footprint) and #119 (eval graph arm and resources). Search results are identical to 1.34.0 (same top-k paths and order, scores within 1e-6, checked through MCP with `scripts/compare-release.sh`), except the graph change named under Fixed. One garbage collection after a warm load or a rebuild (never on the query path) makes the settled RSS deterministic: on a 25k-chunk corpus 1.35.0 settled at about 1,145 MB every run, against 1,600 MB for 1.34.0 in two same-run measurements (-451 and -460 MB). 1.34.0 sometimes collects that garbage itself (859 MB in one earlier run), so the saving is up to about 450 MB against an un-collected 1.34.0 and none against a lucky one. The start-up peak is not lower than settled (about 1,515 MB, +32%): a GC cannot lower a peak, and that garbage comes from the code-graph load, left for 1.36.0. The cold reindex peak is 19% lower (2,418 MB to 1,964 MB). Further saving needs the opt-in int8 model or the 1.36.0 shared server.
+
+### Added
+
+- #119: `eval --baseline` and `--check` measure the knowledge graph: per-note `forwardlinks`/`backlinks` precision, recall and exact lists against a truth graph the eval parses itself, seeded `graph_path` pairs, `graph_statistics` beside the truth counts, `search_graph` in the search arms, entity cards from an optional `entities.json` (`[{name, path?}]`) in the eval dir, and p50/p95 per graph tool. The report says how many edges `graph.exclude_hubs` removed. A project with no `.git` gets a warning that entity cards and code grounding are off. The four hard-coded entity identifiers are gone.
+- #119: `eval --via mcp` samples the real server process (Linux `/proc`): time to first answer, start-up peak, peak and settled RSS, CPU seconds, load average. `--cold` also reindexes a copy of the notes folder and reports wall time and peak. `--tolerance <fraction>` (default 0.2) sets the resource gate, plus an absolute noise floor. An older `baseline.json` without these sections still checks the search counts. Any edit that changes a link fails the per-note list check: re-record the baseline after intentional link edits.
+- #118: `semantic-memory models [--model X] [--delete]` lists cached models other than the configured one (dry run by default). Dead `model.onnx.<pid>.<ts>.tmp` files are swept before a model download.
+- #118: `scripts/compare-release.sh` diffs a published release against the local build through MCP (top-k, scores, snippets, `matchedChunk`, entity cards, links, `graph_path`, `graph_statistics`, federation). `scripts/gate-release.sh` gains a same-index step that fails on any changed top-3 path of `search_hybrid` or `search_semantic`, with no band.
+- Opt-in settings (all off by default; defaults keep 1.34.0's model file and vector keys):
+  - #118: `serve --int8` or `embedding.int8: true` in `vault.schema.yml` uses the int8 MiniLM (`model_quint8_avx2.onnx` on x64, `model_qint8_arm64.onnx` on arm64). It has its own vector keys, `meta.json` records `int8`, and switching it reindexes, so int8 and fp32 vectors are never mixed. Do not share a folder with a 1.34.0 server when it is on: 1.34.0 would query int8 vectors with fp32 queries.
+  - #119: `graph.exclude_hubs: []` keeps hand-written `INDEX.md` and `REGISTRY.md` links in the graph (generated hubs stay out). Not new; documented. The default `results.exclude` also hides those files from `forwardlinks` and `backlinks`.
+
+### Changed
+
+- #118: vectors live in one binary `embeddings.bin` (float32), written by temp file and rename and not kept in memory after a save. A 1.34.0 `embeddings.json` is read once and migrated on the first save that changes something (never for `locked` sources). `embeddings.json` is left in place for 1.34.0 sessions sharing the folder; it goes stale (1.34.0 re-embeds chunks added after the migration) and is removed in 1.36.0 or later. A damaged `.bin` is logged and re-embedded.
+- #118: chunk text is read from the documents, not kept a second time in memory. `hnsw-meta.json` still writes `text` so a 1.34.0 `search` can read the folder; dropping it needs a schema bump (1.36.0).
+- #118: the embedding model loads on the first embed, not at warm start, when its config files are cached. `get_stats` shows runtime `unknown` until then.
+- #118: the plugin's dependency install skips the onnxruntime CUDA/TensorRT download (`ONNXRUNTIME_NODE_INSTALL=skip`) and prunes other platforms' onnxruntime binaries: a fresh install is about 500 MB smaller (939 MB to 436 MB). GPU use through the plugin install is gone; CPU MiniLM is unaffected. Existing installs keep their full `node_modules` until the data folder is rebuilt. The offline tarball gets the same prune.
+
+### Fixed
+
+- #119: a bare-name wikilink (`[[INDEX]]`) shared by notes in several folders resolved to an arbitrary one (the last indexed), sometimes the source itself, so the edge was dropped or wrong. It now resolves to the candidate sharing the most leading folders with the source; a tie, or the source being closest, gives no edge. This changes `forwardlinks`, `backlinks`, `graph_path`, `graph_statistics`, `related_docs` and `cites` for vaults with same-name notes (none changed on this repo's `.documentation`). Re-record your eval `baseline.json` graph section after upgrading.
+
 ## [1.34.0] - 2026-12-09
 
 Issue #116: the plugin ships its own MCP servers, so `/plugin` upgrades hooks and server together.

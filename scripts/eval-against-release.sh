@@ -136,7 +136,7 @@ for (const [d, label] of runs) {
     const e = JSON.parse(fs.readFileSync(`${d}/${file}.json`)), m = e.mcp;
     const h = e.arms.search_hybrid.all, s = e.arms.search_semantic.all, all = h.tiers.all, multi = h.tiers.multi ?? { at: {}, n: 0 }, cov = h.cov?.facet, dom = h.dominance;
     rows.push([label + " " + arm, `${all.at[1]}/${all.n}`, all.at[3], `${s.tiers.all.at[1]}/${s.tiers.all.n}`, `${multi.at[1] ?? 0}/${multi.at[3] ?? 0}/${multi.at[8] ?? 0} of ${multi.n}`, cov ? [1, 3, 8].map((k) => cov[k].toFixed(2)).join("/") : "-", dom ? String(dom.slots) : "-", (all.expandedAt1 ?? 0), (h.relatedPerTop ?? 0).toFixed(2), `${h.negativesFlagged}/${h.negativeTop.length}`, Math.round(h.latencyMs.p95) + "ms", idx,
-      m ? Math.round(m.firstAnswerMs) + "ms" : "", m ? Object.values(m.entityCard).filter(Boolean).length + "/" + Object.keys(m.entityCard).length : "", m ? Object.entries(m.top1With).map(([k, v]) => `${k}:${v}`).join(" ") + ` (of ${m.questions})` : ""]);
+      m ? Math.round(m.firstAnswerMs) + "ms" : "", (c => c ? Object.values(c).filter(Boolean).length + "/" + Object.keys(c).length : "")(e.graph?.entities ?? m?.entityCard), m ? Object.entries(m.top1With).map(([k, v]) => `${k}:${v}`).join(" ") + ` (of ${m.questions})` : ""]);
   }
 }
 const head = ["run", "hyb@1", "hyb@3", "sem@1", "multi@1/3/8", "cov@1/3/8", "dom", "#1+rel", "rel/#1", "neg flagged", "p95", "cold idx", "1st answer", "cards", "#1 fields (mcp)"];

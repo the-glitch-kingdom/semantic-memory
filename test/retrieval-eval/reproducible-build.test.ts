@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { readEmbeddings } from "../helpers/embeddings.js";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { startEval } from "./harness.js";
@@ -50,7 +51,7 @@ describe("two builds of the same files rank the same", () => {
   }
 
   it("embeddings of the two builds differ by at most 1e-6 (record the real max)", async () => {
-    const load = async (e: Env) => new Map<string, number[]>((JSON.parse(await readFile(join(e.dir, ".semantic-sidekick-index", "embeddings.json"), "utf-8")) as { key: string; data: number[] }[]).map((r) => [r.key, r.data]));
+    const load = async (e: Env) => new Map<string, number[]>((await readEmbeddings(e.dir)).map((r) => [r.key, r.data]));
     const [ma, mb] = await Promise.all([load(a), load(b)]);
     let max = 0;
     for (const [k, v] of ma) v.forEach((x, i) => (max = Math.max(max, Math.abs(x - mb.get(k)![i]))));
@@ -62,7 +63,7 @@ describe("1e-6 float noise on the embeddings does not move the ranking", () => {
   it("top 8 is unchanged unless two docs are within the noise", async () => {
     const dir = (await startEvalIndexDir()).dir;
     try {
-      const entries = JSON.parse(await readFile(join(dir, ".semantic-sidekick-index", "embeddings.json"), "utf-8")) as { key: string; data: number[] }[];
+      const entries = await readEmbeddings(dir);
       const meta: ChunkMeta[] = entries.map((e, i) => ({ docPath: `d${Math.floor(i / 3)}.md`, chunkIndex: i % 3, text: e.key }));
       const clean = entries.map((e) => Float32Array.from(e.data));
       let seed = 7; // deterministic noise
@@ -87,7 +88,7 @@ describe("1e-6 float noise on the embeddings does not move the ranking", () => {
   }, 600_000);
 });
 
-// the noise test only needs one built embeddings.json
+// the noise test only needs one built embeddings.bin
 async function startEvalIndexDir() {
   const e = await startEval(DOCS, "sp-repro-n-");
   await e.client.close();

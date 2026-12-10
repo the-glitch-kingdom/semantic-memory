@@ -80,7 +80,7 @@ federation:
 - Cost, measured on this repo's docs against a 155 MB vault: a second index of 23.9 MB (the vault's own is 142 MB), about 42 s first build in a long-lived server (the vault's first build took 5 min), and about +0.3 s per federated hook call.
 - Tradeoff: the merge keeps each source's order and calibrates only the sources' top hits, so a source's weak best hit can land at rank 3-6 of the other source's topical question (6 of 7 docs questions in a by-hand check). It helps for questions spanning both trees or living in the vault only. A floor on weak hits is not built.
 - A source uses this vault's embedding model: its index is rebuilt with it, whatever model the docs server uses.
-- Gotcha: a one-shot CLI `search --source primary --source docs` never finishes a docs source's first build (each call starts it and exits, leaving `embeddings.json.*.tmp` files). A running MCP server finishes it; until then the hook falls back to per-server search, and a federated call can wait up to the hook's 30 s cap on a source that is still indexing.
+- Gotcha: a one-shot CLI `search --source primary --source docs` never finishes a docs source's first build (each call starts it and exits, leaving `embeddings.bin.*.tmp` files (`embeddings.json.*.tmp` before 1.35)). A running MCP server finishes it; until then the hook falls back to per-server search, and a federated call can wait up to the hook's 30 s cap on a source that is still indexing.
 
 ## What you get
 

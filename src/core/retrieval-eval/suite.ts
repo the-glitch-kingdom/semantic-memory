@@ -5,8 +5,12 @@ import { listMarkdown } from "../indexer.js";
 import { loadDecayConfig } from "../decay.js";
 import { deriveSessionDir } from "../session.js";
 import { repoRoot } from "../skill-evidence.js";
+import { loadExcludeHubs } from "../graph.js";
+import { loadPathClassConfig } from "../path-class.js";
 import { openEval, type EvalVia } from "./runner.js";
 import { facetIssue, formatArm, grepPattern, parseGolden, runFacetEval, type ArmFn, type ArmMetrics, type FacetCase } from "./metrics.js";
+import { checkGraph, formatGraph, loadEntityProbes, runGraphEval, truthGraph, type GraphReport } from "./graph.js";
+import { checkResources, coldReindex, loadNow, procUsage, type Resources } from "./resources.js";
 import { diagnose, formatSections, judgeTargets, top3Shares, type Diagnosis, type Ground, type TargetsReport } from "./report.js";
 import type { Targets } from "./targets.js";
 
@@ -59,10 +63,7 @@ export interface McpReport {
   questions: number;
   relatedPerTop: number;
   top1With: Record<string, number>;
-  /** Identifier queries whose #1 carried an entity card. */
-  entityCard: Record<string, boolean>;
 }
-const IDENTIFIERS = ["resolveDossierForPrompt", "findLocalBin", "runHealthcheck", "scripts/link-skills.js"];
 /** A title that is just the path is what a result carries before its doc metadata is installed (load_priority and status come with `full` only). */
 const TOP1_FIELDS: Record<string, (t: any) => boolean> = {
   titled: (t) => !!t.title && t.title !== t.path,
@@ -77,6 +78,12 @@ export interface EvalReport {
   probes: Record<string, Probe>;
   /** Present with `--via mcp`. */
   mcp?: McpReport;
+  /** Present with `--via mcp`: what the server process cost. */
+  resources?: Resources;
+  /** The link graph against the truth read from the files, graph_path, graph_statistics and entity cards. */
+  graph: GraphReport;
+  /** Things that make part of the run mean less (e.g. no `.git`: entity cards and code grounding are off). */
+  warnings: string[];
   cases: number;
   /** sha256 of the live question set, and of the doc paths + mtimes: what a baseline was measured on. */
   setHash: string;
@@ -97,7 +104,10 @@ const memo = (arm: ArmFn): ArmFn => {
   return (q, limit) => seen.get(`${limit}\0${q}`) ?? (seen.set(`${limit}\0${q}`, arm(q, limit)), seen.get(`${limit}\0${q}`)!);
 };
 
-export async function runSuite(notes: string, cases: FacetCase[], via?: EvalVia, targets?: Targets): Promise<EvalReport> {
+/** `pairs`: the graph_path pairs frozen in a baseline (a check re-runs those, not new ones); `cold`: also time a full reindex of a copy of the notes; `evalDir`: where `entities.json` is. */
+export interface SuiteOptions { pairs?: [string, string][]; cold?: boolean; evalDir?: string }
+
+export async function runSuite(notes: string, cases: FacetCase[], via?: EvalVia, targets?: Targets, opts: SuiteOptions = {}): Promise<EvalReport> {
   const root = resolve(notes);
   const docs = new Map<string, string>();
   const stamp = createHash("sha256");
@@ -109,6 +119,7 @@ export async function runSuite(notes: string, cases: FacetCase[], via?: EvalVia,
   const textOf = (p: string) => docs.get(p) ?? "";
 
   const ev = await openEval(via ? notes : root, via);
+  const loadStart = loadNow();
   try {
     const grep: ArmFn = async (q, limit) => {
       const { parsed, bytes } = await ev.call("search_text", { pattern: grepPattern(q), regex: true, limit });
@@ -131,22 +142,24 @@ export async function runSuite(notes: string, cases: FacetCase[], via?: EvalVia,
       }
       return r;
     };
-    const armFns: Record<string, ArmFn> = { search_hybrid: counted, search_semantic: ev.tool("search_semantic"), search_text: ev.tool("search_text"), grep };
+    const armFns: Record<string, ArmFn> = { search_hybrid: counted, search_semantic: ev.tool("search_semantic"), search_text: ev.tool("search_text"), search_graph: ev.tool("search_graph", {}, "concept"), grep };
     const arms: Record<string, ArmReport> = {};
     const blindCases = live.filter((c) => c.blind);
     let blindM: ArmMetrics | undefined;
     for (const [name, raw] of Object.entries(armFns)) {
       const arm = memo(raw);
-      const all = await runFacetEval(live, arm, textOf);
-      const clean = await runFacetEval(live.filter((c) => c.split !== "tune"), arm, textOf);
+      // search_graph has no relevance score to flag a negative with
+      const scored = name === "search_graph" ? live.filter((c) => c.tier !== "negative") : live;
+      const all = await runFacetEval(scored, arm, textOf);
+      const clean = await runFacetEval(scored.filter((c) => c.split !== "tune"), arm, textOf);
       if (name === "search_hybrid" && blindCases.length) blindM = await runFacetEval(blindCases, arm, textOf);
       const negatives: ArmReport["negatives"] = {};
-      for (const kind of new Set(live.filter((c) => c.tier === "negative").map((c) => c.negative_kind ?? "unspecified"))) {
-        const m = await runFacetEval(live.filter((c) => c.tier === "negative" && (c.negative_kind ?? "unspecified") === kind), arm, textOf);
+      for (const kind of new Set(scored.filter((c) => c.tier === "negative").map((c) => c.negative_kind ?? "unspecified"))) {
+        const m = await runFacetEval(scored.filter((c) => c.tier === "negative" && (c.negative_kind ?? "unspecified") === kind), arm, textOf);
         negatives[kind] = { n: m.negativeTop.length, flagged: m.negativesFlagged };
       }
       const outcomes: ArmReport["outcomes"] = {};
-      for (const c of live) {
+      for (const c of scored) {
         const m = await runFacetEval([c], arm, textOf);
         outcomes[c.id] = c.tier === "negative" ? m.negativesFlagged : [1, 3, 8].find((k) => m.tiers.all.at[k]) ?? 0;
       }
@@ -154,15 +167,26 @@ export async function runSuite(notes: string, cases: FacetCase[], via?: EvalVia,
     }
     const setHash = createHash("sha256").update(JSON.stringify(live)).digest("hex");
     const decay = loadDecayConfig(root);
+    const gitRoot = repoRoot(root);
+    const warnings: string[] = [];
+    if (!existsSync(join(gitRoot, ".git"))) warnings.push(`no .git at the project root (${gitRoot}): entity cards and code grounding are off`);
+    const entities = (opts.evalDir ? loadEntityProbes(opts.evalDir) : undefined)?.filter((e) => {
+      const gone = e.path && !existsSync(join(gitRoot, e.path));
+      if (gone) warnings.push(`entity probe ${e.name}: ${e.path} does not exist, skipped`);
+      return !gone;
+    });
+    const graph = await runGraphEval(ev.call, truthGraph(docs, loadPathClassConfig(root), loadExcludeHubs(root)), { pairs: opts.pairs, entities });
     let mcp: McpReport | undefined;
+    let resources: Resources | undefined;
     if (via) {
-      const entityCard: Record<string, boolean> = {};
-      for (const id of IDENTIFIERS) entityCard[id] = !!(await ev.call("search_hybrid", { query: id, limit: 8 })).parsed[0]?.entity;
-      mcp = { waitForReady: !!via.waitForReady, firstAnswerMs: ev.timing.firstAnswerMs ?? null, questions: seen.n, relatedPerTop: seen.n ? +(seen.related / seen.n).toFixed(2) : 0, top1With: seen.fields, entityCard };
+      mcp = { waitForReady: !!via.waitForReady, firstAnswerMs: ev.timing.firstAnswerMs ?? null, questions: seen.n, relatedPerTop: seen.n ? +(seen.related / seen.n).toFixed(2) : 0, top1With: seen.fields };
+      const u = procUsage(ev.pid());
+      resources = { firstAnswerMs: ev.timing.firstAnswerMs ?? null, startupPeakMb: ev.timing.startupPeakMb ?? null, peakMb: u?.peakMb ?? null, settledMb: u?.rssMb ?? null, cpuSec: u?.cpuSec ?? null, loadStart, loadEnd: loadNow() };
+      if (opts.cold) resources.cold = await coldReindex(via.cli, root, via.cwd);
     }
     const top3 = Object.fromEntries(Object.entries(probes).map(([q, p]) => [q, p.top3]));
     const judged = targets && judgeTargets(targets, arms.search_hybrid.all, top3Shares(live, top3, ground, textOf), blindM && { m: blindM, shares: top3Shares(blindCases, top3, ground, textOf), n: blindCases.length });
-    return { ...(mcp && { mcp }), probes, cases: live.length, setHash, corpus: { docs: docs.size, hash: stamp.digest("hex") }, stale, settings: { granularity: "section", decay: decay.enabled, decayCode: decay.code.enabled }, arms, ...(judged && { targets: judged }), diagnosis: diagnose(live, docs, arms.search_hybrid, arms.grep, top3, ground, top8) };
+    return { ...(mcp && { mcp }), ...(resources && { resources }), graph, warnings, probes, cases: live.length, setHash, corpus: { docs: docs.size, hash: stamp.digest("hex") }, stale, settings: { granularity: "section", decay: decay.enabled, decayCode: decay.code.enabled }, arms, ...(judged && { targets: judged }), diagnosis: diagnose(live, docs, arms.search_hybrid, arms.grep, top3, ground, top8) };
   } finally {
     await ev.close();
   }
@@ -180,6 +204,13 @@ export function formatSuite(r: EvalReport): string {
     lines.push(`  latency p50=${a.all.latencyMs.p50.toFixed(0)}ms p95=${a.all.latencyMs.p95.toFixed(0)}ms`);
     for (const [kind, n] of Object.entries(a.negatives)) lines.push(`  negatives ${kind}: flagged ${n.flagged}/${n.n}`);
   }
+  for (const w of r.warnings) lines.push("", `warning: ${w}`);
+  lines.push(...formatGraph(r.graph));
+  if (r.resources) {
+    const x = r.resources, n = (v: number | null, u: string) => (v === null ? "n/a" : `${v.toFixed(0)}${u}`);
+    lines.push("", "resources (the server process)", `  first answer ${n(x.firstAnswerMs, "ms")}, start-up peak ${n(x.startupPeakMb, " MB")}, peak ${n(x.peakMb, " MB")}, settled ${n(x.settledMb, " MB")}, cpu ${n(x.cpuSec, "s")}, load average ${x.loadStart} -> ${x.loadEnd}`);
+    if (x.cold) lines.push(`  cold reindex (copy of the notes) ${n(x.cold.wallMs / 1000, "s")}, peak ${n(x.cold.peakMb, " MB")}, cpu ${n(x.cold.cpuSec, "s")}`);
+  }
   return [...lines, ...formatSections(r)].join("\n");
 }
 
@@ -191,6 +222,9 @@ export interface Baseline {
   setHash: string;
   corpus: { docs: number; hash: string };
   arms: Record<string, ReturnType<typeof counts> & { n: number; negN: number; outcomes: Record<string, number> }>;
+  /** Absent in a baseline from before 1.35.0: --check then still checks the search counts and says so. */
+  graph?: GraphReport;
+  resources?: Resources;
 }
 
 export const baselinePath = (notes: string, dir?: string) => join(evalDir(notes, dir), "baseline.json");
@@ -199,11 +233,11 @@ export function writeBaseline(path: string, r: EvalReport, version: string): voi
   const arms: Baseline["arms"] = {};
   for (const [name, a] of Object.entries(r.arms)) arms[name] = { ...counts(a), n: a.all.tiers.all?.n ?? 0, negN: a.all.negativeTop.length, outcomes: a.outcomes };
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify({ version, setHash: r.setHash, corpus: r.corpus, arms } satisfies Baseline, null, 2) + "\n");
+  writeFileSync(path, JSON.stringify({ version, setHash: r.setHash, corpus: r.corpus, arms, graph: r.graph, ...(r.resources && { resources: r.resources }) } satisfies Baseline, null, 2) + "\n");
 }
 
 /** Fails when a count drops by more than `band` questions; a changed corpus or set only warns. */
-export function checkBaseline(base: Baseline, r: EvalReport, band = 1): { ok: boolean; lines: string[] } {
+export function checkBaseline(base: Baseline, r: EvalReport, band = 1, tolerance = 0.2): { ok: boolean; lines: string[] } {
   const lines: string[] = [];
   if (base.corpus.hash !== r.corpus.hash) lines.push(`warning: corpus changed since the baseline (${base.corpus.docs} -> ${r.corpus.docs} docs, or paths/mtimes differ); counts may move for that reason`);
   if (base.setHash !== r.setHash) lines.push("warning: the question set changed since the baseline");
@@ -229,5 +263,6 @@ export function checkBaseline(base: Baseline, r: EvalReport, band = 1): { ok: bo
       }
     }
   }
+  for (const c of [checkGraph(base.graph, r.graph), checkResources(base.resources, r.resources, tolerance)]) { ok &&= c.ok; lines.push(...c.lines); }
   return { ok, lines };
 }

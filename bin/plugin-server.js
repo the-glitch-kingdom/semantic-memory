@@ -69,8 +69,11 @@ function startInstall(data) {
   }
   writeFileSync(join(data, "package.json"), manifest());
   rmSync(join(data, "install.status"), { force: true });
-  const child = spawn("sh", ["-c", "npm install --omit=dev --no-audit --no-fund > install.log 2>&1; echo $? > install.status; rmdir .installing"], {
+  // ONNXRUNTIME_NODE_INSTALL=skip: no 260 MB CUDA/TensorRT download. Then drop the other platforms' binaries (~245 MB).
+  // A prune failure is only logged: the install still works, just bigger.
+  const child = spawn("sh", ["-c", 'npm install --omit=dev --no-audit --no-fund > install.log 2>&1; s=$?; [ $s = 0 ] && node "$PRUNE" node_modules >> install.log 2>&1; echo $s > install.status; rmdir .installing'], {
     cwd: data, detached: true, stdio: "ignore",
+    env: { ...process.env, ONNXRUNTIME_NODE_INSTALL: "skip", PRUNE: join(root, "bin", "prune-ort.js") },
   });
   child.on("error", (e) => { // no sh: record a failure instead of crashing the server
     writeFileSync(join(data, "install.log"), `could not start sh: ${e.message}\n`);

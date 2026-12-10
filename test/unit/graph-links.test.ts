@@ -126,3 +126,29 @@ describe("loadExcludeHubs", () => {
     }
   });
 });
+
+describe("same-name wikilinks (#119)", () => {
+  const build = (docs: IndexedDocument[]) => {
+    const g = new GraphBuilder({ excludeHubs: [] });
+    g.buildFromDocuments(docs);
+    return (p: string) => g.forwardlinks(p).map((n) => n.path);
+  };
+  const tree = [doc("a/INDEX.md"), doc("b/INDEX.md"), doc("c/INDEX.md"), doc("a/note.md", { wikilinks: ["INDEX"] }), doc("b/note.md", { wikilinks: ["INDEX"] })];
+
+  it("resolves [[INDEX]] to the INDEX.md closest to the source, not the last indexed", () => {
+    const fwd = build(tree);
+    expect(fwd("a/note.md")).toEqual(["a/INDEX.md"]);
+    expect(fwd("b/note.md")).toEqual(["b/INDEX.md"]);
+  });
+
+  it("makes no edge when two candidates are equally close, or the closest is the note itself", () => {
+    const fwd = build([doc("x/INDEX.md", { wikilinks: ["INDEX"] }), doc("y/INDEX.md"), doc("z/INDEX.md"), doc("top.md", { wikilinks: ["INDEX"] })]);
+    expect(fwd("x/INDEX.md")).toEqual([]);
+    expect(fwd("top.md")).toEqual([]);
+  });
+
+  it("a path-qualified wikilink still reaches the named folder, and a unique name resolves from anywhere", () => {
+    const fwd = build([doc("a/INDEX.md", { wikilinks: ["b/INDEX", "only"] }), doc("b/INDEX.md"), doc("deep/dir/only.md")]);
+    expect(fwd("a/INDEX.md").sort()).toEqual(["b/INDEX.md", "deep/dir/only.md"]);
+  });
+});

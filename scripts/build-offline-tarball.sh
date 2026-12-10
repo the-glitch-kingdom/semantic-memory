@@ -272,6 +272,11 @@ for item in "${RSYNC_INCLUDES[@]}"; do
   fi
 done
 
+# The fleet is linux x64: drop the other platforms' onnxruntime-node binaries from the staged copy (not the repo's).
+if [[ -d "${PLUGIN_STAGE}/node_modules" ]]; then
+  node "${REPO_ROOT}/bin/prune-ort.js" "${PLUGIN_STAGE}/node_modules" linux x64
+fi
+
 # Copy the model cache — mirror the entire ~/.semantic-sidekick/models/ tree.
 # The embedder uses TWO subdirs: <owner>--<name>/ for the ONNX file (flat
 # layout written by Embedder.downloadFile), and <owner>/<name>/ for the

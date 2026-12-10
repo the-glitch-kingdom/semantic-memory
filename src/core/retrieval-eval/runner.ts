@@ -5,10 +5,12 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { createServer } from "../../mcp/server.js";
 import { readMeta } from "../index-store.js";
 import type { ArmFn } from "./metrics.js";
+import { procUsage, serverPid } from "./resources.js";
 
 /** Runs a search tool through an MCP client and shapes the reply into what the facet eval scores. */
 export function armsOf(client: Client, patient?: { onAnswer: () => void; settle?: boolean }) {
-  const call = async (name: string, args: Record<string, unknown>) => {
+  /** `anyJson`: the reply is an object (graph_statistics), not a result array. */
+  const call = async (name: string, args: Record<string, unknown>, anyJson = false) => {
     // a stdio server answers "Indexing in progress" until its vector index exists: wait for the first real answer, never score the message
     for (const deadline = Date.now() + 300_000; ; await new Promise((r) => setTimeout(r, 250))) {
       const res = await client.callTool({ name, arguments: args });
@@ -17,12 +19,12 @@ export function armsOf(client: Client, patient?: { onAnswer: () => void; settle?
       try { parsed = JSON.parse(text); } catch { /* indexing message */ }
       // in-process, and stdio with `settle`, the eval scores the settled state (code graph landed); stdio otherwise scores what an agent gets
       const settling = (!patient || patient.settle) && (res as any)._meta?.stale && Date.now() < deadline - 240_000;
-      if (Array.isArray(parsed) && !settling) { patient?.onAnswer(); return { parsed, bytes: Buffer.byteLength(text) }; }
+      if ((Array.isArray(parsed) || (anyJson && parsed && typeof parsed === "object")) && !settling) { patient?.onAnswer(); return { parsed, bytes: Buffer.byteLength(text) }; }
       if (!settling && (!patient || !text.startsWith("Indexing") || Date.now() > deadline)) return { parsed: [], bytes: Buffer.byteLength(text) };
     }
   };
-  const tool = (name: string, extra: Record<string, unknown> = {}): ArmFn => async (q, limit) => {
-    const { parsed, bytes } = await call(name, { query: q, limit, ...extra });
+  const tool = (name: string, extra: Record<string, unknown> = {}, key = "query"): ArmFn => async (q, limit) => {
+    const { parsed, bytes } = await call(name, { [key]: q, limit, ...extra });
     return { top: parsed[0], results: parsed.map((r: any) => ({ path: r.path, score: r.score })), bytes, weak: parsed.some((r: any) => r.no_strong_match), related: (parsed[0]?.related ?? []).map((r: any) => r.path), readingPath: (parsed[0]?.reading_path ?? []).map((r: any) => r.path), decay: Object.fromEntries(parsed.filter((r: any) => r.decay).map((r: any) => [r.path, { multiplier: r.decay.multiplier, source: r.decay.source }])), grounding: Object.fromEntries(parsed.filter((r: any) => r.grounding).map((r: any) => [r.path, { verdict: r.grounding.verdict, dead: r.grounding.dead_refs?.length ?? 0 }])) };
   };
   return { call, tool };
@@ -47,10 +49,11 @@ export async function openEval(notes: string, via?: EvalVia) {
   const meta = await readMeta(join(notes, ".semantic-sidekick-index"));
   if (!meta) throw new Error(`No index under ${notes}: run semantic-memory --reindex first.`);
   const t0 = Date.now();
-  const timing: { firstAnswerMs?: number } = {};
+  const timing: { firstAnswerMs?: number; startupPeakMb?: number | null } = {};
+  let transport: StdioClientTransport | undefined;
   const client = new Client({ name: "retrieval-eval", version: "1.0.0" });
   if (via) {
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [via.cli, "--notes", notes, "--read-only", ...(via.waitForReady ? ["--wait-for-ready"] : [])], cwd: via.cwd, stderr: "ignore", env: { ...(process.env as Record<string, string>), SEMANTIC_MEMORY_NO_TELEMETRY: "1" } }));
+    await client.connect(transport = new StdioClientTransport({ command: process.execPath, args: [via.cli, "--notes", notes, "--read-only", ...(via.waitForReady ? ["--wait-for-ready"] : [])], cwd: via.cwd, stderr: "ignore", env: { ...(process.env as Record<string, string>), SEMANTIC_MEMORY_NO_TELEMETRY: "1" } }));
   } else {
     const server = await createServer(notes, {
       watch: false, waitForReady: true, readOnly: true, telemetry: false,
@@ -60,5 +63,12 @@ export async function openEval(notes: string, via?: EvalVia) {
     await server.connect(st);
     await client.connect(ct);
   }
-  return { client, timing, ...armsOf(client, via && { onAnswer: () => { timing.firstAnswerMs ??= Date.now() - t0; }, settle: via.settle }), close: () => client.close() };
+  /** The server process (the launcher may be a shim around it): null in-process or off Linux. */
+  const pid = () => (transport?.pid ? serverPid(transport.pid) : null);
+  const onAnswer = () => {
+    if (timing.firstAnswerMs !== undefined) return;
+    timing.firstAnswerMs = Date.now() - t0;
+    timing.startupPeakMb = procUsage(pid())?.peakMb ?? null;
+  };
+  return { client, timing, pid, ...armsOf(client, via && { onAnswer, settle: via.settle }), close: () => client.close() };
 }

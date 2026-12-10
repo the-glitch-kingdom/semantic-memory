@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { readEmbeddings, writeLegacyEmbeddings } from "../helpers/embeddings.js";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -126,8 +127,8 @@ describe("upgrading from a v1.9.1 index", () => {
       const { ignoreGlobsHash } = await import("../../src/core/index-store.js");
       const { sha256 } = await import("../../src/core/reconcile.js");
       await writeFile(idx("meta.json"), JSON.stringify({ ...meta, schemaVersion: 4, ignoreGlobs: ignoreGlobsHash(indexExclude(loadPathClassConfig(d))) }));
-      const keep = (await readJson("embeddings.json") as { key: string }[]).filter((e) => ![...metaTexts].some((t) => e.key === sha256(`${meta.model}\0${t}`)));
-      await writeFile(idx("embeddings.json"), JSON.stringify(keep));
+      const keep = (await readEmbeddings(d)).filter((e) => ![...metaTexts].some((t) => e.key === sha256(`${meta.model}\0${t}`)));
+      await writeLegacyEmbeddings(d, keep);
 
       const embedded: string[] = [];
       const real = Embedder.prototype.embedBatch;

@@ -1,6 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { groundDocs, loadCodeData, type CodeData } from "../core/code-graph.js";
 import { repoRoot } from "../core/skill-evidence.js";
 import { Indexer, sourcePathClass } from "../core/indexer.js";
@@ -23,6 +25,20 @@ import { reconcile, sha256, type Manifest } from "../core/reconcile.js";
 import { commitIndex, ensureIndexDir, filesMatchMeta, ignoreGlobsHash, metaMtime, parserInputs, parserMatches, readMeta } from "../core/index-store.js";
 import type { IndexedDocument, IndexState } from "../core/types.js";
 
+/**
+ * One garbage collection after a load or rebuild. The load (mostly the async code-graph load) leaves hundreds of MB of dead
+ * allocation that V8 never collects on an idle server (settled RSS = start-up peak); `--expose_gc` set at runtime reaches every launch path.
+ * Never call it on the query path. Harmless where `gc` cannot be had.
+ */
+export function settleHeap(): void {
+  try {
+    setFlagsFromString("--expose_gc");
+    (runInNewContext("gc") as () => void)();
+  } catch {
+    /* no gc available: skip */
+  }
+}
+
 export interface ServerOptions {
   /** @deprecated No effect: the index is reconciled on demand, nothing watches the tree. Kept so `--no-watch` keeps working. */
   watch?: boolean;
@@ -35,6 +51,8 @@ export interface ServerOptions {
   workers?: number;
   batchSize?: number;
   quantized?: boolean;
+  /** opt-in int8 model (MiniLM): own vector keys, so switching re-embeds; embedding.int8 in vault.schema.yml does the same */
+  int8?: boolean;
   /** overrides embedding.pooling / embedding.query_prompt in vault.schema.yml, which override the model's own config */
   pooling?: "mean" | "cls";
   queryPrompt?: string;
@@ -112,6 +130,8 @@ export interface ServerContext {
   getIndexProgress(): { embedded: number; total: number };
 
   tryLoadCachedIndex(): Promise<boolean>;
+  /** Resolves when the code graph of the last load or swap has landed (the last big allocation of a warm start). */
+  codeReady(): Promise<void>;
   fullIndex(): Promise<void>;
   backgroundIndex(): void;
   /** Reconcile with the tree before a tool answers (throttled, serialized). */
@@ -174,6 +194,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     options.embedder ??
     new Embedder(options.model, options.workers, options.batchSize, options.quantized, {
       ...loadEmbeddingOverrides(notesPath),
+      ...(options.int8 ? { int8: true } : {}),
       ...(options.pooling ? { pooling: options.pooling } : {}),
       ...(options.queryPrompt !== undefined ? { queryPrompt: options.queryPrompt } : {}),
     });
@@ -222,7 +243,10 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
   let vectorsLoaded = false;
   let vectorsDirty = false;
   // cls vectors get their own keys; mean keeps the pre-1.12 key so MiniLM vectors are reused untouched
-  const vectorKey = (text: string) => sha256(`${embedder.getModel()}${embedder.getPooling() === "cls" ? "\0cls" : ""}\0${text}`);
+  const vectorKey = (text: string) => sha256(`${embedder.getModel()}${embedder.getPooling() === "cls" ? "\0cls" : ""}${embedder.isInt8() ? "\0int8" : ""}\0${text}`);
+  // the model is not loaded on a warm start (no dimensions yet): the loaded index's own meta says
+  let knownDims = 0;
+  const dims = () => embedder.getDimensions() || knownDims;
   /**
    * v1.7.2 and v1.8 keyed vectors `path:chunkIndex`; their hnsw-meta.json holds the text each label was built from.
    * Re-key those to the text key so an upgrade re-embeds only chunks whose text changed. The old keys are pruned at the next save.
@@ -242,7 +266,13 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
   }
   async function getVectors() {
     if (!vectorsLoaded) {
-      vectors = await embedder.loadEmbeddings(indexPath);
+      // a damaged file costs a re-embed, not a server that can never reconcile
+      vectors = await embedder.loadEmbeddings(indexPath).catch((err) => {
+        process.stderr.write(`Vector cache unreadable, chunks will be embedded again: ${err?.message ?? err}\n`);
+        return new Map<string, Float32Array>();
+      });
+      // 1.34.0 folder: the next save writes embeddings.bin (the JSON stays for an older server sharing the folder)
+      if (!options.locked && vectors.size > 0 && !existsSync(join(indexPath, "embeddings.bin"))) vectorsDirty = true;
       await rekeyPositional(vectors);
       vectorsLoaded = true;
     }
@@ -320,6 +350,12 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     for (const d of docs) bm25.addDoc(d.path, d.chunks, bm25Fields(d), isSearchableDoc(d, getPathClassConfig()), inCorpusStats(d.path, getPathClassConfig()));
   }
 
+  function newVector(): VectorIndex {
+    const v = new VectorIndex(dims(), fields.meta_weight);
+    v.useDocs((p) => docByPath.get(p));
+    return v;
+  }
+
   /** Adopt what another process (or an earlier run) committed. False leaves the current state alone. */
   async function loadFromDisk(allowOlder = false): Promise<boolean> {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -327,7 +363,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       if (!meta) return false;
       const older = !parserMatches(meta, parserKey());
       if (older && !allowOlder) return false;
-      if (meta.model !== embedder.getModel() || meta.dimensions !== embedder.getDimensions() || (meta.pooling ?? "mean") !== embedder.getPooling() || (meta.queryPrompt ?? "") !== embedder.getQueryPrompt()) {
+      if (meta.model !== embedder.getModel() || (embedder.getDimensions() > 0 && meta.dimensions !== embedder.getDimensions()) || Boolean(meta.int8) !== embedder.isInt8() || (meta.pooling ?? "mean") !== embedder.getPooling() || (meta.queryPrompt ?? "") !== embedder.getQueryPrompt()) {
         process.stderr.write(`Model, pooling or query prompt changed (${meta.model} → ${embedder.getModel()}, ${meta.pooling ?? "mean"} → ${embedder.getPooling()}), forcing reindex\n`);
         return false;
       }
@@ -336,7 +372,8 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
         await new Promise((r) => setTimeout(r, 100)); // a commit may be mid-rename
         continue;
       }
-      const tempVector = new VectorIndex(embedder.getDimensions(), fields.meta_weight);
+      knownDims = meta.dimensions;
+      const tempVector = newVector();
       const docs = await indexer.loadDocsCache(indexPath);
       let loadedManifest: Manifest | null = older ? {} : null;
       try {
@@ -353,7 +390,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       upgrading = older;
       resetBm25(docs);
       setDocuments(docs);
-      void applyCode(docs);
+      lastCodeLoad = applyCode(docs);
       selfTopCache = meta.bm25SelfTop; // undefined (older index): computed on first use
       return true;
     }
@@ -363,7 +400,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
   async function tryLoadCachedIndex(): Promise<boolean> {
     try {
       indexState = "loading";
-      await embedder.init();
+      if (!embedder.settingsReady?.()) await embedder.init(); // pooling and prompt known from the cached configs: load the model on the first embed
       lastMetaMtime = await metaMtime(indexPath);
       if (!(await loadFromDisk(true))) return false;
       if (options.locked) {
@@ -396,7 +433,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     if (!plan.changed && !rebuild) {
       // the tree is unchanged but the code may not be: a new export or a commit moves the stamp
       if (codeStamp() !== lastCodeStamp) {
-        void applyCode(documents);
+        lastCodeLoad = applyCode(documents);
       }
       if (stale || indexState === "stale") {
         stale = false;
@@ -476,7 +513,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       if (date) d.gitDate = date;
     }
     const byPath = new Map(rebuild ? [] : documents.map((d) => [d.path, d] as const));
-    const vec = rebuild || !vectorIndex ? new VectorIndex(embedder.getDimensions(), fields.meta_weight) : vectorIndex;
+    const vec = rebuild || !vectorIndex ? newVector() : vectorIndex;
     if (rebuild) bm25.clear();
     for (const path of [...plan.gone, ...parsed.map((d) => d.path)]) {
       vec.removeDoc(path);
@@ -495,7 +532,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       // markDelete leaves the node in the graph; past this ratio a rebuild from cached vectors is cheaper than carrying them
       const chunks = docs.flatMap(docChunks);
       if (chunks.every((c) => cache.has(vectorKey(c.text)))) {
-        next = new VectorIndex(embedder.getDimensions(), fields.meta_weight);
+        next = newVector();
         next.build(chunks.map((c) => cache.get(vectorKey(c.text))!), chunks);
       }
     }
@@ -540,6 +577,9 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       }
       if (vectorsDirty) await embedder.saveEmbeddings(vectors, indexPath);
       vectorsDirty = false;
+      // not kept resident: reloaded from the one file on the next change
+      vectors = new Map();
+      vectorsLoaded = false;
     }
 
     dirty = false; // before the write: a change that lands while it runs (grounding, a sync) must stay dirty for the next save
@@ -549,9 +589,10 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       generation,
       {
         model: embedder.getModel(),
-        dimensions: embedder.getDimensions(),
+        dimensions: dims(),
         pooling: embedder.getPooling(),
         queryPrompt: embedder.getQueryPrompt(),
+        ...(embedder.isInt8() ? { int8: true } : {}),
         totalChunks: docs.reduce((n, d) => n + docChunks(d).length, 0),
         ignoreGlobs: ignoreGlobsHash(parserKey()),
         bm25SelfTop: selfTop(),
@@ -596,6 +637,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     }).finally(() => {
       coldBuilding = false;
       fullIndexing--;
+      void lastCodeLoad.catch(() => {}).then(settleHeap); // a warm rebuild does not wait for its code graph
     });
   }
 
@@ -792,6 +834,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     getIndexState: () => indexState,
     getIndexProgress: () => indexProgress,
     tryLoadCachedIndex,
+    codeReady: () => lastCodeLoad.catch(() => {}),
     fullIndex,
     backgroundIndex,
     ensureFresh,

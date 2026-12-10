@@ -20,7 +20,7 @@ const notes = resolve(process.argv[2] ?? "");
 const si = process.argv.indexOf("--sample");
 const sample = si >= 0 ? Number(process.argv[si + 1]) : 200;
 const indexPath = join(notes, ".semantic-sidekick-index");
-if (!process.argv[2] || !existsSync(join(indexPath, "embeddings.json"))) {
+if (!process.argv[2] || !existsSync(join(indexPath, "embeddings.bin"))) {
   console.error("usage: stale-audit.mjs <notes-dir> [--sample N]  (index must exist)");
   process.exit(2);
 }
@@ -39,7 +39,7 @@ const coldStartMs = Math.round(performance.now() - t0);
 await client.close();
 await new Promise((r) => setTimeout(r, 2500)); // the reconcile saves on a 2 s debounce
 
-const stored = new Map(JSON.parse(readFileSync(join(indexPath, "embeddings.json"), "utf8")).map((e) => [e.key, Float32Array.from(e.data)]));
+const stored = await new Embedder().loadEmbeddings(indexPath);
 // current chunks come from the files on disk, not docs.cache.json, which can be as stale as the vectors
 const docs = await new Indexer(notes).indexAll();
 

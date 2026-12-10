@@ -2,7 +2,7 @@ import { listUnsearchable } from "../core/path-class.js";
 import { relative } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { buildContext, type ServerOptions } from "./context.js";
+import { buildContext, settleHeap, type ServerOptions } from "./context.js";
 import { registerSearchTools } from "./tools/search.js";
 import { registerReadTools } from "./tools/read.js";
 import { registerWriteTools } from "./tools/write.js";
@@ -81,10 +81,10 @@ export async function createServer(notesPath: string, options: ServerOptions = {
   if (options.waitForReady) {
     const cached = await ctx.tryLoadCachedIndex();
     if (!cached || options.forceReindex) await ctx.fullIndex();
-    else await ctx.reconcileNow();
+    else await ctx.reconcileNow().then(() => ctx.codeReady()).then(settleHeap);
   } else if (!options.skipStartIndex) {
     ctx.tryLoadCachedIndex()
-      .then((cached) => (cached ? ctx.reconcileNow() : ctx.backgroundIndex()))
+      .then((cached) => (cached ? ctx.reconcileNow().then(() => ctx.codeReady()).then(settleHeap) : ctx.backgroundIndex()))
       .catch((err) => {
         process.stderr.write(`Startup error: ${err?.message ?? err}\n`);
         ctx.backgroundIndex();

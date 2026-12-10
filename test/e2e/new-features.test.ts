@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { readEmbeddings } from "../helpers/embeddings.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { join, dirname } from "node:path";
@@ -85,11 +86,10 @@ describe("E2E: ONNX runtime + new features", () => {
   });
 
   it("should save incremental embeddings to disk", async () => {
-    const embeddingsPath = join(tempDir, ".semantic-sidekick-index", "embeddings.json");
+    const embeddingsPath = join(tempDir, ".semantic-sidekick-index", "embeddings.bin");
     expect(existsSync(embeddingsPath)).toBe(true);
 
-    const raw = await readFile(embeddingsPath, "utf-8");
-    const entries = JSON.parse(raw);
+    const entries = await readEmbeddings(tempDir);
     expect(entries.length).toBeGreaterThan(0);
     expect(entries[0]).toHaveProperty("key");
     expect(entries[0]).toHaveProperty("data");
