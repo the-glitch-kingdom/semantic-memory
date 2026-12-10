@@ -157,3 +157,7 @@ After Phase 10 (GC). Load average 5-8 during the runs. One heavy job at a time.
 
 ## Eval results: Phase 13
 Docs only. CHANGELOG, indices-and-storage.md, troubleshooting.md updated to the Phase 12 numbers (settled ~1,145 vs 1,600 MB, -450; peak +32ot met); KB fact load-garbage-stays-resident-until-a-one-shot-gc added. hewtd maintain --quick: same 11 older errors.
+
+## Review fix after Phase 13 (2026-12-09)
+- The GC now also waits for the code graph started by a warm reconcile (code stamp moved) and by a warm forced rebuild (`fullIndex` finally waits on `lastCodeLoad`); before, it could run ahead of that garbage. Doc comment: the garbage is mostly the code-graph load, not BM25.
+- `npm test` 166/1266 pass; `npm run test:full` (sequential) passes. A `vitest related` run that started every heavy and eval file at once had one failed file; the sequential run did not, so this is treated as a load artifact.

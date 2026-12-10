@@ -26,8 +26,8 @@ import { commitIndex, ensureIndexDir, filesMatchMeta, ignoreGlobsHash, metaMtime
 import type { IndexedDocument, IndexState } from "../core/types.js";
 
 /**
- * One garbage collection after a load or rebuild. The BM25 build leaves hundreds of MB of dead allocation that V8 never
- * collects on an idle server (settled RSS = start-up peak); `--expose_gc` set at runtime reaches every launch path.
+ * One garbage collection after a load or rebuild. The load (mostly the async code-graph load) leaves hundreds of MB of dead
+ * allocation that V8 never collects on an idle server (settled RSS = start-up peak); `--expose_gc` set at runtime reaches every launch path.
  * Never call it on the query path. Harmless where `gc` cannot be had.
  */
 export function settleHeap(): void {
@@ -433,7 +433,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     if (!plan.changed && !rebuild) {
       // the tree is unchanged but the code may not be: a new export or a commit moves the stamp
       if (codeStamp() !== lastCodeStamp) {
-        void applyCode(documents);
+        lastCodeLoad = applyCode(documents);
       }
       if (stale || indexState === "stale") {
         stale = false;
@@ -637,7 +637,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     }).finally(() => {
       coldBuilding = false;
       fullIndexing--;
-      settleHeap();
+      void lastCodeLoad.catch(() => {}).then(settleHeap); // a warm rebuild does not wait for its code graph
     });
   }
 
