@@ -137,3 +137,20 @@ Finding: the load garbage is NOT the BM25 build. A heap-over-time probe shows th
 - Start-up peak within 20% of settled: NOT met (1,165 vs 874 = +33%); the GC cannot lower a peak. The peak is 1.34.0's +12% (1,033 -> 1,160) in the local build, in both repeats (not explained; same load code, noise from load average 22-35 not excluded).
 - Compare vs 1.34.0 (same-index, `scripts/compare-release.sh`): k8s (186 questions, 4 tools, graph) IDENTICAL, 0 top-3; this repo `.documentation` + fixtures IDENTICAL (385 links, 30 paths); federation (41) IDENTICAL.
 - `npm run lint`, `npm run build`, `npm test` (166 files, 1266 tests) pass.
+
+## Eval results: Phase 12 (re-run)
+After Phase 10 (GC). Load average 5-8 during the runs. One heavy job at a time.
+- `npm run lint`, `npm run build`, `npm run test:full`: fast 166 files / 1266 tests; heavy 16 files / 202 passed, 1 skipped; eval 31 files / 300 passed, 6 expected fail. No flakes.
+- `BAND=1 bash scripts/gate-release.sh 1.34.0` (no --cache): PASS. Hybrid @1 91 / 93 (export), multi @1 20, multi @3 28, @8 31 / 32, cov@3 0.811 / 0.823, dominance 36 / 30, negatives flagged 42, false flags 7: all equal to 1.34.0 on cli and mcp; mcp vs cli 0 of 186 differ; titled #1 139/139; same-index top-3 changes 0 of 186; federation 0 of 41.
+- compare-release.sh vs 1.34.0: k8s (24,997 chunks, same-index, 186 questions, 4 tools) IDENTICAL; this repo's `.documentation` + fixtures (389 links, 30 graph_path), same-index and fresh-build, IDENTICAL; federation (41) IDENTICAL. 0 top-3 changes, 0 graph differences.
+- #118 resources, k8s corpus, `eval --via mcp --settle --baseline`, pre-indexed copy of the same 1.34.0 index per build, same run, interleaved:
+| run | build | first answer | start-up peak | peak | settled | cold reindex wall / peak |
+|---|---|---|---|---|---|---|
+| cold | 1.34.0 | 8,532 ms | 1,587 | 1,599 | 1,599 | 463 s / 2,418 MB |
+| cold | local | 9,720 ms | 1,518 | 1,518 | 1,148 | 395 s / 1,964 MB |
+| repeat | 1.34.0 | 8,737 ms | 1,587 | 1,602 | 1,602 | - |
+| repeat | local | 9,897 ms | 1,513 | 1,513 | 1,142 | - |
+  - Settled down >= 100 MB: MET in both runs (-451 and -460 MB), because 1.34.0 did not collect its load garbage in either run here (it sometimes does: 859 MB in Phase 10 run b). The local build settles at ~1,145 MB after GC every time.
+  - Peak within 20% of settled: NOT met (1,513-1,518 vs 1,142-1,148 = +32%); the one-shot GC cannot lower the start-up peak. The peak is 5% below 1.34.0's in this run (1.34.0 index not yet reconciled here, so absolute MB are higher than Phase 10's 1,033/870 runs: a different 1.34.0 index state, not comparable across tables).
+  - Cold reindex peak 1,964 vs 2,418 MB (-19%), under the reporter's 2.16 GB baseline; wall 395 s vs 463 s.
+  - Search first answer is ~1 s slower for local (9.7 vs 8.5 s) under the GC wait; not a benchmark (shared machine).

@@ -82,8 +82,8 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - [x] Phase 11: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [x] after Phase 10: leftovers of the GC/BM25 profiling (checked the Phase 10 diff: no probe logging, no dead code; the profiling scripts are under /tmp/claude-1000/corpus/tools only; nothing removed)
   - [x] memory-sampling scratch and corpus copies outside the repo; the JSON embeddings save path if nothing calls it after migration (checked: scratch is under /tmp only, JSON save was replaced in Phase 4, no dead exports or debug logging; nothing removed)
-- [ ] Phase 12: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
-  - [ ] RE-RUN after Phase 10 (GC): `npm run lint && npm run build && npm run test:full`, `BAND=1 bash scripts/gate-release.sh 1.34.0` (no --cache), the compare script on all three corpora, and the #118 resource regression (settled, peak, cold reindex) vs 1.34.0, same run
+- [x] Phase 12: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
+  - [x] RE-RUN after Phase 10 (GC): `npm run lint && npm run build && npm run test:full`, `BAND=1 bash scripts/gate-release.sh 1.34.0` (no --cache), the compare script on all three corpora, and the #118 resource regression (settled, peak, cold reindex) vs 1.34.0, same run
   - [x] unit: every unit test named in Phases 2–8
   - [x] #119 acceptance: `--baseline` writes graph and resources; planted link change and removed entity card each fail `--check`; unchanged build passes; no-`.git` warning shown
   - [x] regression (#118): Phase 2 eval resources (`--cold`) on the >= 10k-chunk git corpus, same run, 1.34.0 vs local: peak within 20% of settled; settled down >= 100 MB; cold reindex peak RSS reported (reporter's baseline 2.16 GB, must not rise)
@@ -148,7 +148,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - Phase 2: the default `results.exclude` already hides `**/INDEX.md` and `**/REGISTRY.md` from forwardlinks/backlinks output (`ctx.filterPathClass`), so `exclude_hubs: []` alone does not surface hand-written INDEX.md links unless `results.exclude` is also relaxed. The truth graph follows the server (results-excluded notes are not live); the report counts them separately. To confirm against the reporter's numbers in Phase 11 / the #119 comment.
 
 ## Status
-**Phases 1–9 done; Phase 10 (GC) added by the user 2026-12-09 after the validation phase (then Phase 11) found settled RSS unchanged; earlier "Phase 11/12" references below mean the old numbering (now 12/13).** Phases 10 and 11 done. Next: Phase 12.
+**Phases 1–9 done; Phase 10 (GC) added by the user 2026-12-09 after the validation phase (then Phase 11) found settled RSS unchanged; earlier "Phase 11/12" references below mean the old numbering (now 12/13).** Phases 10, 11 and 12 (re-run) done. Next: Phase 13 (docs).
 
 ---
 
