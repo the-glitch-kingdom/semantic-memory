@@ -554,3 +554,9 @@ See [performance-tuning.md](../legacy/performance-tuning.md) for worker count, b
 
 ### Embedder options
 See [embedder-guide.md](../legacy/embedder-guide.md).
+
+### Idle server RSS stays at the start-up peak (1.35.0+: one-shot GC after load)
+
+- **Symptom:** an idle server holds its start-up peak (about 1,500 MB on a 25k-chunk corpus) instead of settling.
+- **Cause:** the load allocates 300-400 MB of garbage (mostly the async code-graph load); V8 collects it only sometimes. See the [KB fact](../knowledge-base/facts/load-garbage-stays-resident-until-a-one-shot-gc.md).
+- **Fix:** 1.35.0 runs one GC after the warm load or rebuild (`settleHeap`, never on the query path): settled RSS is about 1,145 MB, up to ~450 MB under an un-collected 1.34.0. The start-up peak is not lowered (1.36.0).

@@ -154,3 +154,6 @@ After Phase 10 (GC). Load average 5-8 during the runs. One heavy job at a time.
   - Peak within 20% of settled: NOT met (1,513-1,518 vs 1,142-1,148 = +32%); the one-shot GC cannot lower the start-up peak. The peak is 5% below 1.34.0's in this run (1.34.0 index not yet reconciled here, so absolute MB are higher than Phase 10's 1,033/870 runs: a different 1.34.0 index state, not comparable across tables).
   - Cold reindex peak 1,964 vs 2,418 MB (-19%), under the reporter's 2.16 GB baseline; wall 395 s vs 463 s.
   - Search first answer is ~1 s slower for local (9.7 vs 8.5 s) under the GC wait; not a benchmark (shared machine).
+
+## Eval results: Phase 13
+Docs only. CHANGELOG, indices-and-storage.md, troubleshooting.md updated to the Phase 12 numbers (settled ~1,145 vs 1,600 MB, -450; peak +32ot met); KB fact load-garbage-stays-resident-until-a-one-shot-gc added. hewtd maintain --quick: same 11 older errors.

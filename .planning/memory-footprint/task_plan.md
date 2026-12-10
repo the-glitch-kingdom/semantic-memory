@@ -94,8 +94,8 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
   - [x] failure paths: truncated/corrupt binary file → rebuild, not a crash; missing `hnsw-meta` text with old index; prune when the platform dir is missing
   - [x] fresh-install smoke on the trimmed plugin install (Phase 8)
   - [x] `npm run lint`, `npm run build`, `npm run test:full` (indexing and embedding changed), `BAND=1 bash scripts/gate-release.sh 1.34.0` including the new top-3 step
-- [ ] Phase 13: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
-  - [ ] after Phase 10: docs that state the settled-RSS result (CHANGELOG, troubleshooting/memory docs, KB facts) updated to the measured numbers; a KB gotcha fact for the uncollected load garbage (symptom: idle server RSS = start-up peak; fix: one-shot GC after load)
+- [x] Phase 13: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+  - [x] after Phase 10: docs that state the settled-RSS result (CHANGELOG, troubleshooting/memory docs, KB facts) updated to the measured numbers; a KB gotcha fact for the uncollected load garbage (symptom: idle server RSS = start-up peak; fix: one-shot GC after load)
   - [x] index file layout doc in `.documentation/` (find with search: `embeddings.json`, `hnsw-meta.json`): binary vectors, migration, text no longer in `hnsw-meta.json`: done in indices-and-storage.md; text STILL stays in the file (kept for 1.34.0), only the in-memory copy is gone
   - [x] int8 opt-in setting: README configuration, `src/core/help/topics.ts`, schema default (`schema-default.ts`) if a vault setting
   - [x] model-cache prune command: README, CLI reference doc, help topic; `.claude/rules/operational-runbook.md` (`.tmp` files now swept; offline tarball size note)
@@ -148,7 +148,7 @@ The shared server (fix 4) is 1.36.0, a separate plan; Rust is out of scope.
 - Phase 2: the default `results.exclude` already hides `**/INDEX.md` and `**/REGISTRY.md` from forwardlinks/backlinks output (`ctx.filterPathClass`), so `exclude_hubs: []` alone does not surface hand-written INDEX.md links unless `results.exclude` is also relaxed. The truth graph follows the server (results-excluded notes are not live); the report counts them separately. To confirm against the reporter's numbers in Phase 11 / the #119 comment.
 
 ## Status
-**Phases 1–9 done; Phase 10 (GC) added by the user 2026-12-09 after the validation phase (then Phase 11) found settled RSS unchanged; earlier "Phase 11/12" references below mean the old numbering (now 12/13).** Phases 10, 11 and 12 (re-run) done. Next: Phase 13 (docs).
+**Phases 1–9 done; Phase 10 (GC) added by the user 2026-12-09 after the validation phase (then Phase 11) found settled RSS unchanged; earlier "Phase 11/12" references below mean the old numbering (now 12/13).** Phases 10-13 done; plan complete.
 
 ---
 
