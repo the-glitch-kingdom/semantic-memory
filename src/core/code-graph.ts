@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, posix, relative, sep } from "node:path";
 import { promisify } from "node:util";
@@ -174,17 +174,30 @@ export async function gitLastChanged(root: string, files: string[]): Promise<Map
   const out = new Map<string, number>();
   if (!files.length) return out;
   const want = new Set(files);
-  let stdout: string;
-  try {
-    ({ stdout } = await run("git", ["-C", root, "-c", "core.quotepath=off", "log", `--since=${CODE_DATE_WINDOW_DAYS}.days`, "--name-only", "--no-renames", "--format=%x01%ct"], { maxBuffer: 1 << 28, timeout: 60_000 }));
-  } catch {
-    return out;
-  }
+  // streamed: the whole log is hundreds of MB on a busy repo (172 MB on k8s/website), and buffering it as one string was the start-up garbage
+  const child = spawn("git", ["-C", root, "-c", "core.quotepath=off", "log", `--since=${CODE_DATE_WINDOW_DAYS}.days`, "--name-only", "--no-renames", "--format=%x01%ct"], { stdio: ["ignore", "pipe", "ignore"] });
+  const timer = setTimeout(() => child.kill(), 60_000);
   let ms = 0;
-  for (const line of stdout.split("\n")) {
+  let tail = "";
+  let done = false;
+  const eat = (line: string) => {
     if (line.startsWith("\x01")) ms = Number(line.slice(1)) * 1000;
     else if (want.has(line) && !out.has(line)) out.set(line, ms); // newest commit first: the first sighting is the last change
-  }
+  };
+  child.stdout.setEncoding("utf-8");
+  child.stdout.on("data", (chunk: string) => {
+    const lines = (tail + chunk).split("\n");
+    tail = lines.pop()!;
+    for (const l of lines) eat(l);
+    if (out.size === want.size && !done) { done = true; child.kill(); } // every file dated: the rest of the log changes nothing
+  });
+  const ok = await new Promise<boolean>((resolve) => {
+    child.on("error", () => resolve(false));
+    child.on("close", (code) => resolve(done || code === 0));
+  });
+  clearTimeout(timer);
+  if (!ok) return new Map();
+  eat(tail);
   return out;
 }
 

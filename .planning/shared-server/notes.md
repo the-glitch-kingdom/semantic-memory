@@ -239,3 +239,20 @@ One model, two contexts, 907 MB RSS. `--trace-gc` on the repeat: V8's own GCs du
 
 ## Eval results: Phase 5
 `test/e2e/shared-acceptance.test.ts` (HEAVY list), 9 tests, all pass (~12 s): C1 to C5 against an in-process daemon (raw socket JSON-RPC), C6 (concurrent writes, kill heal, version-bumped stub with a copied install root and different `package.json` version) and ranking parity against real stub processes. Parity: dedicated `serve` (SHARED=0) vs shared stub on identical copies with a second project answering; search_hybrid/semantic/text, backlinks, forwardlinks, graph_path, graph_statistics equal, numbers within 1e-6. Not measured: parity on the k8s corpus (Phase 3 compare covered that, IDENTICAL).
+
+## Eval results: Phase 6
+Cause (measured, not inferred): on k8s/website `git log --since=365.days --name-only` in `gitLastChanged` prints 172 MB (1,148 commits). `execFile` buffered it as a Buffer, then one string, then `split("\n")` made a line array: ~330-400 MB of garbage that landed in the async `applyCode` step. Fix (`src/core/code-graph.ts`): spawn git and read the stream chunk by chunk, keeping only the partial last line, and kill git once every wanted file is dated (newest commit first, so the rest cannot change a date). `gitFiles`, `changedSince`, `ls-files` are small (13.6k files) and untouched.
+Equivalence on k8s (13,576 files, and a 300-file subset): old buffered result vs new, identical maps, 880 ms for all files.
+`scripts/multi-session.mjs`, k8s, one session, dedicated `serve`, interleaved, one at a time (MB; first answer ms; load start -> end):
+
+| run | build | settled | start-up peak | peak/settled | first answer | load |
+|---|---|---|---|---|---|---|
+| a | 1.35.0 | 870 | 1149 | 1.32 | 5389 | 10.9 -> 9.1 |
+| a | local | 605 | 715 | 1.18 | 2544 | 9.1 -> 7.9 |
+| b | 1.35.0 | 873 | 1168 | 1.34 | 5264 | 7.9 -> 6.7 |
+| b | local | 602 | 715 | 1.19 | 2609 | 6.7 -> 5.7 |
+
+Target (start-up peak within 20% of settled): met, 1.18 and 1.19 (1.35.0: 1.32). Start-up peak -434 / -453 MB, settled -265 / -271 MB vs 1.35.0 (the settled fall is the uncollected garbage that the one-shot GC left behind). Load was 5-11 from other users: the first-answer drop (about half) is large enough to read, but not a benchmark.
+Compare vs 1.35.0, same index (`compare-release.sh --arm same`): k8s `--base` + 17-question smoke set IDENTICAL (0 top-3 changes, graph 0 differences, tokens identical); this repo's `.documentation` clone with `--fixtures --federation` IDENTICAL (186 + 41 questions, entity cards and grounding included, graph 0 differences, tokens identical). The k8s corpus has few code refs, so entity cards and grounding are exercised by the `.documentation` run and the `gitLastChanged` equivalence check above.
+
+Validation: lint and build clean; `npm test` 1 failure in the first run (load-dependent, file not captured), clean on a second run (170 files). No other change.

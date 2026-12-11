@@ -83,10 +83,10 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [x] C6 operations: concurrent writes from two sessions to one vault are serialised, with no lost note. Killing the daemon mid-session, the next search succeeds after an automatic restart (A4). A version-bumped stub starts a new daemon and the old one exits when idle. (all in `test/e2e/shared-acceptance.test.ts`, on HEAVY; the kill heal is also in `shared-daemon.test.ts`)
   - [x] ranking parity: dedicated vs shared, same project, with a second project loaded: identical top-k, scores (1e-6), snippets, graph outputs
   - [x] `npm test` green, commit
-- [ ] Phase 6: Code-graph load garbage (1.35.0 start-up peak not met)
-  - [ ] find where `applyCode` → `loadCodeData`/`fallbackCode`/`gitFiles`/`patchStale` allocate the ~330–400 MB on the k8s corpus (heap-over-time probe, as in the 1.35.0 notes) and cut it: stream or chunk git output, no whole-repo string copies, reuse buffers
-  - [ ] target: start-up peak within 20% of settled on the k8s corpus (two same-run repeats vs 1.35.0, load average recorded); entity cards, grounding and code-graph outputs identical (compare script)
-  - [ ] unit for any changed parser; `npm test` green, commit
+- [x] Phase 6: Code-graph load garbage (1.35.0 start-up peak not met)
+  - [x] find where `applyCode` → `loadCodeData`/`fallbackCode`/`gitFiles`/`patchStale` allocate the ~330–400 MB on the k8s corpus (heap-over-time probe, as in the 1.35.0 notes) and cut it: stream or chunk git output, no whole-repo string copies, reuse buffers
+  - [x] target: start-up peak within 20% of settled on the k8s corpus (two same-run repeats vs 1.35.0, load average recorded); entity cards, grounding and code-graph outputs identical (compare script)
+  - [x] unit for any changed parser; `npm test` green, commit (cause: `gitLastChanged` buffered a 172 MB `git log` as one string; now streamed and stopped once every wanted file is dated)
 - [ ] Phase 7: Storage cleanups promised for 1.36.0
   - [ ] FIRST check what 1.35.0 does with a 1.36.0 folder: `hnsw-meta.json` without `text`, a bumped `INDEX_SCHEMA_VERSION`, no `embeddings.json`. If 1.35.0 would rebuild or re-embed (two versions sharing a folder would rebuild each other), don't bump. Instead write the change so 1.35.0 still reads it, or defer it, and record the decision. Dropping 1.34.0 compatibility is approved (user, 2026-12-11); the CHANGELOG and upgrade guide say so.
   - [ ] `hnsw-meta.json` stops writing `text` (with or without a schema bump, per the check); old files with `text` still load
@@ -259,7 +259,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Phase 4: a socket paused while reading the hello does not resume when `StdioServerTransport` adds its data listener, so no tool call was answered; the daemon calls `sock.resume()` after `connect`. Found by the first e2e run.
 
 ## Status
-**Currently in Phase 6** - Phases 1, 2, 3, 4 and 5 done (research and 1.35.0 baselines in notes.md)
+**Currently in Phase 7** - Phases 1, 2, 3, 4, 5 and 6 done (research and 1.35.0 baselines in notes.md)
 
 ---
 

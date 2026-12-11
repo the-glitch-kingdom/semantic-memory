@@ -179,6 +179,17 @@ describe("fallbackCode (no export)", () => {
     expect(Math.abs(m.get("new.txt")! - (Date.now() - 30 * day))).toBeLessThan(2 * day);
   });
 
+  it("gitLastChanged reads a log larger than one pipe chunk and stops once every file is dated", async () => {
+    const { root, commit } = repo();
+    const bulk: Record<string, string> = {};
+    for (let i = 0; i < 3000; i++) bulk[`dir/a-very-long-file-name-to-fill-the-pipe-${i}.txt`] = "x"; // ~170 KB of log, several chunks
+    commit(new Date(Date.now() - 20 * 86_400_000).toISOString(), bulk);
+    commit(new Date(Date.now() - 10 * 86_400_000).toISOString(), { "last.txt": "x" });
+    const want = ["last.txt", "dir/a-very-long-file-name-to-fill-the-pipe-0.txt", "dir/a-very-long-file-name-to-fill-the-pipe-2999.txt"];
+    const m = await gitLastChanged(root, want);
+    expect([...m.keys()].sort()).toEqual([...want].sort());
+  });
+
   it("outside a repo there is nothing", async () => {
     mkdirSync(join(tmp, "v"), { recursive: true });
     const d = await fallbackCode(tmp, join(tmp, "v"), [{ path: "a.md", codeRefs: ["x/y.py", "do_thing"] }]);
