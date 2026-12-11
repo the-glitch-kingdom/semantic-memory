@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { setFlagsFromString } from "node:v8";
@@ -314,7 +314,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
         process.stderr.write(`Vector cache unreadable, chunks will be embedded again: ${err?.message ?? err}\n`);
         return new Map<string, Float32Array>();
       });
-      // 1.34.0 folder: the next save writes embeddings.bin (the JSON stays for an older server sharing the folder)
+      // 1.34.0 folder: the next save writes embeddings.bin and removes the JSON
       if (!options.locked && vectors.size > 0 && !existsSync(join(indexPath, "embeddings.bin"))) vectorsDirty = true;
       await rekeyPositional(vectors);
       vectorsLoaded = true;
@@ -625,6 +625,8 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
       vectorsLoaded = false;
     }
 
+    // the 1.34.0 JSON copy is dead weight once embeddings.bin exists (1.35.0 reads the .bin first)
+    if (!options.locked && !options.readOnly && existsSync(join(indexPath, "embeddings.bin"))) await rm(join(indexPath, "embeddings.json"), { force: true });
     dirty = false; // before the write: a change that lands while it runs (grounding, a sync) must stay dirty for the next save
     const docs = documents;
     const meta = await commitIndex(

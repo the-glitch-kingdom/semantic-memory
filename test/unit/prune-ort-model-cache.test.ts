@@ -20,6 +20,15 @@ describe("pruneOrt", () => {
     expect(existsSync(join(dir, "onnxruntime-node/bin/napi-v6/linux/x64"))).toBe(true);
     expect(existsSync(join(dir, "onnxruntime-node/bin/napi-v6/linux/arm64"))).toBe(false);
   });
+  it("with dropGpu removes the CUDA and TensorRT providers of the kept platform only", async () => {
+    await mk("linux", "x64");
+    const d = join(dir, "onnxruntime-node/bin/napi-v6/linux/x64");
+    for (const f of ["libonnxruntime_providers_cuda.so", "libonnxruntime_providers_tensorrt.so", "libonnxruntime_providers_shared.so", "onnxruntime_binding.node"]) await writeFile(join(d, f), "x");
+    expect(pruneOrt(dir, "linux", "x64")).toEqual([]);
+    expect(pruneOrt(dir, "linux", "x64", true)).toHaveLength(2);
+    expect(existsSync(join(d, "libonnxruntime_providers_shared.so"))).toBe(true);
+    expect(existsSync(join(d, "libonnxruntime_providers_cuda.so"))).toBe(false);
+  });
   it("removes nothing when the platform dir is missing, or onnxruntime-node is absent", async () => {
     await mk("darwin", "arm64");
     expect(pruneOrt(dir, "linux", "x64")).toEqual([]);

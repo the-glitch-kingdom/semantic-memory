@@ -17,7 +17,7 @@ const vecs = chunks.map((_, i) => vec(i + 1));
 const rounded = (rs: { score: number; cosine: number }[]) => rs.map((r) => ({ ...r, score: +r.score.toFixed(6), cosine: +r.cosine.toFixed(6) }));
 
 describe("chunk text read from the documents", () => {
-  it("answers exactly as an index that keeps the text, and the file keeps text for older servers", async () => {
+  it("answers exactly as an index that keeps the text, and the file holds no text (a 1.35.0 server reads text from its documents)", async () => {
     const kept = new VectorIndex(8);
     kept.build(vecs, chunks);
     const lean = new VectorIndex(8);
@@ -31,15 +31,16 @@ describe("chunk text read from the documents", () => {
     const dir = await mkdtemp(join(tmpdir(), "vct-"));
     await lean.save(dir);
     const onDisk = JSON.parse(await readFile(join(dir, "hnsw-meta.json"), "utf-8"));
-    expect(onDisk.map((m: { text: string }) => m.text)).toEqual(chunks.map((c) => c.text));
+    expect(onDisk.every((m: { text?: string }) => m.text === undefined)).toBe(true);
 
-    // an old file (with text) and a new one both load lean
+    // a 1.35.0 file (with text) and a new one both load lean
+    await writeFile(join(dir, "hnsw-meta.json"), JSON.stringify(chunks));
     const back = new VectorIndex(8);
     back.useDocs((p) => lookup.get(p));
     expect(await back.load(dir)).toBe(true);
     expect(back.getChunkMeta().every((m) => m.text === undefined)).toBe(true);
     expect(rounded(back.search(vec(3), 5))).toEqual(rounded(kept.search(vec(3), 5)));
-    await writeFile(join(dir, "hnsw-meta.json"), JSON.stringify(chunks.map(({ text, ...m }) => m)));
+    await writeFile(join(dir, "hnsw-meta.json"), JSON.stringify(onDisk));
     const noText = new VectorIndex(8);
     noText.useDocs((p) => lookup.get(p));
     await noText.load(dir);

@@ -12,7 +12,7 @@ export const EXACT_MAX_VECTORS = 100_000;
 export interface ChunkMeta {
   docPath: string;
   chunkIndex: number;
-  /** absent once the index reads chunk text from the documents (`useDocs`); always written to hnsw-meta.json so a 1.34.0 server sharing the folder still finds it */
+  /** absent once the index reads chunk text from the documents (`useDocs`); no longer written to hnsw-meta.json (old files that have it still load) */
   text?: string;
   /** metadata chunk (purpose, symptom phrase, or the doc summary `field: "doc"`, which never shows as `matched`); absent on body chunks and on indexes from before it existed */
   kind?: "meta";
@@ -255,10 +255,7 @@ export class VectorIndex {
     if (!this.index) return;
 
     this.index.writeIndexSync(join(indexPath, "hnsw.bin"));
-    await writeFile(
-      join(indexPath, "hnsw-meta.json"),
-      JSON.stringify(this.chunkMeta.map((m) => (m && m.text === undefined ? { ...m, text: this.textOf(m) } : m)))
-    );
+    await writeFile(join(indexPath, "hnsw-meta.json"), JSON.stringify(this.chunkMeta));
   }
 
   async load(indexPath: string): Promise<boolean> {

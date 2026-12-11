@@ -272,9 +272,9 @@ for item in "${RSYNC_INCLUDES[@]}"; do
   fi
 done
 
-# The fleet is linux x64: drop the other platforms' onnxruntime-node binaries from the staged copy (not the repo's).
+# The fleet is linux x64 on CPU: drop the other platforms' onnxruntime-node binaries and the CUDA/TensorRT providers from the staged copy (not the repo's).
 if [[ -d "${PLUGIN_STAGE}/node_modules" ]]; then
-  node "${REPO_ROOT}/bin/prune-ort.js" "${PLUGIN_STAGE}/node_modules" linux x64
+  node "${REPO_ROOT}/bin/prune-ort.js" "${PLUGIN_STAGE}/node_modules" linux x64 gpu
 fi
 
 # Copy the model cache — mirror the entire ~/.semantic-sidekick/models/ tree.

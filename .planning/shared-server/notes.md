@@ -256,3 +256,11 @@ Target (start-up peak within 20% of settled): met, 1.18 and 1.19 (1.35.0: 1.32).
 Compare vs 1.35.0, same index (`compare-release.sh --arm same`): k8s `--base` + 17-question smoke set IDENTICAL (0 top-3 changes, graph 0 differences, tokens identical); this repo's `.documentation` clone with `--fixtures --federation` IDENTICAL (186 + 41 questions, entity cards and grounding included, graph 0 differences, tokens identical). The k8s corpus has few code refs, so entity cards and grounding are exercised by the `.documentation` run and the `gitLastChanged` equivalence check above.
 
 Validation: lint and build clean; `npm test` 1 failure in the first run (load-dependent, file not captured), clean on a second run (170 files). No other change.
+
+## Eval results: Phase 7
+
+- Check: 1.35.0 (same `vector.ts`/`context.ts` code: `newVector()` calls `useDocs`, which strips text and reads it from `docs.cache.json`) loads a `hnsw-meta.json` without `text` and never reads `embeddings.json` when `embeddings.bin` exists. No `INDEX_SCHEMA_VERSION` bump, so neither version rebuilds the other's folder.
+- Measured both ways: a fixture vault indexed by the 1.36.0 build (textless meta), then `search` by the 1.35.0 package: same top paths as local, `meta.json` byte-identical afterwards (no rebuild). The other way (1.35.0 folder, 1.36.0 serves) is the compare `--arm same` run: IDENTICAL on `.documentation` clone (186 questions) and federation (41), 0 top-3 changes.
+- Code: `VectorIndex.save` writes `chunkMeta` as is; `save()` in `context.ts` removes `embeddings.json` once `embeddings.bin` exists (not for `locked` or `readOnly`); `bin/prune-ort.js` takes a 4th arg `gpu` that also drops `libonnxruntime_providers_cuda|tensorrt.*` of the kept platform, used by `build-offline-tarball.sh`.
+- Dropped 1.34.0 compatibility (user-approved): a 1.34.0 server on a 1.36.0 folder finds no chunk text and no `embeddings.json`, so it re-embeds. 1.7.2/1.8 positional-key re-key still works from a genuine old `hnsw-meta.json` (text present there).
+- Tarball size not measured here (Phase 13).
