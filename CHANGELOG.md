@@ -4,6 +4,51 @@ All notable changes to semantic-memory (formerly semantic-sidekick) will be docu
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-12-11
+
+Issue #118 part 2 (one server for all sessions) and #121 items 3 and 4 (grep steering, per-prompt injection). Search results are meant to be identical to 1.35.0 (`scripts/compare-release.sh`, dedicated and shared arms). Final multi-session memory and token numbers are recorded at release validation.
+
+### Added
+
+- #118: shared server. One `semantic-memory daemon` per install and version holds every project's index and ONE embedding model; each session runs a small dependency-free stub (`bin/shared-bridge.js`) that answers `initialize` at once, starts the daemon when needed and forwards requests over a Unix socket (0700 directory, 0600 socket; the first line of a connection names the project, so a tool request can never pick another project). Each project keeps its own BM25, usage log, schema, graph and vectors; contexts unload after `SEMANTIC_MEMORY_CONTEXT_IDLE_MS` (default 15 min) and the daemon exits after `SEMANTIC_MEMORY_DAEMON_IDLE_MS` (default 10 min) with nothing loaded. If the daemon dies, the next call restarts it. Log: next to the socket. `serve --shared` opts a `.mcp.json` entry in. Socket directory: `SEMANTIC_MEMORY_RUN_DIR`, else `$XDG_RUNTIME_DIR/semantic-memory`, else `~/.semantic-sidekick/run`.
+- #121: `SEMANTIC_MEMORY_INJECT_FILTER=1` (opt-in) skips the per-prompt search for prompts that are not project lookups (deterministic classifier, no model call).
+- `healthcheck` upgrade checks (slow tier only): `shared_daemon`, `session_servers`, `dedicated_servers`, `plugin_deps_pruned`, `stale_embeddings_json`, `extra_models`. `--fix` never stops a process or deletes data; it prints the command.
+- Eval: a `tokens` section (estimator ceil(chars/4), per-tool p50/p95/max) in `eval --baseline` and `--check` (`--token-tolerance`, default 0.1), process-tree resources (`--daemon-pid`), `compare-release.sh --arm shared`, `scripts/multi-session.mjs`.
+
+### Changed
+
+- **The plugin's servers use the shared daemon by default.** `SEMANTIC_MEMORY_SHARED=0` turns that off (dedicated server per session, as in 1.35.0) and also overrides `serve --shared`. `knownSecrets` for redaction is fixed at the env of the stub that first started the daemon.
+- #121: a grep of the indexed docs is no longer denied. The `PreToolUse` deny-once is gone; after a prose grep (two or more plain words) that found nothing, or at 1,000+ docs one that returned more than 50 lines, a `PostToolUse` (and, for compound commands, `PostToolUseFailure`) hook adds the top 3 doc hits. Identifiers, paths, quoted errors and single words pass through untouched. Off switches are unchanged (`SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0`).
+- #121: "Not in the docs" in the injected block lists only identifier-shaped terms, so filler and typos are no longer reported as missing. A capitalised vendor name (`Hotjar`) is no longer reported as absent.
+- `hnsw-meta.json` no longer stores chunk text, and `embeddings.json` is removed once `embeddings.bin` is saved. **Dropped 1.34.0 compatibility:** a 1.34.0 server on a folder written by 1.36.0 finds no chunk text and no `embeddings.json` and re-embeds. 1.35.0 reads a 1.36.0 folder without a rebuild.
+- The offline tarball also drops the CUDA and TensorRT onnxruntime providers.
+- `session_run` runs in the project root (needed once one process serves many projects).
+
+### Fixed
+
+- The code-graph load streams the 365-day `git log` (172 MB on k8s) instead of buffering it, which was the start-up garbage behind the 1.35.0 start-up peak.
+
+### Injection numbers (held-out, 33 useful lookups and 191 non-lookups; the default is unchanged: floor 0.35, no filter)
+
+| arm | useful lookups lost | non-lookups cut | tokens per 100 prompts |
+|---|---|---|---|
+| today (0.35) | 0 | 0% | 33,052 |
+| floor 0.45 | 6% | 42% | 22,060 |
+| classifier, opt-in | 15% (5/33) | 86% | 10,099 |
+
+The classifier missed the bar for a default (at most 1 lost in 50), so it is opt-in; a higher floor loses lookups as fast as it cuts noise.
+
+### Upgrading to 1.36.0
+
+Sessions opened before the update keep their 1.35 dedicated servers (and their memory) until they restart. Every path ends with `semantic-memory healthcheck`: `shared_daemon` should read reachable once a session has run, with nothing else warned. The CLI prints the command for each warning; none is run for you.
+
+- **Plugin:** `claude plugin marketplace update`, `claude plugin update semantic-memory`, restart sessions. If `plugin_deps_pruned` warns, reclaim about 500 MB: `node <plugin root>/bin/prune-ort.js <plugin data>/node_modules linux x64 gpu`.
+- **Project `.mcp.json` entry:** the next start fetches 1.36.0. Add `"--shared"` to the `serve` args, or run `normalize-config --to-plugin`. Clear a stale npx cache: `rm -rf ~/.npm/_npx/*/node_modules/@theglitchking`.
+- **Both plugin and `.mcp.json`:** the plugin's servers stand down while a `semantic-*` entry exists, so follow the `.mcp.json` steps.
+- **Offline tarball:** extract, `./install-offline.sh` (`--rollback` is available; `--verify` should exit 0).
+- **CLI only:** `npm i -g @theglitchking/semantic-memory@1.36.0`. There is no daemon unless you use `serve --shared` or the plugin.
+- **Cleanup:** `semantic-memory models --delete` removes cached models other than the configured one; a stale `embeddings.json` goes at the next save by a writable 1.36.0 server (or `rm` it). Opt out of sharing with `SEMANTIC_MEMORY_SHARED=0`.
+
 ## [1.35.0] - 2026-12-09
 
 Issue #118 part 1 (memory footprint) and #119 (eval graph arm and resources). Search results are identical to 1.34.0 (same top-k paths and order, scores within 1e-6, checked through MCP with `scripts/compare-release.sh`), except the graph change named under Fixed. One garbage collection after a warm load or a rebuild (never on the query path) makes the settled RSS deterministic: on a 25k-chunk corpus 1.35.0 settled at about 1,145 MB every run, against 1,600 MB for 1.34.0 in two same-run measurements (-451 and -460 MB). 1.34.0 sometimes collects that garbage itself (859 MB in one earlier run), so the saving is up to about 450 MB against an un-collected 1.34.0 and none against a lucky one. The start-up peak is not lower than settled (about 1,515 MB, +32%): a GC cannot lower a peak, and that garbage comes from the code-graph load, left for 1.36.0. The cold reindex peak is 19% lower (2,418 MB to 1,964 MB). Further saving needs the opt-in int8 model or the 1.36.0 shared server.
