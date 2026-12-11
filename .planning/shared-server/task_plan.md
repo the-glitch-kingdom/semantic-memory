@@ -49,6 +49,13 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [ ] `scripts/compare-release.sh` and the same-index step of `scripts/gate-release.sh` gain a **shared arm**: the local build served through the stub/daemon, with a SECOND project (the federation fixture or a copy of the k8s corpus) loaded in the same daemon before and during the run. The diff is against the dedicated arm and the previous release, with no band on top-3 paths.
   - [ ] multi-session resource scenario: N = 1, 2, 3 sessions on the same project, plus 2 sessions on two projects. Measure total RSS across all semantic-memory processes, the start-up peak and the first answer. Record 1.35.0 (dedicated) now as the baseline in notes.md: k8s corpus (`/tmp/claude-1000/corpus/k8s-website`, kubernetes/website @81c1bdff7c7b8331d03409611e70fb252e3aceff; re-clone if gone) plus this repo's `.documentation`.
   - [ ] test isolation: every test and harness run uses its own socket directory (env override) so nothing touches a live daemon on this machine
+  - [ ] **token spend KPI, per tool** (user, 2026-12-11). Records the context cost of every MCP tool response the eval makes, in both arms (in-process and `--via mcp`):
+    - **What is counted:** the response text exactly as the agent receives it.
+    - **Count:** characters, and estimated tokens from one local, deterministic estimator (no network, no API call). The estimator and its ratio go in notes.md and stay fixed across releases, so deltas are comparable.
+    - **Per tool:** `search_hybrid`, `search_semantic`, `search_text`, `search_graph`, `read_note`, `forwardlinks`/`backlinks`, `graph_path`, `graph_statistics` and any other tool the eval calls. Each gets p50, p95, max and total over the run, plus tokens per answered question for the search arms.
+    - **Baseline:** `baseline.json` gains a `tokens` section. `--check` fails when any tool's p50 or p95 rises by more than a tolerance (default +10%, flag to change it) and prints the per-tool table either way. An older baseline without the section still checks.
+    - **Compare:** `scripts/compare-release.sh` prints the per-tool token table, previous release vs local. Search results stay gated on identity as before; tokens are reported, and the gate fails only on a rise beyond the tolerance.
+    - **Baseline numbers:** record 1.35.0's per-tool numbers in notes.md on k8s, this repo's `.documentation` and federation.
   - [ ] `npm test` green, commit
 - [ ] Phase 3: Shared core: many project contexts and one model in one process
   - [ ] a process-wide model cache: `Embedder` instances keyed by the full config key from Phase 1, passed to `buildContext` through `options.embedder`; per-project overrides keep their own instance
@@ -99,6 +106,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [ ] skip the context when grep already matched in the files the semantic search ranks top, or when every hit is `no_strong_match`
   - [ ] zero-match prose grep: show the hits anyway, with "grep found nothing for this wording; these docs may use other words:"
   - [ ] corpus scaling: under ~1,000 docs, steer only on zero-match prose greps; at 1,000 or more, also when the grep returned more than ~50 lines (thresholds named constants, env-overridable)
+  - [ ] token spend: estimated tokens added per steered grep (p50/p95) and total over the Phase 9 / failures replay, with the Phase 2 estimator, vs the 1.35.0 deny-and-retry round trip
   - [ ] latency: the hook must not add more than the current injection hook does per call. Measure p50/p95 on this repo, and use the shared daemon if Phase 1 found it simpler and faster.
   - [ ] unit: classifier table (identifiers, paths, regex, quoted errors, prose); skip rules; zero-match message; off switches; outage-silence; a grep of a non-indexed folder adds nothing
   - [ ] e2e (hooks run as processes with real hook JSON for Grep success, Bash success, Bash exit 1)
@@ -114,6 +122,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 
     and keeps prose questions about the project.
   - [ ] score floor: measure 0.35 (today), 0.45, 0.55 and 0.65 on the held-out set. The cost to minimise is a suppressed real lookup.
+  - [ ] token spend: estimated tokens injected per prompt and per 100 prompts on the held-out set, today vs the new classifier and floor, with the Phase 2 estimator (report next to the recall cost)
   - [ ] "Not in the docs: `x`" only for identifier-shaped terms (not typos or filler words like `readc`, `nah`)
   - [ ] change the default only if, on the held-out set, real lookups lose at most 1 in 50 of their useful injections while non-lookup injections drop substantially. Otherwise ship the classifier opt-in and record the numbers. Either way the numbers go into notes.md and the CHANGELOG.
   - [ ] SessionStart and Stop paths unchanged
@@ -168,6 +177,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
     - cold reindex peak.
 
     Two same-run repeats, with the load average recorded.
+  - [ ] token spend per tool vs 1.35.0 (Phase 2 KPI) on all three corpora: `--check` passes, and the table goes in notes.md and the CHANGELOG; hook token spend (Phases 8 and 9) re-measured
   - [ ] Phase 5 acceptance e2e all green; plus by hand with the real Claude Code:
     1. `npm pack`, untar, then `claude -p --plugin-dir <untarred>` in two projects at once: one daemon, each answers from its own project.
     2. `kill` the daemon mid-session: the next search works.
@@ -202,6 +212,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [ ] `README.md`, `SECURITY.md` (socket permissions, project binding), `ROADMAP.md`, `commands/healthcheck.md` (daemon check, if healthcheck gains one)
   - [ ] `AGENTS.md` via `regenerate_contract` if the tool surface or contract text changed
   - [ ] KB facts (gotchas): a Bash grep with no match exits 1 and fires `PostToolUseFailure`, not `PostToolUse`; any Phase 3/4 gotchas found
+  - [ ] the eval docs (the doc that documents `eval --baseline`/`--check` and `compare-release.sh`): the `tokens` section, the estimator, the tolerance flag and how to read the per-tool table
   - [ ] `npx hewtd maintain --quick`; lint and build
 
 ## Key Questions
@@ -216,6 +227,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Process-global GC (proposed by us; Phase 3 confirms by measurement): only when no request is in flight in any context; never makes another project's query wait.
 - Prompt filtering stays deterministic: prompt text never goes to Jev (global rule: no unredacted text to TypeSafe; a hook-path LLM call adds latency to every prompt).
 - Upgrade path is part of the release (user, 2026-12-11): a Phase 10 upgrade inventory plus healthcheck checks, an upgrade guide validated by a fresh agent following only it, and an "Upgrading to 1.36.0" section in the CHANGELOG, GitHub release and issue comments.
+- Token spend is a KPI, measured per tool (user, 2026-12-11): a `tokens` section in the eval baseline and the compare, gated at +10% per tool. Estimates are local and deterministic, never an API call.
 - Grep steering reads grep's own result, so it is post-tool (`PostToolUse` + `PostToolUseFailure`), not `PreToolUse`.
 
 - Dropping 1.34.0 folder compatibility (user, 2026-12-11): approved.
