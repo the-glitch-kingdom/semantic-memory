@@ -307,3 +307,18 @@ Median injected block: 325 tokens (dev), 331 (held-out). Useful lookups score lo
 **"Not in the docs"** now lists only identifier-shaped terms (`_ . / - ( )`, camelCase/PascalCase, ALL_CAPS 3+). This has no recall cost (it only drops a claim) so it IS the default. Over the stored sets, blocks carrying a "Not in the docs" line fall from 33 to 3 (dev) and 29 to 2 (held-out); the dropped terms are typos and filler (`seperate`, `ahh`, `reboot`, `noone`). Cost: a capitalised vendor name (`Hotjar`) is no longer reported as absent.
 
 SessionStart and Stop paths are untouched (only `handlePrompt` and `formatContextBlock` changed). For the CHANGELOG (Phase 11): opt-in `SEMANTIC_MEMORY_INJECT_FILTER=1`, numbers above, the "Not in the docs" change. For Phase 14: configuration-reference (env var), injection-points.md. Phase 13 re-runs the held-out table on the final code.
+
+## Eval results: Phase 10 (upgrade path)
+
+Upgrade inventory (the written guide in Phase 14 follows this; every path ends with `semantic-memory healthcheck`, which must show `shared_daemon ... reachable` once a session has run, and nothing else warned):
+
+| Path | Steps | Left behind | Worked when |
+|---|---|---|---|
+| (a) plugin | `claude plugin marketplace update`, `claude plugin update semantic-memory`, restart sessions | 1.35 dedicated servers of old sessions; plugin-data `node_modules` with CUDA (reuse of an unchanged dependency set keeps it): `node <plugin root>/bin/prune-ort.js <data>/node_modules linux x64 gpu`; `embeddings.json` | one `daemon --socket` process for all sessions; `shared_daemon` ok |
+| (b) `.mcp.json` entry | `npx` form: next start fetches 1.36; add `"--shared"` to `serve` args, or `normalize-config --to-plugin` | stale npx cache (`rm -rf ~/.npm/_npx/*/node_modules/@theglitchking`), dedicated servers | `session_servers` ok |
+| (c) both | the plugin stands down while a `semantic-*` entry exists: do (b) | as (a) and (b) | as (b) |
+| (d) offline tarball | extract, `./install-offline.sh` (atomic swap, `--rollback` available); the tarball's prune now drops CUDA | `.previous/` | `install-offline.sh --verify` exit 0, `shared_daemon` ok |
+| (e) CLI only | `npm i -g @theglitchking/semantic-memory@1.36.0`; no daemon unless `serve --shared` or the plugin | extra models (`semantic-memory models --delete`) | `--version` 1.36.0 |
+
+Checks: `src/core/upgrade-checks.ts`, in the slow tier (so `--fast` and the SessionStart banner never pay for or show them). The CLI prints each warned check's command under the banner. `--fix` plans none of them: every cleanup stops a process or deletes data, so `planFixes` reports the command as skipped.
+`normalize-config`: documented, not coded (`--to-plugin` already exists; hand-adding `--shared` is one word). Checked this machine: the plugin data folder still holds `libonnxruntime_providers_cuda.so`, so `plugin_deps_pruned` has a real specimen.

@@ -128,30 +128,30 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [x] SessionStart and Stop paths unchanged
   - [x] unit: classifier table from the held-out set; floor env override still works; the instruction line still present when something is injected
   - [x] `npm test` green, commit
-- [ ] Phase 10: Upgrade path to the shared server (user, 2026-12-11: the release must tell people how to clean up and get the shared server working)
-  - [ ] inventory every install path and what each needs to end up on the shared server. Record per path: steps, what is left behind, and how to tell it worked.
+- [x] Phase 10: Upgrade path to the shared server (user, 2026-12-11: the release must tell people how to clean up and get the shared server working)
+  - [x] inventory every install path and what each needs to end up on the shared server. Record per path: steps, what is left behind, and how to tell it worked.
     - (a) plugin from the marketplace (`claude plugin marketplace update` + `claude plugin update`, restart);
     - (b) a project `.mcp.json` `semantic-*` entry (npx `@latest` or pinned; the plugin servers stand down for it);
     - (c) both at once;
     - (d) the offline tarball (`install-offline.sh`);
     - (e) CLI only (`npm i -g`).
-  - [ ] leftovers to clean:
+  - [x] leftovers to clean:
     - 1.35 dedicated servers still running in sessions opened before the update (they keep their own memory until those sessions restart);
     - stale npx caches;
     - a plugin data folder whose `node_modules` predates the 1.35 prune (CUDA still there: reinstall to reclaim ~500 MB);
     - `embeddings.json` (Phase 7);
     - cached models other than the configured one (`semantic-memory models --delete`);
     - a daemon from an older version that has not exited yet.
-  - [ ] `healthcheck` (and `/semantic-memory:healthcheck`) gains upgrade checks, and `--fix` applies only the safe ones; anything that stops a process or deletes data only prints the command. It checks:
+  - [x] `healthcheck` (and `/semantic-memory:healthcheck`) gains upgrade checks, and `--fix` applies only the safe ones; anything that stops a process or deletes data only prints the command. It checks:
     - shared daemon reachable, and its version;
     - this session's servers shared or dedicated, and why (`SEMANTIC_MEMORY_SHARED=0`, a `.mcp.json` entry without `--shared`);
     - dedicated semantic-memory servers still running from older versions;
     - plugin data `node_modules` not pruned;
     - stale `embeddings.json`;
     - extra cached models.
-  - [ ] `normalize-config`: `--to-plugin` already moves a project to the plugin servers. Add or document the `.mcp.json` route to the shared server (`serve --shared`), whichever is smaller. Never rewrite a user's `.mcp.json` without the existing dry-run/confirm flow.
-  - [ ] unit: each healthcheck upgrade check (present/absent), `--fix` never kills a process or deletes data without the flag; integration: healthcheck on a 1.35.0-shaped install reports each leftover
-  - [ ] `npm test` green, commit
+  - [x] `normalize-config`: `--to-plugin` already moves a project to the plugin servers. Add or document the `.mcp.json` route to the shared server (`serve --shared`), whichever is smaller. Never rewrite a user's `.mcp.json` without the existing dry-run/confirm flow.
+  - [x] unit: each healthcheck upgrade check (present/absent), `--fix` never kills a process or deletes data without the flag; integration: healthcheck on a 1.35.0-shaped install reports each leftover
+  - [x] `npm test` green, commit
 - [ ] Phase 11: Release prep
   - [ ] 1.36.0 in all five version fields (`package.json`, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, `AGENTS.md` frontmatter), then `npm install --package-lock-only --ignore-scripts`
   - [ ] CHANGELOG 1.36.0, which names:
@@ -265,7 +265,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Phase 4: a socket paused while reading the hello does not resume when `StdioServerTransport` adds its data listener, so no tool call was answered; the daemon calls `sock.resume()` after `connect`. Found by the first e2e run.
 
 ## Status
-**Currently in Phase 10** - Phases 1 to 9 done (research and 1.35.0 baselines in notes.md)
+**Currently in Phase 11** - Phases 1 to 10 done (research and 1.35.0 baselines in notes.md)
 
 ---
 
@@ -281,3 +281,8 @@ When complete, archive it instead of deleting it:
 
     /plan-status                  # confirm this plan reads COMPLETE
     /archive-plan shared-server    # -> .planning/.archive/shared-server/
+
+### Phase 10 decisions
+- The upgrade checks live in the slow tier, not the fast one: the fast tier feeds the SessionStart banner, and a `ps` scan plus model-cache listing would add latency and nag users who deliberately keep another model (`extra_models` assumes the default model).
+- `session_servers` cannot see another process's env, so it reports this process's `SEMANTIC_MEMORY_SHARED=0` and the project's `.mcp.json`.
+- `dedicated_servers` matches `ps` rows with `serve` and no `--shared`; it cannot tell versions apart, so it lists every one.

@@ -978,6 +978,8 @@ program
       if (banner) {
         console.log("");
         console.log(banner);
+        const { UPGRADE_CHECKS } = await import("../core/upgrade-checks.js");
+        for (const f of filterToDrift(result).filter((x) => x.detail && UPGRADE_CHECKS.has(x.check))) console.log(`\n${f.check}:\n  ${f.detail!.replace(/\n/g, "\n  ")}`);
       } else {
         console.log(`\n✓ no drift detected (${result.findings.length} checks ran in ${result.duration_ms}ms)`);
       }
