@@ -44,19 +44,19 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
     - `notifications/tools/list_changed` support;
     - what the stub sees as `CLAUDE_PROJECT_DIR` and cwd.
   - [x] how the hooks search today (notes.md section 5: CLI spawn ~1.0 s, whole hook p50 ~2.0 s; daemon call would be the win, adopt only if Phase 4 makes it trivial) (`hooks/vault-context.js`: CLI spawn, model load, latency per prompt), and whether they could call the shared process instead (record it; only adopt if it is simpler and measured faster)
-- [ ] Phase 2: Measurement for a shared process (before building it; without it every later compare is vacuous)
-  - [ ] `eval --via mcp` resources: sample the process tree that actually holds the index: stub plus daemon, reported apart and summed, when the server is a stub. The settled/peak/start-up numbers must name which pid they are.
-  - [ ] `scripts/compare-release.sh` and the same-index step of `scripts/gate-release.sh` gain a **shared arm**: the local build served through the stub/daemon, with a SECOND project (the federation fixture or a copy of the k8s corpus) loaded in the same daemon before and during the run. The diff is against the dedicated arm and the previous release, with no band on top-3 paths.
-  - [ ] multi-session resource scenario: N = 1, 2, 3 sessions on the same project, plus 2 sessions on two projects. Measure total RSS across all semantic-memory processes, the start-up peak and the first answer. Record 1.35.0 (dedicated) now as the baseline in notes.md: k8s corpus (`/tmp/claude-1000/corpus/k8s-website`, kubernetes/website @81c1bdff7c7b8331d03409611e70fb252e3aceff; re-clone if gone) plus this repo's `.documentation`.
-  - [ ] test isolation: every test and harness run uses its own socket directory (env override) so nothing touches a live daemon on this machine
-  - [ ] **token spend KPI, per tool** (user, 2026-12-11). Records the context cost of every MCP tool response the eval makes, in both arms (in-process and `--via mcp`):
+- [x] Phase 2: Measurement for a shared process (before building it; without it every later compare is vacuous)
+  - [x] `eval --via mcp` resources: sample the process tree that actually holds the index: stub plus daemon, reported apart and summed, when the server is a stub. The settled/peak/start-up numbers must name which pid they are.
+  - [x] `scripts/compare-release.sh` and the same-index step of `scripts/gate-release.sh` gain a **shared arm**: the local build served through the stub/daemon, with a SECOND project (the federation fixture or a copy of the k8s corpus) loaded in the same daemon before and during the run. The diff is against the dedicated arm and the previous release, with no band on top-3 paths.
+  - [x] multi-session resource scenario: N = 1, 2, 3 sessions on the same project, plus 2 sessions on two projects. Measure total RSS across all semantic-memory processes, the start-up peak and the first answer. Record 1.35.0 (dedicated) now as the baseline in notes.md: k8s corpus (`/tmp/claude-1000/corpus/k8s-website`, kubernetes/website @81c1bdff7c7b8331d03409611e70fb252e3aceff; re-clone if gone) plus this repo's `.documentation`.
+  - [x] test isolation: every test and harness run uses its own socket directory (env override) so nothing touches a live daemon on this machine
+  - [x] **token spend KPI, per tool** (user, 2026-12-11). Records the context cost of every MCP tool response the eval makes, in both arms (in-process and `--via mcp`):
     - **What is counted:** the response text exactly as the agent receives it.
     - **Count:** characters, and estimated tokens from one local, deterministic estimator (no network, no API call). The estimator and its ratio go in notes.md and stay fixed across releases, so deltas are comparable.
     - **Per tool:** `search_hybrid`, `search_semantic`, `search_text`, `search_graph`, `read_note`, `forwardlinks`/`backlinks`, `graph_path`, `graph_statistics` and any other tool the eval calls. Each gets p50, p95, max and total over the run, plus tokens per answered question for the search arms.
     - **Baseline:** `baseline.json` gains a `tokens` section. `--check` fails when any tool's p50 or p95 rises by more than a tolerance (default +10%, flag to change it) and prints the per-tool table either way. An older baseline without the section still checks.
     - **Compare:** `scripts/compare-release.sh` prints the per-tool token table, previous release vs local. Search results stay gated on identity as before; tokens are reported, and the gate fails only on a rise beyond the tolerance.
     - **Baseline numbers:** record 1.35.0's per-tool numbers in notes.md on k8s, this repo's `.documentation` and federation.
-  - [ ] `npm test` green, commit
+  - [x] `npm test` green, commit
 - [ ] Phase 3: Shared core: many project contexts and one model in one process
   - [ ] a process-wide model cache: `Embedder` instances keyed by the full config key from Phase 1, passed to `buildContext` through `options.embedder`; per-project overrides keep their own instance
   - [ ] a context registry keyed by notes folder plus mode (`readOnly`, `locked`, `int8`). Each entry is created on the first connection from its project, refcounted by connections, unloaded after an idle period with no connection (default 15 min, env override) and loaded again on use. No swapping or pooling.
@@ -241,12 +241,18 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 
 - Dropping 1.34.0 folder compatibility (user, 2026-12-11): approved.
 
+- Phase 2 token estimator: ceil(characters / 4), fixed (notes.md "Eval results: Phase 2"). `--check` and compare fail a tool only when its p50 or p95 rose by more than the tolerance AND more than 5 tokens (an integer-rounding floor, like the resources floors).
+- Phase 2 `baseline.json`: the `tokens` section lives in the eval's own `<eval dir>/baseline.json` (`eval --baseline`), not in `test/retrieval-eval/baseline.json` (the test floors file has a different shape and no tool-reply data). Recorded 1.35.0 baselines are in notes.md and `/tmp/claude-1000/corpus/evaldir135/baseline.json`.
+- Phase 2 shared arm: `compare-release.sh --arm shared` and the gate's shared step are wired but cannot run until Phase 4 adds `serve --shared`; the script exits 3 and the gate prints "shared arm SKIPPED" until then. Phase 4 must make them run, and Phase 13's gate must not show SKIPPED.
+
 ## Errors Encountered
 - Phase 1: the plan's premise "a Bash grep with no match fires `PostToolUseFailure` (32 of 127 logged failures)" is wrong in Claude Code 2.1.346. Measured with hooks on a toy `claude -p` run: a bare `grep`/`rg`/`git grep` no-match is `PostToolUse`; only compound commands (`grep x && y`) exit 1 into `PostToolUseFailure`. `failures.jsonl` has 42 of 128 entries with a grep segment, of which 10 exit 1 (all compound). Phase 8 and the Phase 14 KB fact are rewritten; the mechanism (hook on `PostToolUse` for `Grep|Bash`) is unchanged but is now the main path.
 - Phase 1: the plan's stub risk "initialize timeout ~5 s" is stale for 2.1.346: initialize at 7 s connects, at 35 s Claude cancels at ~27 s. The stub still answers at once.
+- Phase 2: adding a tsup entry for a file under `src/core/retrieval-eval/` broke the dts build (`Cannot find name 'node:fs'` in unrelated files); the same file at `src/core/eval-spend.ts` builds. Cause not chased (rootDir quirk); kept the file at the working path.
+- Phase 2: `multi-session.mjs` printed NaN peaks when a process was sampled before it had a VmRSS line; fixed (treated as 0), the k8s scenarios were re-run.
 
 ## Status
-**Currently in Phase 2** - Phase 1 done (research in notes.md)
+**Currently in Phase 3** - Phases 1 and 2 done (research and 1.35.0 baselines in notes.md)
 
 ---
 

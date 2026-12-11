@@ -10,7 +10,8 @@ import { loadPathClassConfig } from "../path-class.js";
 import { openEval, type EvalVia } from "./runner.js";
 import { facetIssue, formatArm, grepPattern, parseGolden, runFacetEval, type ArmFn, type ArmMetrics, type FacetCase } from "./metrics.js";
 import { checkGraph, formatGraph, loadEntityProbes, runGraphEval, truthGraph, type GraphReport } from "./graph.js";
-import { checkResources, coldReindex, loadNow, procUsage, type Resources } from "./resources.js";
+import { checkResources, coldReindex, loadNow, processCosts, type Resources } from "./resources.js";
+import { checkSpend, formatSpend, type Spend } from "../eval-spend.js";
 import { diagnose, formatSections, judgeTargets, top3Shares, type Diagnosis, type Ground, type TargetsReport } from "./report.js";
 import type { Targets } from "./targets.js";
 
@@ -80,6 +81,8 @@ export interface EvalReport {
   mcp?: McpReport;
   /** Present with `--via mcp`: what the server process cost. */
   resources?: Resources;
+  /** Context cost of every tool response of the run (both arms), per tool. */
+  tokens: Spend;
   /** The link graph against the truth read from the files, graph_path, graph_statistics and entity cards. */
   graph: GraphReport;
   /** Things that make part of the run mean less (e.g. no `.git`: entity cards and code grounding are off). */
@@ -180,13 +183,13 @@ export async function runSuite(notes: string, cases: FacetCase[], via?: EvalVia,
     let resources: Resources | undefined;
     if (via) {
       mcp = { waitForReady: !!via.waitForReady, firstAnswerMs: ev.timing.firstAnswerMs ?? null, questions: seen.n, relatedPerTop: seen.n ? +(seen.related / seen.n).toFixed(2) : 0, top1With: seen.fields };
-      const u = procUsage(ev.pid());
-      resources = { firstAnswerMs: ev.timing.firstAnswerMs ?? null, startupPeakMb: ev.timing.startupPeakMb ?? null, peakMb: u?.peakMb ?? null, settledMb: u?.rssMb ?? null, cpuSec: u?.cpuSec ?? null, loadStart, loadEnd: loadNow() };
+      const { main, others, totalSettledMb } = processCosts(ev.pid(), via.daemonPid);
+      resources = { pid: main?.pid ?? null, role: main?.role, ...(others.length && { others }), totalSettledMb, firstAnswerMs: ev.timing.firstAnswerMs ?? null, startupPeakMb: ev.timing.startupPeakMb ?? null, peakMb: main?.peakMb ?? null, settledMb: main?.settledMb ?? null, cpuSec: main?.cpuSec ?? null, loadStart, loadEnd: loadNow() };
       if (opts.cold) resources.cold = await coldReindex(via.cli, root, via.cwd);
     }
     const top3 = Object.fromEntries(Object.entries(probes).map(([q, p]) => [q, p.top3]));
     const judged = targets && judgeTargets(targets, arms.search_hybrid.all, top3Shares(live, top3, ground, textOf), blindM && { m: blindM, shares: top3Shares(blindCases, top3, ground, textOf), n: blindCases.length });
-    return { ...(mcp && { mcp }), ...(resources && { resources }), graph, warnings, probes, cases: live.length, setHash, corpus: { docs: docs.size, hash: stamp.digest("hex") }, stale, settings: { granularity: "section", decay: decay.enabled, decayCode: decay.code.enabled }, arms, ...(judged && { targets: judged }), diagnosis: diagnose(live, docs, arms.search_hybrid, arms.grep, top3, ground, top8) };
+    return { ...(mcp && { mcp }), ...(resources && { resources }), tokens: ev.spend.report(), graph, warnings, probes, cases: live.length, setHash, corpus: { docs: docs.size, hash: stamp.digest("hex") }, stale, settings: { granularity: "section", decay: decay.enabled, decayCode: decay.code.enabled }, arms, ...(judged && { targets: judged }), diagnosis: diagnose(live, docs, arms.search_hybrid, arms.grep, top3, ground, top8) };
   } finally {
     await ev.close();
   }
@@ -208,9 +211,12 @@ export function formatSuite(r: EvalReport): string {
   lines.push(...formatGraph(r.graph));
   if (r.resources) {
     const x = r.resources, n = (v: number | null, u: string) => (v === null ? "n/a" : `${v.toFixed(0)}${u}`);
+    const who = x.role ? ` of the ${x.role} (pid ${x.pid})` : "";
     lines.push("", "resources (the server process)", `  first answer ${n(x.firstAnswerMs, "ms")}, start-up peak ${n(x.startupPeakMb, " MB")}, peak ${n(x.peakMb, " MB")}, settled ${n(x.settledMb, " MB")}, cpu ${n(x.cpuSec, "s")}, load average ${x.loadStart} -> ${x.loadEnd}`);
+    if (x.others?.length) lines.push(`  apart: ${x.others.map((o) => `${o.role} pid ${o.pid} settled ${n(o.settledMb, " MB")} peak ${n(o.peakMb, " MB")}`).join("; ")}; total settled ${n(x.totalSettledMb ?? null, " MB")}${who}`);
     if (x.cold) lines.push(`  cold reindex (copy of the notes) ${n(x.cold.wallMs / 1000, "s")}, peak ${n(x.cold.peakMb, " MB")}, cpu ${n(x.cold.cpuSec, "s")}`);
   }
+  lines.push("", ...formatSpend(r.tokens));
   return [...lines, ...formatSections(r)].join("\n");
 }
 
@@ -225,6 +231,8 @@ export interface Baseline {
   /** Absent in a baseline from before 1.35.0: --check then still checks the search counts and says so. */
   graph?: GraphReport;
   resources?: Resources;
+  /** Absent in a baseline from before 1.36.0: --check then prints the table and says so. */
+  tokens?: Spend;
 }
 
 export const baselinePath = (notes: string, dir?: string) => join(evalDir(notes, dir), "baseline.json");
@@ -233,11 +241,11 @@ export function writeBaseline(path: string, r: EvalReport, version: string): voi
   const arms: Baseline["arms"] = {};
   for (const [name, a] of Object.entries(r.arms)) arms[name] = { ...counts(a), n: a.all.tiers.all?.n ?? 0, negN: a.all.negativeTop.length, outcomes: a.outcomes };
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify({ version, setHash: r.setHash, corpus: r.corpus, arms, graph: r.graph, ...(r.resources && { resources: r.resources }) } satisfies Baseline, null, 2) + "\n");
+  writeFileSync(path, JSON.stringify({ version, setHash: r.setHash, corpus: r.corpus, arms, graph: r.graph, tokens: r.tokens, ...(r.resources && { resources: r.resources }) } satisfies Baseline, null, 2) + "\n");
 }
 
 /** Fails when a count drops by more than `band` questions; a changed corpus or set only warns. */
-export function checkBaseline(base: Baseline, r: EvalReport, band = 1, tolerance = 0.2): { ok: boolean; lines: string[] } {
+export function checkBaseline(base: Baseline, r: EvalReport, band = 1, tolerance = 0.2, tokenTolerance = 0.1): { ok: boolean; lines: string[] } {
   const lines: string[] = [];
   if (base.corpus.hash !== r.corpus.hash) lines.push(`warning: corpus changed since the baseline (${base.corpus.docs} -> ${r.corpus.docs} docs, or paths/mtimes differ); counts may move for that reason`);
   if (base.setHash !== r.setHash) lines.push("warning: the question set changed since the baseline");
@@ -263,6 +271,6 @@ export function checkBaseline(base: Baseline, r: EvalReport, band = 1, tolerance
       }
     }
   }
-  for (const c of [checkGraph(base.graph, r.graph), checkResources(base.resources, r.resources, tolerance)]) { ok &&= c.ok; lines.push(...c.lines); }
+  for (const c of [checkGraph(base.graph, r.graph), checkResources(base.resources, r.resources, tolerance), checkSpend(base.tokens, r.tokens, tokenTolerance)]) { ok &&= c.ok; lines.push(...c.lines); }
   return { ok, lines };
 }

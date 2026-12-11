@@ -9,11 +9,16 @@
 #   --notes     the notes folder inside it, e.g. .documentation or content/en/docs
 #   --arm       same (default): <prev> builds the index once, the folder is copied, and <prev> and local each serve a copy;
 #               fresh: each builds its own index (HNSW is random per build: the result says how much that moves); both
-#   --base      with same: a copy of the corpus whose index <prev> already built (skips the build)
+#   --arm shared  the local build served through the shared daemon (`serve --shared`) while a SECOND project (a copy of the federation fixture) is loaded in the
+#               same daemon before and during the run: compared with <prev> (shared-prev) and with local dedicated (shared-dedicated), same index, no band.
+#               Needs a build that has `serve --shared` (exit 3 if not: Phase 4 of the shared-server plan adds it)
+#   --base      with same/shared: a copy of the corpus whose index <prev> already built (skips the build)
 #   --set       question sets (default: the held-out sets of gate-release.sh)
 #   --fixtures  copy the fixture dirs the default sets need into <notes> (when the corpus is this repo)
 #   --federation  also run the two-source set (test/fixtures/docs-vault as primary, test/fixtures/vault as source "vault")
 #   --out       directory for the JSON reports (default: printed only)
+# Per tool, every run also prints the estimated reply tokens (p50/p95/total) of <prev> and local; a tool whose p50 or p95 rose by more than
+# TOKEN_TOLERANCE (default 0.1) fails the arm. Every server gets its own SEMANTIC_MEMORY_RUN_DIR: nothing here reaches a live daemon.
 # Set COMPARE_TMP to keep the work dir. Exit 1 when any arm differs.
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -51,13 +56,23 @@ reindex() { (cd "$2/${3:-.}" && timeout 3600 node "$1" --notes "$NOTES" --reinde
 run() { # name, a-root, b-root, sets..., then extra mjs args after --
   local name="$1" a="$2" b="$3"; shift 3
   echo "== $name"
-  node "$REPO/scripts/compare-release.mjs" --a "$PCLI@$a" --b "$LCLI@$b" --notes "$NOTES" ${OUT:+--out "$OUT/$name.json"} "$@" || status=1
+  node "$REPO/scripts/compare-release.mjs" --a "${ACLI:-$PCLI}@$a" --b "$LCLI@$b" --notes "$NOTES" --token-tolerance "${TOKEN_TOLERANCE:-0.1}" ${OUT:+--out "$OUT/$name.json"} "$@" || status=1
 }
 
 if [ "$ARM" = same ] || [ "$ARM" = both ]; then
   if [ -n "$BASE" ]; then base="$BASE"; else base="$T/base"; cp -a "$CORPUS" "$base"; reindex "$PCLI" "$base"; fi
   cp -a "$base" "$T/same-a"; cp -a "$base" "$T/same-b"
   run same-index "$T/same-a" "$T/same-b" --set "${SETS[@]}"
+fi
+if [ "$ARM" = shared ]; then
+  node "$LCLI" serve --help 2>&1 | grep -q -- --shared || { echo "shared arm: this build has no \`serve --shared\` yet" >&2; exit 3; }
+  if [ -n "$BASE" ]; then base="$BASE"; else base="$T/base"; cp -a "$CORPUS" "$base"; reindex "$PCLI" "$base"; fi
+  cp -a "$base" "$T/same-a"; cp -a "$base" "$T/same-b"
+  # the second project: a copy of the federation fixture, indexed by the local build, in the same run directory as the shared side
+  mkdir -p "$T/second" && cp -a "$REPO/test/fixtures/docs-vault/." "$T/second/" && node "$REPO/scripts/compare-release.mjs" --warm "$LCLI@$T/second" --notes .
+  SECOND=(--second "$LCLI@$T/second" --second-notes .)
+  run shared-prev "$T/same-a" "$T/same-b" --b-args --shared "${SECOND[@]}" --set "${SETS[@]}"
+  ACLI="$LCLI" run shared-dedicated "$T/same-b" "$T/same-b" --b-args --shared "${SECOND[@]}" --set "${SETS[@]}"
 fi
 if [ "$ARM" = fresh ] || [ "$ARM" = both ]; then
   cp -a "$CORPUS" "$T/fresh-a"; cp -a "$CORPUS" "$T/fresh-b"; reindex "$PCLI" "$T/fresh-a"; reindex "$LCLI" "$T/fresh-b"

@@ -163,13 +163,13 @@ describe("checkResources", () => {
 describe("checkBaseline with an older baseline.json", () => {
   const arm = { all: { tiers: { all: { n: 4, at: { 1: 4, 3: 4, 8: 4 } } }, negativesFlagged: 0, negativeTop: [] }, outcomes: {} };
   const old: Baseline = { version: "1.34.0", setHash: "s", corpus: { docs: 1, hash: "c" }, arms: { x: { a1: 4, a3: 4, a8: 4, negFlagged: 0, n: 4, negN: 0, outcomes: {} } } };
-  const report = { setHash: "s", corpus: { docs: 1, hash: "c" }, arms: { x: arm }, graph: { forward: { precision: 1, recall: 1 } }, resources: r0() } as unknown as EvalReport;
+  const report = { setHash: "s", corpus: { docs: 1, hash: "c" }, arms: { x: arm }, graph: { forward: { precision: 1, recall: 1 } }, resources: r0(), tokens: {} } as unknown as EvalReport;
   function r0() { return { firstAnswerMs: 1, startupPeakMb: 1, peakMb: 1, settledMb: 1, cpuSec: 1, loadStart: 0, loadEnd: 0 }; }
 
   it("still checks the search counts and says the graph and resource sections are missing", () => {
     const r = checkBaseline(old, report);
     expect(r.ok).toBe(true);
-    expect(r.lines.join("\n")).toMatch(/graph: not in the baseline[\s\S]*resources: not in the baseline/);
+    expect(r.lines.join("\n")).toMatch(/graph: not in the baseline[\s\S]*resources: not in the baseline[\s\S]*tokens: not in the baseline/);
     const bad = checkBaseline({ ...old, arms: { x: { ...old.arms.x, a1: 9 } } }, report);
     expect(bad.ok).toBe(false);
   });

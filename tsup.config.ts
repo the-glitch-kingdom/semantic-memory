@@ -9,6 +9,8 @@ export default defineConfig({
     "core/failure-query": "src/core/failure-query.ts",
     "core/features": "src/core/features.ts",
     "core/cold": "src/core/cold.ts",
+    // the eval's token estimator, for scripts/compare-release.mjs: one ratio for every harness
+    "core/eval-spend": "src/core/eval-spend.ts",
     "core/federation": "src/core/federation.ts",
     "core/jev": "src/core/jev.ts",
     "core/skill-evidence": "src/core/skill-evidence.ts",

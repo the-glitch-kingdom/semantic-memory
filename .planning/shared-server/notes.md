@@ -152,3 +152,68 @@ Claude Code treats a simple `grep`/`rg`/`git grep` exit 1 as "no matches" (a suc
 - Issues: #121 comment with the scope is posted (author TheGlitchKing, 2026-12-11; text matches the draft above). The archive deletion of `.planning/memory-footprint/` is in commit `78feb20` (the local copy lives in gitignored `.planning/.archive/memory-footprint/`).
 
 ## Append-Only Log
+
+## Eval results: Phase 2 (2026-12-11; 1.35.0 dedicated = the baseline; machine shared with other users, load average recorded per row)
+
+Servers: published 1.35.0 (`~/.cache/semantic-memory-eval/pkg-1.35.0`), `--read-only`, telemetry off, prebuilt 1.35.0-format indexes. Driver: this branch's build. k8s corpus `/tmp/claude-1000/corpus/base135` (a copy of k8s-website @81c1bdff, 24,997 chunks, notes `content/en/docs`); this repo's `.documentation` as a `git clone --local` (338 notes, with code graph). 1.35.0 `--reindex` of k8s: 7 min 43 s wall, 2,441 MB max RSS (load average 0.12 at start).
+
+### Token KPI (what it counts, how)
+- Counted: the text of every content item of the reply to each settled tool call (a retried "Indexing in progress" or stale reply is not counted), in the in-process arm and in `--via mcp`, by `src/core/eval-spend.ts`. `search_text` shows twice the calls of the other search tools in the eval because the grep oracle arm calls it too.
+- **Estimator (fixed, never change without re-measuring every baseline): tokens = ceil(characters / 4)**, JavaScript string length. It is an estimate, not a tokenizer; JSON with paths runs nearer 3 characters a token, so absolute numbers are low and only deltas between releases mean anything.
+- Gate: `eval --check` fails when a tool's p50 or p95 rose by more than `--token-tolerance` (default 0.1) AND by more than 5 tokens; `compare-release.sh` fails an arm on the same rule (`TOKEN_TOLERANCE`). A baseline without the section prints the table and says so (unit-tested).
+- Check run: local build against the 1.35.0 baseline on k8s: every tool identical ("no tool's p50 or p95 rose by more than 10%").
+
+### 1.35.0 per-tool tokens (p50 / p95 / total over the run; calls)
+k8s, `eval --via mcp --settle`, 17-question smoke set (page titles; not a quality measure), 1,729 notes:
+
+| tool | calls | tok p50 | tok p95 | tok max | tok total | tok per answered |
+|---|---|---|---|---|---|---|
+| search_hybrid | 17 | 1661 | 1993 | 1993 | 27876 | 1640 |
+| search_semantic | 17 | 1586 | 1862 | 1862 | 26410 | 1554 |
+| search_text | 34 | 726 | 774 | 782 | 13290 | 782 |
+| search_graph | 17 | 220 | 251 | 251 | 3598 | 212 |
+| forwardlinks / backlinks | 1729 each | 1 | 1 | 1 | 1729 each | 0 answered (no links in the corpus) |
+| graph_statistics | 1 | 252 | 252 | 252 | 252 | 252 |
+
+This repo's `.documentation` (+ code), `eval --via mcp --settle`, the six default sets (105 answerable questions, 144 search calls):
+
+| tool | calls | tok p50 | tok p95 | tok max | tok total | tok per answered |
+|---|---|---|---|---|---|---|
+| search_hybrid | 144 | 2137 | 2542 | 2776 | 306424 | 2128 |
+| search_semantic | 144 | 2088 | 2449 | 2643 | 298862 | 2075 |
+| search_text | 288 | 26 | 987 | 1089 | 122993 | 872 |
+| search_graph | 105 | 656 | 712 | 762 | 64026 | 610 |
+| forwardlinks | 158 | 94 | 719 | 2132 | 33859 | 368 |
+| backlinks | 158 | 96 | 859 | 1726 | 33302 | 295 |
+| graph_path | 30 | 46 | 70 | 80 | 1370 | 46 |
+| graph_statistics | 1 | 256 | 256 | 256 | 256 | 256 |
+
+Also `compare-release.sh --prev 1.35.0 --arm same --fixtures --federation` on a clone of this repo (186 questions x 4 tools, plus 30 graph_path pairs, every note's links, one `list_notes`; 1.35.0 vs this branch, same index: IDENTICAL, 0 top-3 changes, tokens identical):
+- `.documentation`: search_hybrid 1982 / 2477 (total 363,612), search_semantic 1939 / 2423, search_text 729 / 859, search_graph 615 / 708, graph_path 28 / 52, list_notes 27,158 (one call), graph_statistics 256.
+- federation (41 questions, two sources): search_hybrid 1089 / 1210 (total 46,841), search_semantic 1071 / 1215, search_text 507 / 591, search_graph 387 / 399, graph_path 24 / 27, graph_statistics 259.
+
+### Resources, 1.35.0 dedicated (one process a session), `scripts/multi-session.mjs`, a fresh server per session, sessions started one after another
+"total" = RSS summed over every semantic-memory process of the scenario. "start-up peak" = the highest sampled (100 ms) total while that session started (it includes the sessions already running). Each row's load average is start -> end; other users' work on this machine moved it between 0.4 and 8, so first-answer times are not benchmarks, memory is.
+
+| scenario | sessions | settled total MB | sampled peak total MB | first answer ms (per session) | start-up peak of total, MB (per session) | per-process MB | load |
+|---|---|---|---|---|---|---|---|
+| k8s N=1 (a) | 1 | 877 | 1157 | 7578 | 1157 | 877 | 7.03 -> 7.43 |
+| k8s N=1 (b) | 1 | 870 | 1141 | 5130 | 1141 | 870 | 5.98 -> 4.72 |
+| k8s N=2 (a) | 2 | 1718 | 1906 | 7876 / 7869 | 1175 / 1906 | 879+839 | 7.43 -> 8.18 |
+| k8s N=2 (b) | 2 | 1738 | 2004 | 5111 / 5363 | 1161 / 2004 | 867+872 | 4.72 -> 4.42 |
+| k8s N=3 (a) | 3 | 2643 | 2917 | 6796 / 7761 / 6082 | 1182 / 2034 / 2917 | 886+869+888 | 8.18 -> 6.98 |
+| k8s N=3 (b) | 3 | 2592 | 2885 | 5262 / 5132 / 5085 | 1143 / 2004 / 2885 | 870+856+866 | 4.42 -> 4.48 |
+| k8s + .documentation (a) | 2 projects | 1179 | 1209 | 5120 / 982 | 1146 / 1195 | 867+312 | 6.98 -> 5.98 |
+| k8s + .documentation (b) | 2 projects | 1183 | 1212 | 5305 / 1010 | 1155 / 1203 | 875+308 | 4.48 -> 4.09 |
+| .documentation N=1 | 1 | 348 | 348 | 1177 | 344 | 348 | 3.48 -> 3.40 |
+| .documentation N=2 | 2 | 690 | 690 | 1029 / 1305 | 349 / 687 | 347+343 | 3.40 -> 4.78 |
+| .documentation N=3 | 3 | 1033 | 1033 | 1324 / 1441 / 1394 | 343 / 687 / 1029 | 345+343+345 | 4.78 -> 6.50 |
+
+Reading: a session costs the whole index again (k8s 0.87 GB settled, 1.15 GB while starting, +0.29 GB of start-up garbage that Phase 6 targets; `.documentation` 0.35 GB). N sessions cost N times that, linearly: k8s 0.87 / 1.73 / 2.62 GB for 1 / 2 / 3. The start-up peak of the total grows by about 0.87 GB per added session plus the 0.29 GB transient of the one that is starting (1.15 / 2.0 / 2.9 GB). Targets for Phase 13: a second and third session on the same project cost only their own stub plus no second copy of the vectors; two projects cost the sum of the two indexes plus ONE model.
+Repeat-to-repeat spread of the settled total: <= 2% (k8s N=1 877/870, N=2 1718/1738, N=3 2643/2592); sampled peak totals within 5%.
+
+### Process tree and the shared arm (plumbing; both become live in Phase 4)
+- `eval --via mcp` reports the process that holds the index with its pid and role (`server`; `daemon` when `--daemon-pid <pid>` names one), the stub apart in `others`, and `totalSettledMb` (summed); the text report says which pid each number is. `totalSettledMb` is gated by `--check` like `settledMb` (20% and 20 MB).
+- `scripts/multi-session.mjs` totals every process of N sessions, plus any process whose command line matches `--match` (a daemon is not its stub's child), so the same scenario runs unchanged on the shared server.
+- `compare-release.sh --arm shared` (and `gate-release.sh`, which runs it when `serve --shared` exists and prints "shared arm SKIPPED" until then) serves local through `serve --shared` with a SECOND project loaded in the same run directory before the run and queried every 200 ms throughout; diffs shared vs the previous release and vs local dedicated, no band. Today it exits 3 ("no serve --shared yet"). The second-project mechanism itself was exercised with both sides dedicated on two fixture copies (12 queries answered while side b ran, IDENTICAL).
+- Test isolation: `SEMANTIC_MEMORY_RUN_DIR` (resolved by `src/core/run-dir.ts`: override, else `$XDG_RUNTIME_DIR/semantic-memory`, else `~/.semantic-sidekick/run`) is set to a per-worker temp path by `test/clean-env.ts`, to a fresh directory per server by the eval driver (`--via mcp`), `compare-release.mjs` and `multi-session.mjs`. Phase 4's daemon must take its socket directory from `runDir()`.
