@@ -73,4 +73,82 @@ These are requirements for the shared-server fix, not suggestions. The goal is t
 >
 > Items 2, 5 and 6, and the roadmap in your first comment, are later releases. We'll likely split the comment into separate issues.
 
+## Phase 1 findings (2026-12-11; code at 013fdc2, Claude Code 2.1.346)
+
+### 1. Process-global state audit (serve path: `src/cli/index.ts:654` serve -> `src/mcp/server.ts` -> `src/mcp/context.ts` -> tools)
+Module-level mutable state in `src/core` and `src/mcp` (grep for `let`, `new Map/Set/WeakMap`): only five hold state that changes at run time; the rest are constant tables.
+
+| Item | Where | Verdict | Phase 3/4 action |
+|---|---|---|---|
+| `knownSecrets` (cache of secret-named env values + `~/.claude/settings.json` env) | `src/core/redact.ts:125`, filled at `:130` | process-global, built from the DAEMON's env, not the session's | safe to share (it is machine-level, not project-level); but the daemon's env is frozen at its first start, so a secret added later is missed until restart. Record only; no per-project copy needed |
+| `recentSearch` Map | `src/core/telemetry.ts:90` | per vault (keyed by `vaultPath`) | safe. Two sessions on one vault share the ring, so a read in session B can be correlated to a search in session A (best-effort, time-bounded): acceptable, note in docs |
+| `warned` Set | `src/core/code-graph.ts:43` | shared: a warning prints once per process, not per project | safe (stderr only). With a daemon, key by `root+msg` if per-project warnings matter; low value, skip |
+| `registries` WeakMap<ServerContext, SourceRegistry> | `src/mcp/sources.ts:61` | per context | safe; one registry per project context, so sources open once per context. Dedupe across projects naming the same source folder is NOT done (see 4) |
+| `settleHeap()` (`setFlagsFromString("--expose_gc")` + `gc()`) | `src/mcp/context.ts:33`; called `src/mcp/server.ts:84,87`, `context.ts:640` | process-global: a full GC pauses every project's queries | Phase 3 GC rule (idle in ALL contexts, once per load) |
+| Constant Sets (`fields.ts:30`, `decay.ts:95`, `path-class.ts`, `federation.ts:31`, `bm25.ts:6` STOP, `identifiers.ts:9`) | various | immutable | safe |
+
+Per-context already (created inside `buildContext`, `context.ts:186-235`): Indexer, fields, Embedder (unless injected), Reranker, GraphBuilder, TextSearch, Bm25Index, NoteCrud, FrontmatterManager, TagManager, SessionManager, documents, vectorIndex, manifest. BM25 stats, usage-boost log (`context.ts:763-802`, from `notesPath`), schema settings, graph and HNSW are all closure state of one `buildContext` call, so none can pool across projects by construction.
+
+`process.env` reads reached from `serve`:
+- `src/cli/index.ts:735`: `SEMANTIC_MEMORY_NO_TELEMETRY` is read once in the CLI and passed as `options.telemetry`. In a daemon it would be the daemon's env. **Must move:** the stub's handshake carries it (a whitelist of env names the session decides: `SEMANTIC_MEMORY_NO_TELEMETRY`, `CLAUDE_PROJECT_DIR`).
+- `src/core/embedder.ts:16` `CACHE_DIR = homedir()/.semantic-sidekick/models`: machine-level, safe to share.
+- `features.ts`, `usage-log.ts`, `claude-run.ts`, `jev.ts`, `skill-*`, `healthcheck*`: read env but are NOT imported by `src/mcp` (grep `usage-log|features.js` in `src/mcp` is empty); they run from hooks and the CLI. `usage-log` is called only by `hooks/usage-capture.js:94`. Safe, not part of the daemon.
+
+`process.cwd()` / `chdir`: one use on the serve path, `src/mcp/server.ts:100` (`serverInstructions`: `relative(process.cwd(), notesPath)`), a display string in the `instructions`. **Must move:** under a daemon cwd is the daemon's, so the path shown would be wrong for the session. Pass the session's project root (from the handshake) into `serverInstructions`. No `chdir` anywhere in `src/core|mcp`.
+
+**New finding, not in the plan: `session_run` spawns a shell in the process cwd and env.** `src/core/session.ts:210` `spawn(cmd, { shell: true })` has no `cwd` or `env`. Today the server's cwd is the project dir (Claude Code starts the plugin server with cwd = project dir, verified below), so verification commands run in the project. In a daemon they would run in the daemon's cwd. **Must move:** `SessionManager` (built at `context.ts:212`, `new SessionManager(deriveSessionDir(notesPath))`) gets the project root and passes it as `cwd` (and the session's env, or at least `CLAUDE_PROJECT_DIR`). Phase 3/4 acceptance: a `session_run` of `pwd` in two projects returns each project's own root.
+
+git calls: all take an explicit folder, never the process cwd: `code-graph.ts:70,157,179,266,284` (`git -C root`), `git-dates.ts:23,52` (`git -C dir`), `cold.ts:38` (`cwd: dir`). Each context's root comes from its own `notesPath`. Safe. (`execSync`/`spawn` elsewhere is skill-*/claude-run/jev/healthcheck: not on the serve path.)
+
+### 2. Embedder sharing
+- A model instance is `Embedder` (`src/core/embedder.ts:132-147`). Its config: `model` (default `DEFAULT_MODEL` :15), `numWorkers` (`DEFAULT_WORKERS = 1`, :21), `batchSize` (16, :24), `quantized` (false, :28), and `overrides`: `pooling`, `queryPrompt`, `int8`. `settings` is resolved from the model dir's config files plus overrides (:147, `resolveEmbedSettings`).
+- Per project, `buildContext` builds `new Embedder(options.model, options.workers, options.batchSize, options.quantized, { ...loadEmbeddingOverrides(notesPath), int8?, pooling?, queryPrompt? })` (`context.ts:193-200`) unless `options.embedder` is given. `loadEmbeddingOverrides(notesPath)` (`src/core/fields.ts:50-61`) reads `vault.schema.yml` `embedding:` `pooling`, `query_prompt`, `int8`. So the per-project inputs are exactly: model, quantized, workers, batchSize, and the RESOLVED (pooling, queryPrompt, int8). **Cache key** for Phase 3: `model | quantized | workers | batchSize | resolved pooling | queryPrompt | int8`. Resolve with the same call order the constructor uses (`resolveEmbedSettings(modelDir, overrides)`), so a project that spells out the model's own default and one that leaves it unset share one instance.
+- `options.embedder` (`context.ts:194`) is sufficient for injection, and it is already how federation shares: `sources.ts:88` and `:115` pass `embedder: primary.embedder`. Side effect that exists today and should be kept: a federated source is embedded and queried with the PRIMARY's pooling/prompt/int8, not its own `vault.schema.yml`. Under a shared cache this is unchanged (the source's context gets the primary's instance).
+- `Embedder.init()` is idempotent and shared (`embedder.ts:160-163`, comment "One shared embedder is initialised by several contexts at once"), so one instance across contexts is already supported.
+- `embed-worker.ts` holds nothing between calls: `embedder.ts:401` creates a `new Worker` per `embed` batch when `numWorkers > 1`; worker data is `modelPath, modelName, cacheDir, runtimeLabel, batchSize, pooling` (`embed-worker.ts:7-14`) and the worker builds its own session, so workers are per call, not per project. Default is 1 worker, so the worker path is off.
+- ONNX session sharing is by Embedder instance. Two projects with the same model but different pooling or prompt would load two sessions (the key above). Splitting the session from its pooling/prompt settings would share more but is not needed for the stated constraints: the shared-model saving is for the same config, which is the normal case (both use defaults). Decision for Phase 3: key on the full config; do not split session from settings.
+
+### 3. Federation under one process
+- `default: false` sources do not open until named: `sources.ts:79-81` `start()` builds only `federation().sources.filter(x => x.default)`, comment "opt-in sources stay closed until openOptIn". Opt-in sources open in `openOne` (`:99-123`) from `openOptIn` (`:162`), keyed by label in the `optIn` Map (`:99`).
+- Before a call names it, `list()` (`:128-134`) reports state `"not opened"` (`:132`), which `get_stats`/`help` surface through `registry.list()`.
+- Under a daemon: the registry is per `ServerContext` (`:61-63`), so each project's context opens its own sources. A source's index folder is `sourceIndexPath(primary.indexPath, s)` (`:88,:114`), i.e. under the PRIMARY's index folder, so two projects naming the same sibling folder have two separate index folders and two separate in-memory indexes (never merged, ranking inputs per primary). The cost is one copy of the source's vectors per project that names it. Decision: keep that (the constraints forbid pooling; sharing a source across projects is the daemon-level optimisation "keyed by its folder" in the plan, and is only valid for a `locked` source or an identical index folder). Phase 3 default: do not dedupe across projects; revisit only if the Phase 2 two-project measurement shows it matters.
+
+### 4. Claude Code transport facts (empirical, toy stdio MCP server through `claude -p --mcp-config`, v2.1.346; scripts in the scratchpad, not in the repo)
+| Question | Result |
+|---|---|
+| First message | a `server/discover` request (id `server-discover-probe-1`) arrives BEFORE `initialize`; the existing stub answers it with `-32601`, a `{}` result was also accepted. The stub must reply to unknown methods rather than hang |
+| Start environment | `CLAUDE_PROJECT_DIR` = the project dir and cwd = the project dir (both identical in the toy run); consistent with the 1.34 notes (`.planning/.archive/plugin-mcp-server/notes.md:5`). The stub can read both at start |
+| `initialize` window | answered after 7 s: connected and worked (reply at 7023 ms, tool call succeeded). Answered after 35 s: Claude sent `notifications/cancelled` at ~27 s (27023 ms) and the server never connected (NOTOOL). So in 2.1.346 the window is ~27-30 s, not ~5 s. The "~5 s" in `bin/plugin-server.js:13-15` comes from 2.1.340 ("version negotiation probe timed out"); do not rely on the longer window: keep the stub's answer under 1 s (plan) |
+| `tools/list` may wait on the daemon | yes: a reply delayed 8 s was waited for and the later `tools/call` succeeded. No timeout seen up to 8 s (not probed higher) |
+| `notifications/tools/list_changed` | honoured: the toy server returned `[]` then sent `list_changed` 3 s later, and Claude re-sent `tools/list` within 1 ms (`recv tools/list id=2` at 3029 ms). In `-p` mode the single-turn model had already decided (NOTOOL), so in non-interactive runs the tool must be present on the FIRST `tools/list`. The server must advertise `capabilities.tools.listChanged: true` (the current stub advertises `tools: {}` only, `plugin-server.js:35`) |
+| Consequence for the stub | the stub may block `tools/list` until the daemon answers (up to seconds), which is better than answering an empty list and relying on `list_changed`. It must still answer `initialize` at once (daemon cold start can be 10+ s for the model plus a large index) and forward `tools/list` to the daemon |
+
+### 5. How the hooks search today, and could they use the daemon
+- `hooks/vault-context.js:122-135` `runSearchCli` = `execFile("node", [cliBin, "search", ...])` per source (or one federated call, `:156-173`), timeout 30 s. Each spawn loads Node, the model and the index.
+- Measured on this repo, `.documentation` index (old 1.34-format files, warm OS cache, load average 0.15): `node dist/cli/index.js search --notes .documentation --limit 8 <query>` x5 = 1.10, 0.91, 0.93, 0.92, 1.04 s, peak RSS 332-340 MB per spawn (so every prompt spawns a ~335 MB process for a second).
+- Whole `UserPromptSubmit` hook (`node hooks/vault-context.js`, vault + docs sources, distinct prompts, first run, not suppressed by the fingerprint): 2.03, 2.04, 2.17, 2.08, 2.00 s (p50 2.04 s). A repeated prompt is suppressed in ~0.04 s by the fingerprint check.
+- Verdict: a call to the shared daemon would remove the model load and the ~335 MB spawn per prompt, and the injection would then cost an index query (tens of ms). It is the biggest latency win on the table. But it needs the daemon to expose a socket request the hook can use without MCP, and the hook must start/wait the daemon when it is absent. Record only (as planned). Adopt in Phase 8/9 only if the daemon protocol from Phase 4 makes a one-shot request trivial (a JSON-RPC `tools/call` over the same socket would). Baseline numbers for that comparison: hook p50 ~2.0 s, CLI search ~1.0 s.
+
+### 6. Event facts for #121 item 3: the plan's premise is wrong for bare commands (checked, 2.1.346)
+Toy run with `PostToolUse` and `PostToolUseFailure` hooks logging every payload (`claude -p --settings`):
+| Call | Event | Detail |
+|---|---|---|
+| Bash `grep -r zzzznomatch f.txt` (no match, exit 1) | **PostToolUse** | `tool_response.returnCodeInterpretation: "No matches found"`, empty stdout |
+| Bash `grep ... \| head -5` (no match) | PostToolUse | no interpretation |
+| Bash `rg ...`, `git grep ...` (no match) | PostToolUse | `"No matches found"` |
+| Bash `egrep -r ... .` (no match) | PostToolUse | no interpretation |
+| Bash `grep ... && echo hit` (no match, last exit 1) | **PostToolUseFailure** | `error: "Exit code 1"` |
+| Bash `cat nonexistent` | PostToolUseFailure | `error: "Exit code 1\n..."` |
+| Grep tool, no match | PostToolUse | `tool_response: {mode:"content", numFiles:0, filenames:[], content:"", numLines:0}` |
+| Grep tool, match (files_with_matches) | PostToolUse | `{mode, filenames:[...], numFiles:1}` |
+Claude Code treats a simple `grep`/`rg`/`git grep` exit 1 as "no matches" (a success). Only compound commands (`grep ... && x`) and real errors (exit >= 2) fire `PostToolUseFailure`. The earlier claim "32 of 127 logged failures are no-match greps" does not hold: in `.claude/.semantic-memory/failures.jsonl` (128 entries now) 42 commands contain a grep/rg segment, but by exit code: 14 are 144, 12 are 2, 10 are 1 (all within compound commands, the bare ones would not be logged), 3 are 143, 3 other. **Phase 8 consequence:** steering is mainly `PostToolUse` on `Grep|Bash` (no match: Grep `numFiles == 0`, Bash `returnCodeInterpretation == "No matches found"` or empty stdout with a grep segment), and `PostToolUseFailure` on `Bash` only for compound grep commands with exit 1 (cheap to include, same handler). The "Grep tool never fails" part is right. The plan text for Phase 8 and the Phase 14 KB-fact item are corrected accordingly (see Errors Encountered).
+
+### 7. Other pointers verified for later phases
+- Hook table (`hooks/hooks.json`): `PreToolUse` `Grep|Bash` -> `doc-search-redirect.js`; `PostToolUseFailure` `Bash|mcp__.*` -> `vault-context.js`; `UserPromptSubmit`, `Stop`, `SessionStart` -> `vault-context.js`. `PostToolUse` already has an entry for `Read|Grep|Glob|Bash|mcp__...` -> `usage-capture.js`.
+- `doc-search-redirect.js`: `bashSearchArgs` :44 and `searchedCorpus` :73 are exported and reusable; the deny-once state is `seenBefore` :88-101 (dead after Phase 8: Phase 12); `decide` :115; off switches `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT` / `doc_search_redirect: off` (`redirectOff` :30).
+- `vault-context.js`: `INJECT_MIN_SCORE` :212 (env `SEMANTIC_MEMORY_INJECT_MIN_SCORE`), "Not in the docs" line :255, `isNonHumanPrompt` :1166 (task notifications only), `handlePrompt` :1222 (short-prompt guard is `prompt.length < 8`).
+- `bin/plugin-server.js`: project = `CLAUDE_PROJECT_DIR || cwd` :113, stub :22-47 (`initialize`, empty `tools/list`, `ping`), dependency wait `WAIT_MS` :17, handoff re-exec `serve --notes` :123-125.
+- `.documentation/.semantic-sidekick-index/` on this repo still has a 15 MB `embeddings.json` and a 0-byte `embeddings.json.<pid>.<id>.tmp` (Nov 2026, 1.34-era): real specimens for Phase 7 (stale `embeddings.json`) and Phase 10 (healthcheck leftover check).
+- Issues: #121 comment with the scope is posted (author TheGlitchKing, 2026-12-11; text matches the draft above). The archive deletion of `.planning/memory-footprint/` is in commit `78feb20` (the local copy lives in gitignored `.planning/.archive/memory-footprint/`).
+
 ## Append-Only Log

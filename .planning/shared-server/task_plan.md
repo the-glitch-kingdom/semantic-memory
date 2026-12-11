@@ -19,16 +19,16 @@ From #121:
 Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 roadmap.
 
 ## Phases
-- [ ] Phase 1: Plan and research (findings in notes.md)
-  - [ ] commit the staged `.planning/memory-footprint` archive deletion with this plan
-  - [x] the #121 comment (scope: items 3 and 4 in 1.36.0; the rest later): posted 2026-12-11 with the user's OK
-  - [ ] process-global state audit for a multi-project process. Covers every `process.env`, `process.cwd()`, `process.chdir`, git call, module-level `let`/Map/Set and singleton in `src/core`, `src/mcp` and `src/mcp/tools`, reached from `serve`. For each, record whether it is per project, safe to share or must move into the context. Known so far:
+- [x] Phase 1: Plan and research (findings in notes.md, section "Phase 1 findings")
+  - [x] commit the staged `.planning/memory-footprint` archive deletion with this plan (already in 78feb20; verified, `git show --stat`)
+  - [x] the #121 comment (scope: items 3 and 4 in 1.36.0; the rest later): posted 2026-12-11 with the user's OK (verified with `gh issue view 121 --comments`)
+  - [x] process-global state audit (notes.md section 1; new finding: `session_run` spawns in the process cwd, `session.ts:210`) for a multi-project process. Covers every `process.env`, `process.cwd()`, `process.chdir`, git call, module-level `let`/Map/Set and singleton in `src/core`, `src/mcp` and `src/mcp/tools`, reached from `serve`. For each, record whether it is per project, safe to share or must move into the context. Known so far:
     - `redact.ts` `knownSecrets`: the daemon's env, not the session's;
     - `telemetry.ts` `recentSearch`: keyed by vault, so safe;
     - `code-graph.ts` `warned`: shared, so warnings are per process;
     - `features.ts` and `usage-log.ts`: read env;
     - `server.ts:100`: `process.cwd()`.
-  - [ ] embedder sharing: list everything that makes a model instance per project:
+  - [x] embedder sharing (notes.md section 2: cache key = model, quantized, workers, batchSize, resolved pooling/queryPrompt/int8; `options.embedder` is enough): list everything that makes a model instance per project:
     - model;
     - `int8`;
     - pooling;
@@ -37,13 +37,13 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
     - workers and batch size.
 
     A model is shared only on an identical config key. Check that `options.embedder` (context.ts:193) is enough, and what `embed-worker.ts` holds per process.
-  - [ ] federation: confirm a `default: false` source opens only when a call names it, and what `get_stats`/`help` show before that ("not opened"). Under the shared process, a source is opened once per process and keyed by its folder. Its ranking inputs stay its own.
-  - [ ] Claude Code transport facts the stub depends on:
+  - [x] federation (notes.md section 3): confirm a `default: false` source opens only when a call names it, and what `get_stats`/`help` show before that ("not opened"). Under the shared process, a source is opened once per process and keyed by its folder. Its ranking inputs stay its own.
+  - [x] Claude Code transport facts the stub depends on (measured, notes.md section 4: initialize window ~27 s in 2.1.346, tools/list may wait 8 s, list_changed honoured):
     - the `initialize` timeout (~5 s);
     - whether `tools/list` may wait on the daemon;
     - `notifications/tools/list_changed` support;
     - what the stub sees as `CLAUDE_PROJECT_DIR` and cwd.
-  - [ ] how the hooks search today (`hooks/vault-context.js`: CLI spawn, model load, latency per prompt), and whether they could call the shared process instead (record it; only adopt if it is simpler and measured faster)
+  - [x] how the hooks search today (notes.md section 5: CLI spawn ~1.0 s, whole hook p50 ~2.0 s; daemon call would be the win, adopt only if Phase 4 makes it trivial) (`hooks/vault-context.js`: CLI spawn, model load, latency per prompt), and whether they could call the shared process instead (record it; only adopt if it is simpler and measured faster)
 - [ ] Phase 2: Measurement for a shared process (before building it; without it every later compare is vacuous)
   - [ ] `eval --via mcp` resources: sample the process tree that actually holds the index: stub plus daemon, reported apart and summed, when the server is a stub. The settled/peak/start-up numbers must name which pid they are.
   - [ ] `scripts/compare-release.sh` and the same-index step of `scripts/gate-release.sh` gain a **shared arm**: the local build served through the stub/daemon, with a SECOND project (the federation fixture or a copy of the k8s corpus) loaded in the same daemon before and during the run. The diff is against the dedicated arm and the previous release, with no band on top-3 paths.
@@ -60,7 +60,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - [ ] Phase 3: Shared core: many project contexts and one model in one process
   - [ ] a process-wide model cache: `Embedder` instances keyed by the full config key from Phase 1, passed to `buildContext` through `options.embedder`; per-project overrides keep their own instance
   - [ ] a context registry keyed by notes folder plus mode (`readOnly`, `locked`, `int8`). Each entry is created on the first connection from its project, refcounted by connections, unloaded after an idle period with no connection (default 15 min, env override) and loaded again on use. No swapping or pooling.
-  - [ ] fix every Phase 1 audit item that would leak across projects (env, cwd, secrets, git root per project, never the daemon's cwd)
+  - [ ] fix every Phase 1 audit item that would leak across projects (env, cwd, secrets, git root per project, never the daemon's cwd): `serverInstructions` display path (`server.ts:100`), `session_run` spawn cwd/env (`session.ts:210`), `SEMANTIC_MEMORY_NO_TELEMETRY` (`cli/index.ts:735`) from the handshake
   - [ ] GC rule (`settleHeap` pauses every project in the process): run it only when no request is in flight in ANY context, deferred until idle, and at most once per load. Record the rule in Decisions. A query never waits on a GC it did not cause, measured as p95 of project A while project B loads.
   - [ ] writes to one vault from several sessions go through its one context (serialised as today); `index.lock` still guards against another version's process on the same folder
   - [ ] unit: registry refcount/idle unload/reload; embedder cache key (same config shares, any difference does not); two contexts in one process keep their own BM25 statistics, usage-boost log, schema settings, graph and HNSW (a second project's documents change nothing in the first's results)
@@ -68,7 +68,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - [ ] Phase 4: Daemon and per-session stub
   - [ ] daemon: `semantic-memory daemon` (internal). One per (install root, version). It listens on a Unix socket in a user-only directory (0700 dir, 0600 socket; `$XDG_RUNTIME_DIR/semantic-memory/`, else `~/.semantic-sidekick/run/`), named by a hash of install root plus version. It exits after an idle period with no connection and no loaded context, and it logs to a file next to the socket.
   - [ ] the session's project comes from the stub's handshake (its `CLAUDE_PROJECT_DIR`, else its start cwd, resolved once at stub start), NEVER from a request argument. Each connection gets its own `McpServer` bound to that project's contexts plus the federation sources that project's config names, so a `cd` inside the session changes nothing.
-  - [ ] stub (`bin/plugin-server.js` path): dependency-free and small. It answers `initialize` within Claude Code's window even while the daemon is starting, then forwards JSON-RPC both ways. It starts the daemon if none answers, with a spawn lock so two stubs don't start two daemons. If the daemon dies mid-session, it restarts it and replays the session's `initialize`, so the next call succeeds.
+  - [ ] stub (`bin/plugin-server.js` path): dependency-free and small. It may hold `tools/list` for the daemon (Phase 1: waited 8 s fine) and advertises `tools.listChanged`; it replies to `server/discover` and unknown methods. It answers `initialize` within Claude Code's window even while the daemon is starting, then forwards JSON-RPC both ways. It starts the daemon if none answers, with a spawn lock so two stubs don't start two daemons. If the daemon dies mid-session, it restarts it and replays the session's `initialize`, so the next call succeeds.
   - [ ] version change: the socket name carries the version, so a stub from a new plugin version starts its own daemon; the old daemon drains and exits when idle. Two versions on one folder are guarded by `index.lock`.
   - [ ] standing down (project `.mcp.json` has its own `semantic-*` server) and the dependency install keep working exactly as in 1.34/1.35
   - [ ] defaults (user, 2026-12-11): the plugin's vault and docs servers use the shared daemon by default, off with `SEMANTIC_MEMORY_SHARED=0`. `serve --shared` makes it opt-in for `.mcp.json` entries.
@@ -95,10 +95,10 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [ ] unit: meta without `text` round trip; 1.35.0-written folder loads in 1.36.0 and (per the check) the reverse; `embeddings.json` removal never in a locked source
   - [ ] compare script identical; `npm test` green, commit
 - [ ] Phase 8: #121 item 3: steer grep, don't block it
-  - [ ] event facts (checked): a Bash `grep`/`rg` with no match exits 1 and fires `PostToolUseFailure` (32 of 127 logged failures in this repo's `.claude/.semantic-memory/failures.jsonl`); the Grep tool with no match is a success (`PostToolUse`). So the steering spans:
+  - [ ] event facts (re-measured in Phase 1, Claude Code 2.1.346, notes.md section 6): a bare Bash `grep`/`rg`/`git grep` with no match is a SUCCESS (`PostToolUse`, `returnCodeInterpretation: "No matches found"`), as is the Grep tool (`numFiles: 0`). Only a compound grep command (`grep x && y`, exit 1) or a real error fires `PostToolUseFailure`. So the steering spans:
     - `PreToolUse`: stops denying;
-    - `PostToolUse` on `Grep|Bash`;
-    - `PostToolUseFailure` on `Bash`, independent of the opt-in failure-fact hook.
+    - `PostToolUse` on `Grep|Bash` (the main path; no-match = Grep `numFiles == 0` or Bash interpretation "No matches found");
+    - `PostToolUseFailure` on `Bash` for compound grep commands with exit 1, independent of the opt-in failure-fact hook.
   - [ ] `hooks/doc-search-redirect.js`: never deny. Reuse `bashSearchArgs` and `searchedCorpus` to find a search of an indexed corpus. Keep `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0` / `doc_search_redirect: off` and outage-silence as off switches.
   - [ ] pattern classifier (deterministic):
     - **exact**: an identifier (snake/camel/dotted), a path, a quoted error string or any regex metacharacter. It passes through with nothing added.
@@ -211,7 +211,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [ ] `.claude/rules/operational-runbook.md`: shared daemon entry (socket, log, kill, test isolation env)
   - [ ] `README.md`, `SECURITY.md` (socket permissions, project binding), `ROADMAP.md`, `commands/healthcheck.md` (daemon check, if healthcheck gains one)
   - [ ] `AGENTS.md` via `regenerate_contract` if the tool surface or contract text changed
-  - [ ] KB facts (gotchas): a Bash grep with no match exits 1 and fires `PostToolUseFailure`, not `PostToolUse`; any Phase 3/4 gotchas found
+  - [ ] KB facts (gotchas): a bare Bash grep with no match is a `PostToolUse` ("No matches found"), only a compound grep exits 1 into `PostToolUseFailure`; `session_run` runs in the process cwd; any Phase 3/4 gotchas found
   - [ ] the eval docs (the doc that documents `eval --baseline`/`--check` and `compare-release.sh`): the `tokens` section, the estimator, the tolerance flag and how to read the per-tool table
   - [ ] **request ledger** (user, 2026-12-11: a history of what we build and whether it made the agent more useful). It is `.documentation/changelog/feature-requests.md`, created with `npx hewtd integrate -a` if it does not exist yet. It has one row per request item, not per issue:
     - issue and item (e.g. #121 item 3);
@@ -242,10 +242,11 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Dropping 1.34.0 folder compatibility (user, 2026-12-11): approved.
 
 ## Errors Encountered
-- (none yet)
+- Phase 1: the plan's premise "a Bash grep with no match fires `PostToolUseFailure` (32 of 127 logged failures)" is wrong in Claude Code 2.1.346. Measured with hooks on a toy `claude -p` run: a bare `grep`/`rg`/`git grep` no-match is `PostToolUse`; only compound commands (`grep x && y`) exit 1 into `PostToolUseFailure`. `failures.jsonl` has 42 of 128 entries with a grep segment, of which 10 exit 1 (all compound). Phase 8 and the Phase 14 KB fact are rewritten; the mechanism (hook on `PostToolUse` for `Grep|Bash`) is unchanged but is now the main path.
+- Phase 1: the plan's stub risk "initialize timeout ~5 s" is stale for 2.1.346: initialize at 7 s connects, at 35 s Claude cancels at ~27 s. The stub still answers at once.
 
 ## Status
-**Currently in Phase 1** - plan written, research next
+**Currently in Phase 2** - Phase 1 done (research in notes.md)
 
 ---
 
