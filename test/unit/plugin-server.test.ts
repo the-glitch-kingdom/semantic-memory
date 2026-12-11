@@ -218,11 +218,12 @@ describe("hooks follow the plugin servers (no .mcp.json)", () => {
     expect(vaultTool(proj, "synthesize_note")).toBe("mcp__plugin_semantic-memory_vault__synthesize_note");
   });
 
-  it("doc-search-redirect points a docs grep at the plugin docs server", async () => {
+  it("doc-search-redirect points a zero-match prose docs grep at the plugin docs server", async () => {
     // @ts-expect-error plain JS hook module
     const { decide } = await import("../../hooks/doc-search-redirect.js");
-    const reason = decide({ tool_name: "Grep", cwd: proj, session_id: "s1", tool_input: { pattern: "x", path: ".documentation" } }, {});
-    expect(reason).toContain("mcp__plugin_semantic-memory_docs__search_hybrid");
+    const input = { hook_event_name: "PostToolUse", tool_name: "Grep", cwd: proj, session_id: "s1", tool_input: { pattern: "rotate the key", path: ".documentation" }, tool_response: { numFiles: 0, filenames: [] } };
+    const ctx = await decide(input, {}, async () => [{ path: "a.md", score: 0.7, snippet: "x" }]);
+    expect(ctx).toContain("mcp__plugin_semantic-memory_docs__search_hybrid");
   });
 
   it("usage capture attributes a plugin search tool call to its source", async () => {

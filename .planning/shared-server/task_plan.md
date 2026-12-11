@@ -94,23 +94,23 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [x] offline tarball: drop `libonnxruntime_providers_cuda.so` and `..._tensorrt.so` from the staged copy (only `cpu`/`wasm` providers are ever requested: `embedder.ts:221`, `embed-worker.ts:60`, `reranker.ts:55`). Prefer an option in `bin/prune-ort.js` over a line in `build-offline-tarball.sh`, and extend `test/unit/prune-ort-model-cache.test.ts`.
   - [x] unit: meta without `text` round trip; 1.35.0-written folder loads in 1.36.0 and (per the check) the reverse; `embeddings.json` removal never in a locked source
   - [x] compare script identical; `npm test` green, commit
-- [ ] Phase 8: #121 item 3: steer grep, don't block it
-  - [ ] event facts (re-measured in Phase 1, Claude Code 2.1.346, notes.md section 6): a bare Bash `grep`/`rg`/`git grep` with no match is a SUCCESS (`PostToolUse`, `returnCodeInterpretation: "No matches found"`), as is the Grep tool (`numFiles: 0`). Only a compound grep command (`grep x && y`, exit 1) or a real error fires `PostToolUseFailure`. So the steering spans:
+- [x] Phase 8: #121 item 3: steer grep, don't block it
+  - [x] event facts (re-measured in Phase 1, Claude Code 2.1.346, notes.md section 6): a bare Bash `grep`/`rg`/`git grep` with no match is a SUCCESS (`PostToolUse`, `returnCodeInterpretation: "No matches found"`), as is the Grep tool (`numFiles: 0`). Only a compound grep command (`grep x && y`, exit 1) or a real error fires `PostToolUseFailure`. So the steering spans:
     - `PreToolUse`: stops denying;
     - `PostToolUse` on `Grep|Bash` (the main path; no-match = Grep `numFiles == 0` or Bash interpretation "No matches found");
     - `PostToolUseFailure` on `Bash` for compound grep commands with exit 1, independent of the opt-in failure-fact hook.
-  - [ ] `hooks/doc-search-redirect.js`: never deny. Reuse `bashSearchArgs` and `searchedCorpus` to find a search of an indexed corpus. Keep `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0` / `doc_search_redirect: off` and outage-silence as off switches.
-  - [ ] pattern classifier (deterministic):
+  - [x] `hooks/doc-search-redirect.js`: never deny. Reuse `bashSearchArgs` and `searchedCorpus` to find a search of an indexed corpus. Keep `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0` / `doc_search_redirect: off` and outage-silence as off switches.
+  - [x] pattern classifier (deterministic):
     - **exact**: an identifier (snake/camel/dotted), a path, a quoted error string or any regex metacharacter. It passes through with nothing added.
     - **prose**: two or more plain words with no regex syntax. It gets the top 3 `search_hybrid` hits (path, score, one-line redacted excerpt) as `additionalContext`.
-  - [ ] skip the context when grep already matched in the files the semantic search ranks top, or when every hit is `no_strong_match`
-  - [ ] zero-match prose grep: show the hits anyway, with "grep found nothing for this wording; these docs may use other words:"
-  - [ ] corpus scaling: under ~1,000 docs, steer only on zero-match prose greps; at 1,000 or more, also when the grep returned more than ~50 lines (thresholds named constants, env-overridable)
-  - [ ] token spend: estimated tokens added per steered grep (p50/p95) and total over the Phase 9 / failures replay, with the Phase 2 estimator, vs the 1.35.0 deny-and-retry round trip
-  - [ ] latency: the hook must not add more than the current injection hook does per call. Measure p50/p95 on this repo, and use the shared daemon if Phase 1 found it simpler and faster.
-  - [ ] unit: classifier table (identifiers, paths, regex, quoted errors, prose); skip rules; zero-match message; off switches; outage-silence; a grep of a non-indexed folder adds nothing
-  - [ ] e2e (hooks run as processes with real hook JSON for Grep success, Bash success, Bash exit 1)
-  - [ ] `npm test` green, commit
+  - [x] skip the context when grep already matched in the files the semantic search ranks top, or when every hit is `no_strong_match`
+  - [x] zero-match prose grep: show the hits anyway, with "grep found nothing for this wording; these docs may use other words:"
+  - [x] corpus scaling: under ~1,000 docs, steer only on zero-match prose greps; at 1,000 or more, also when the grep returned more than ~50 lines (thresholds named constants, env-overridable)
+  - [x] token spend: estimated tokens added per steered grep (p50/p95) and total over the Phase 9 / failures replay, with the Phase 2 estimator, vs the 1.35.0 deny-and-retry round trip (per-grep numbers in notes.md; the replay total is not measured: Phase 9/13)
+  - [x] latency: the hook must not add more than the current injection hook does per call. Measure p50/p95 on this repo, and use the shared daemon if Phase 1 found it simpler and faster. (steered call p50 1.09 s / p95 1.15 s vs UserPromptSubmit p50 about 2.0 s; non-steered call 25 ms; CLI search kept, daemon not adopted: see Decisions Made)
+  - [x] unit: classifier table (identifiers, paths, regex, quoted errors, prose); skip rules; zero-match message; off switches; outage-silence; a grep of a non-indexed folder adds nothing
+  - [x] e2e (hooks run as processes with real hook JSON for Grep success, Bash success, Bash exit 1)
+  - [x] `npm test` green, commit
 - [ ] Phase 9: #121 item 4: filter the per-prompt injection (measure first)
   - [ ] labelled set: real `UserPromptSubmit` prompts from this machine's Claude Code transcripts for repos that use semantic-memory, read locally only, never sent to Jev or any external service, redacted before they are stored. Each prompt is labelled "project lookup" or "not", plus whether the injected hits were useful. Exclude task notifications (KB fact `userpromptsubmit-fires-for-task-notifications`). Split into dev and frozen held-out sets, and record counts and the labelling rule in notes.md.
   - [ ] deterministic classifier in the hook, with no LLM and no Jev on prompt text. It skips:
@@ -250,6 +250,10 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Phase 4 daemon (`src/mcp/daemon.ts`, `semantic-memory daemon --socket <path>`, hidden): the socket name is chosen by the stub (`bin/shared-bridge.js` `socketPath`: sha256 of install root + version, in `runDir()`), so the daemon takes `--socket` and never computes it. The hello (first line: notes, project, readOnly, telemetry, model flags; validated by `parseHello`) is the only place a project is named; later lines are plain JSON-RPC. The daemon exits after `SEMANTIC_MEMORY_DAEMON_IDLE_MS` (default 10 min) with no connection and no loaded context (contexts unload after 15 min idle, so about 25 min after the last session).
 - Phase 4 stub (`bin/shared-bridge.js`, dependency-free, used by `bin/plugin-server.js` and `serve --shared`): answers `initialize` itself at once, with `serverInstructions` loaded from the dependency-free `dist/mcp/instructions.js` (moved out of server.ts, re-exported), replays it to the daemon with the reply dropped, holds other requests until the daemon is up, answers `ping` and `server/discover` itself. Daemon death: pending calls get a JSON-RPC error ("restarted; retry the call"), the stub reconnects (starting a daemon under a lock directory next to the socket; the daemon also refuses a second listener on a live socket) and replays the session. Three connections closed within 1 s with no reply stop the reconnect loop until the next request.
 - Phase 4 defaults: plugin servers use the daemon unless `SEMANTIC_MEMORY_SHARED=0`; `serve --shared` opts a `.mcp.json` entry in, and `=0` overrides it too (one kill switch). Daemon env (secrets, `knownSecrets`) is the first stub's.
+- Phase 8: the hook keeps its file name `hooks/doc-search-redirect.js` (minimum churn for configs and docs) but now runs on `PostToolUse` and `PostToolUseFailure` only; the `PreToolUse` entry is gone from hooks.json. The search is the CLI (`runSearchCli`, as the injection hook does), not the daemon: it is a one-shot process either way, and a daemon client would be new code for a hook that fires only on steered greps.
+- Phase 8: a compound-grep failure is treated as "no match" only when `error` is exactly "Exit code 1"; `grep x && cat missing` carries a longer message and is ignored, so it is never reported as "grep found nothing" wrongly.
+- Phase 8: the "skip when grep already matched the top files" rule checks whether a top-3 hit path appears in the grep output text (Grep `filenames` plus content, or Bash stdout).
+- Phase 8: `bashPattern` reads the first non-flag word as the pattern; a flag with a value (`-g glob`) is misread as the pattern, which then classifies as exact and passes through (shortcut noted in code).
 
 ## Errors Encountered
 - Phase 1: the plan's premise "a Bash grep with no match fires `PostToolUseFailure` (32 of 127 logged failures)" is wrong in Claude Code 2.1.346. Measured with hooks on a toy `claude -p` run: a bare `grep`/`rg`/`git grep` no-match is `PostToolUse`; only compound commands (`grep x && y`) exit 1 into `PostToolUseFailure`. `failures.jsonl` has 42 of 128 entries with a grep segment, of which 10 exit 1 (all compound). Phase 8 and the Phase 14 KB fact are rewritten; the mechanism (hook on `PostToolUse` for `Grep|Bash`) is unchanged but is now the main path.
@@ -259,7 +263,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Phase 4: a socket paused while reading the hello does not resume when `StdioServerTransport` adds its data listener, so no tool call was answered; the daemon calls `sock.resume()` after `connect`. Found by the first e2e run.
 
 ## Status
-**Currently in Phase 8** - Phases 1 to 7 done (research and 1.35.0 baselines in notes.md)
+**Currently in Phase 9** - Phases 1 to 8 done (research and 1.35.0 baselines in notes.md)
 
 ---
 

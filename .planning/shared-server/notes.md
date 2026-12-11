@@ -264,3 +264,12 @@ Validation: lint and build clean; `npm test` 1 failure in the first run (load-de
 - Code: `VectorIndex.save` writes `chunkMeta` as is; `save()` in `context.ts` removes `embeddings.json` once `embeddings.bin` exists (not for `locked` or `readOnly`); `bin/prune-ort.js` takes a 4th arg `gpu` that also drops `libonnxruntime_providers_cuda|tensorrt.*` of the kept platform, used by `build-offline-tarball.sh`.
 - Dropped 1.34.0 compatibility (user-approved): a 1.34.0 server on a 1.36.0 folder finds no chunk text and no `embeddings.json`, so it re-embeds. 1.7.2/1.8 positional-key re-key still works from a genuine old `hnsw-meta.json` (text present there).
 - Tarball size not measured here (Phase 13).
+
+## Eval results: Phase 8 (grep steering; this repo's `.documentation` copy, 278 md files, index rebuilt in 44 s, load average 5.7)
+
+- Hook: PostToolUse + PostToolUseFailure on Grep|Bash, never denies. Steered call = prose pattern, zero-match (or, at 1,000+ docs, over 50 lines), not skipped.
+- 10 own prose zero-match Grep patterns on `.documentation`, 2 runs each (real hook process, real CLI search): steered 7 of 10 (the other 3 had only `no_strong_match` hits and added nothing).
+- Latency per steered call: p50 1,090 ms, p95 1,151 ms (n=20; one CLI search, about 1.0 s, as Phase 1 measured). A call that adds nothing (not a search, exact pattern): p50 25 ms, p95 27 ms (n=10). The UserPromptSubmit hook was p50 about 2.0 s in Phase 1, so a steered grep adds less than one injection.
+- Tokens added per steered grep (Phase 2 estimator): p50 214, p95 231 (7 blocks: 199 to 231).
+- 1.35.0 deny-and-retry, per grep of an indexed folder, exact or prose: 89 tokens for the deny reason plus about 28 for the repeated tool call and one extra round trip. 1.36.0 adds 0 for exact patterns and for every grep that matched in a small corpus; 214 only for steered prose greps, which are the case where grep found nothing.
+- Not measured: total over a real session replay (Phase 9 / 13 hold the labelled prompts); live Claude Code `additionalContext` display for PostToolUse was not run (Phase 13 by hand). The Phase 1 event table is the source for the payload shapes the tests use.

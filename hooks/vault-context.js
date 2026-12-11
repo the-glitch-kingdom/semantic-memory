@@ -100,7 +100,7 @@ export function vaultTool(projectRoot, tool) {
   return `mcp__${w?.name ?? "semantic-memory"}__${tool}`;
 }
 
-function findCliBin(projectRoot) {
+export function findCliBin(projectRoot) {
   // The plugin's servers write this project's index: search it with their CLI, not an older project-local install
   const own = resolve(new URL("../dist/cli/index.js", import.meta.url).pathname);
   if (pluginSources(projectRoot).length > 0 && existsSync(own)) return own;
@@ -119,7 +119,7 @@ function findCliBin(projectRoot) {
   return null;
 }
 
-async function runSearchCli(cliBin, args, timeoutMs) {
+export async function runSearchCli(cliBin, args, timeoutMs) {
   try {
     const { stdout } = await execFileAsync("node", [cliBin, "search", ...args], {
       timeout: timeoutMs,
@@ -1036,7 +1036,7 @@ async function failureQueryFor(error, command) {
 }
 
 // docs can hold real credentials: mask them before a snippet enters the conversation
-async function redactText(text) {
+export async function redactText(text) {
   try {
     const { redact } = await import(new URL("../dist/core/redact.js", import.meta.url).href);
     return redact(text).text;
