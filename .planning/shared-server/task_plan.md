@@ -213,6 +213,15 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [ ] `AGENTS.md` via `regenerate_contract` if the tool surface or contract text changed
   - [ ] KB facts (gotchas): a Bash grep with no match exits 1 and fires `PostToolUseFailure`, not `PostToolUse`; any Phase 3/4 gotchas found
   - [ ] the eval docs (the doc that documents `eval --baseline`/`--check` and `compare-release.sh`): the `tokens` section, the estimator, the tolerance flag and how to read the per-tool table
+  - [ ] **request ledger** (user, 2026-12-11: a history of what we build and whether it made the agent more useful). It is `.documentation/changelog/feature-requests.md`, created with `npx hewtd integrate -a` if it does not exist yet. It has one row per request item, not per issue:
+    - issue and item (e.g. #121 item 3);
+    - who asked and from where (e.g. agent feedback from a docs-heavy repo);
+    - status (shipped in X.Y.Z, planned for X.Y.Z, deferred, or declined, with the reason);
+    - PR;
+    - measured effect on the KPIs: ranking, tokens per tool, RSS, and hook precision or recall.
+
+    Rows for every #118, #119 and #121 item, with the numbers measured in Phase 13.
+  - [ ] per-release changelog doc `.documentation/changelog/v1-36-0-shared-server.md` (the convention used up to 1.33.0): what changed, for which request items, the measured effect, and a link to the upgrade guide
   - [ ] `npx hewtd maintain --quick`; lint and build
 
 ## Key Questions
