@@ -165,11 +165,11 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [x] the deny path's dead code in `doc-search-redirect.js` (retry tracking): already gone in Phase 8 (no seenBefore/retry left; checked by grep)
   - [x] probe scripts outside the repo stay outside; nothing under /tmp referenced from the repo (grep of src, bin, hooks, scripts, test, commands: only pre-existing fixtures/tests)
   - [x] `npm test` green (172 files, 1343 tests), commit; no unused code found, nothing removed
-- [ ] Phase 13: Validate success through comprehensive testing (MANDATORY)
-  - [ ] `npm run lint && npm run build && npm run test:full` (sequential; the one place the heavy tiers run)
-  - [ ] `BAND=1 bash scripts/gate-release.sh 1.35.0` (no `--cache`) PASS, including the new shared arm
-  - [ ] `scripts/compare-release.sh` vs 1.35.0 on all three corpora (k8s, this repo's `.documentation` plus fixtures, federation), dedicated arm and shared arm with a second project loaded: IDENTICAL
-  - [ ] multi-session resources vs the Phase 2 1.35.0 baseline:
+- [x] Phase 13: Validate success through comprehensive testing (MANDATORY)
+  - [x] `npm run lint && npm run build && npm run test:full` (sequential; the one place the heavy tiers run)
+  - [x] `BAND=1 bash scripts/gate-release.sh 1.35.0` (no `--cache`) PASS, including the new shared arm — PASS, shared arm ran
+  - [x] `scripts/compare-release.sh` vs 1.35.0 on all three corpora (k8s, this repo's `.documentation` plus fixtures, federation), dedicated arm and shared arm with a second project loaded: IDENTICAL — IDENTICAL on k8s, `.documentation`+fixtures, federation (dedicated and shared)
+  - [x] multi-session resources vs the Phase 2 1.35.0 baseline: — notes.md Phase 13
     - total RSS for N = 1, 2 and 3 sessions on one project;
     - 2 projects;
     - start-up peak vs settled (within 20%);
@@ -177,23 +177,23 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
     - cold reindex peak.
 
     Two same-run repeats, with the load average recorded.
-  - [ ] token spend per tool vs 1.35.0 (Phase 2 KPI) on all three corpora: `--check` passes, and the table goes in notes.md and the CHANGELOG; hook token spend (Phases 8 and 9) re-measured
-  - [ ] Phase 5 acceptance e2e all green; plus by hand with the real Claude Code:
+  - [x] token spend per tool vs 1.35.0 (Phase 2 KPI) on all three corpora: `--check` passes, and the table goes in notes.md and the CHANGELOG; hook token spend (Phases 8 and 9) re-measured — tokens identical on all three; hook token spend: Phase 9 held-out table stands (hooks unchanged), steered-grep latency measured
+  - [x] Phase 5 acceptance e2e all green; plus by hand with the real Claude Code: — all four by-hand checks PASS; found and fixed an onnxruntime-node ESM bug (notes.md)
     1. `npm pack`, untar, then `claude -p --plugin-dir <untarred>` in two projects at once: one daemon, each answers from its own project.
     2. `kill` the daemon mid-session: the next search works.
     3. A second version's stub starts its own daemon.
     4. `SEMANTIC_MEMORY_SHARED=0` gives the 1.35.0 behaviour.
-  - [ ] upgrade paths, done for real from a 1.35.0 install, following ONLY the written upgrade guide (a fresh agent with no other context runs it, so gaps in the guide show):
+  - [x] upgrade paths, done for real from a 1.35.0 install, following ONLY the written upgrade guide (a fresh agent with no other context runs it, so gaps in the guide show): — PARTIAL: CLI + npx `.mcp.json` run by a fresh agent on the CHANGELOG section (the written guide does not exist until Phase 14); plugin and offline-over-1.35.0 not possible here; 8 gaps recorded in notes.md; re-run on `upgrading-to-1-36.md` added to Phase 14
     - plugin update;
     - a project with an npx `.mcp.json` entry;
     - the offline tarball over a 1.35.0 offline install;
     - CLI only.
 
     Each ends with `healthcheck` clean and one daemon serving. Record every step that was missing or wrong in the guide and fix the guide.
-  - [ ] mixed versions: a 1.35.0 server and a 1.36.0 daemon on the same folder, both ways: no crash, no rebuild loop, no re-embed (per the Phase 7 decision)
-  - [ ] hooks: Phase 8 and 9 measured numbers re-run on the held-out sets; grep steering latency p50/p95; injection on this repo's own session prompts
-  - [ ] offline tarball: build (only the MiniLM model plus its int8 file in the cache), size recorded (expect well under 481 MB, no CUDA library), `install-offline.sh --verify` exits 0 in a scratch prefix, `--version` prints 1.36.0
-  - [ ] fresh-install smoke (`scripts/smoke-install.sh`) and `du -sh` of the plugin dependency folder
+  - [x] mixed versions: a 1.35.0 server and a 1.36.0 daemon on the same folder, both ways: no crash, no rebuild loop, no re-embed (per the Phase 7 decision) — PASS
+  - [x] hooks: Phase 8 and 9 measured numbers re-run on the held-out sets; grep steering latency p50/p95; injection on this repo's own session prompts — see notes.md (injection-on-own-prompts beyond the labelled sets not re-measured)
+  - [x] offline tarball: build (only the MiniLM model plus its int8 file in the cache), size recorded (expect well under 481 MB, no CUDA library), `install-offline.sh --verify` exits 0 in a scratch prefix, `--version` prints 1.36.0 — 247 MB (fixed a 637 MB build that mirrored every cached model), --verify 0, 1.36.0
+  - [x] fresh-install smoke (`scripts/smoke-install.sh`) and `du -sh` of the plugin dependency folder — PASS; plugin dependency folder 436 MB
 - [ ] Phase 14: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
   - [ ] new upgrade guide `.documentation/deployment/upgrading-to-1-36.md` (`npx hewtd integrate -a`). It covers:
     - the steps per install path (Phase 10);
@@ -222,6 +222,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 
     Rows for every #118, #119 and #121 item, with the numbers measured in Phase 13.
   - [ ] per-release changelog doc `.documentation/changelog/v1-36-0-shared-server.md` (the convention used up to 1.33.0): what changed, for which request items, the measured effect, and a link to the upgrade guide
+  - [ ] re-run the fresh-agent upgrade check on the WRITTEN `upgrading-to-1-36.md` (Phase 13 could only use the CHANGELOG section): fix the 8 gaps listed in notes.md "Eval results: Phase 13" first
   - [ ] `npx hewtd maintain --quick`; lint and build
 
 ## Key Questions
@@ -263,9 +264,13 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Phase 2: adding a tsup entry for a file under `src/core/retrieval-eval/` broke the dts build (`Cannot find name 'node:fs'` in unrelated files); the same file at `src/core/eval-spend.ts` builds. Cause not chased (rootDir quirk); kept the file at the working path.
 - Phase 2: `multi-session.mjs` printed NaN peaks when a process was sampled before it had a VmRSS line; fixed (treated as 0), the k8s scenarios were re-run.
 - Phase 4: a socket paused while reading the hello does not resume when `StdioServerTransport` adds its data listener, so no tool call was answered; the daemon calls `sock.resume()` after `connect`. Found by the first e2e run.
+- Phase 13: `stale-audit.mjs` (heavy `freshness-scale` test) still read chunk text from `hnsw-meta.json`, which Phase 7 stopped writing (indexMismatch 3000); it now reads `docs.cache.json`. `test/retrieval-eval/suite.test.ts` fixtures lacked the Phase 2 `tokens` section (3 eval-tier failures, missed because `npm test` excludes that file). Phases that change shared eval/index formats must run the touched eval and heavy files.
+- Phase 13: with real Claude Code the shared daemon's first embed failed: `await import("onnxruntime-node")` gave a namespace without `InferenceSession` (plugin `node_modules` symlinked to the plugin data dir). Not caught by any earlier test. Fixed with a `createRequire` fallback in `resolveOnnxRuntime`; root cause unproven.
+- Phase 13: `build-offline-tarball.sh` mirrored the whole model cache (637 MB tarball with five extra models); now copies only the default model (247 MB).
+- Phase 13: `multi-session.mjs` needs an absolute `--cli` (the server runs in the session's cwd).
 
 ## Status
-**Currently in Phase 13** - Phases 1 to 11 done (research and 1.35.0 baselines in notes.md)
+**Currently in Phase 14** - Phases 1 to 13 done (validation numbers in notes.md "Eval results: Phase 13")
 
 ---
 

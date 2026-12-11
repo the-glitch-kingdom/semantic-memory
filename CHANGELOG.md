@@ -6,7 +6,16 @@ All notable changes to semantic-memory (formerly semantic-sidekick) will be docu
 
 ## [1.36.0] - 2026-12-11
 
-Issue #118 part 2 (one server for all sessions) and #121 items 3 and 4 (grep steering, per-prompt injection). Search results are meant to be identical to 1.35.0 (`scripts/compare-release.sh`, dedicated and shared arms). Final multi-session memory and token numbers are recorded at release validation.
+Issue #118 part 2 (one server for all sessions) and #121 items 3 and 4 (grep steering, per-prompt injection). Search results are meant to be identical to 1.35.0 (`scripts/compare-release.sh`, dedicated and shared arms). Measured at release validation (k8s website docs, 25k chunks, read-only; 1.35.0 baseline from the same scripts):
+
+| RSS summed over every process | 1.35.0 | 1.36.0 dedicated | 1.36.0 shared |
+|---|---|---|---|
+| 1 session | 877 MB | 605 MB | 700 MB (daemon 600 + stub 100) |
+| 2 sessions | 1,718 MB | 1,210 MB | 816 MB |
+| 3 sessions | 2,643 MB | 1,813 MB | 922 MB |
+| 2 projects (k8s + this repo's docs) | 1,179 MB | 948 MB (one repeat 1,992 MB) | 835 MB |
+
+Start-up peak over settled: 1.32 (1.35.0), 1.18 (1.36.0). A second and third session on the same project answer their first search in about 0.36 s (warm daemon); the first session pays the index load (2.9 s on k8s). Cold reindex of k8s: peak 1.94 GB against 2.44 GB, `hnsw-meta.json` 2.2 MB against 19.8 MB. Reply tokens per tool are identical to 1.35.0 on all three corpora (k8s, this repo's docs, federation); top-3 paths identical on the same index (`gate:release`, dedicated and shared arms). The offline tarball is 247 MB with no CUDA/TensorRT library.
 
 ### Added
 

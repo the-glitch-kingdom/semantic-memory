@@ -8,6 +8,7 @@ import { pipeline as streamPipeline } from "node:stream/promises";
 import { Worker } from "node:worker_threads";
 import { MODEL_CONFIG_FILES, poolAndNormalizeMany, resolveEmbedSettings, type EmbedSettings } from "./pooling.js";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { sweepTmp } from "./model-cache.js";
 
 // MiniLM-L6-v2 is the default: ~3 min to index 2,853 chunks on CPU vs ~16 min for nomic.
@@ -61,8 +62,11 @@ type RuntimeLabel = "native" | "wasm";
 
 export async function resolveOnnxRuntime(): Promise<{ ort: OrtModule; label: RuntimeLabel }> {
   try {
-    const ort = await import("onnxruntime-node");
-    return { ort: ort as unknown as OrtModule, label: "native" };
+    let ort: unknown = await import("onnxruntime-node");
+    // Under the shared daemon (plugin install, node_modules symlinked to the plugin data dir) the ESM namespace of this CJS package can come
+    // back from a half-evaluated copy with no InferenceSession (found by hand with Claude Code, 1.36.0 Phase 13); the CJS copy is whole.
+    if (!(ort as Partial<OrtModule>).InferenceSession) ort = createRequire(import.meta.url)("onnxruntime-node");
+    return { ort: ort as OrtModule, label: "native" };
   } catch {
     const ort = await import("onnxruntime-web");
     return { ort: ort as unknown as OrtModule, label: "wasm" };
