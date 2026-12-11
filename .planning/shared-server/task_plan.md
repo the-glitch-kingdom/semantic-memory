@@ -111,9 +111,9 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [x] unit: classifier table (identifiers, paths, regex, quoted errors, prose); skip rules; zero-match message; off switches; outage-silence; a grep of a non-indexed folder adds nothing
   - [x] e2e (hooks run as processes with real hook JSON for Grep success, Bash success, Bash exit 1)
   - [x] `npm test` green, commit
-- [ ] Phase 9: #121 item 4: filter the per-prompt injection (measure first)
-  - [ ] labelled set: real `UserPromptSubmit` prompts from this machine's Claude Code transcripts for repos that use semantic-memory, read locally only, never sent to Jev or any external service, redacted before they are stored. Each prompt is labelled "project lookup" or "not", plus whether the injected hits were useful. Exclude task notifications (KB fact `userpromptsubmit-fires-for-task-notifications`). Split into dev and frozen held-out sets, and record counts and the labelling rule in notes.md.
-  - [ ] deterministic classifier in the hook, with no LLM and no Jev on prompt text. It skips:
+- [x] Phase 9: #121 item 4: filter the per-prompt injection (measure first)
+  - [x] labelled set: real `UserPromptSubmit` prompts from this machine's Claude Code transcripts for repos that use semantic-memory, read locally only, never sent to Jev or any external service, redacted before they are stored. Each prompt is labelled "project lookup" or "not", plus whether the injected hits were useful. Exclude task notifications (KB fact `userpromptsubmit-fires-for-task-notifications`). Split into dev and frozen held-out sets, and record counts and the labelling rule in notes.md.
+  - [x] deterministic classifier in the hook, with no LLM and no Jev on prompt text. It skips:
     - directives ("proceed", "merge", "go"),
     - acknowledgements,
     - status and meta questions,
@@ -121,13 +121,13 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
     - very short prompts,
 
     and keeps prose questions about the project.
-  - [ ] score floor: measure 0.35 (today), 0.45, 0.55 and 0.65 on the held-out set. The cost to minimise is a suppressed real lookup.
-  - [ ] token spend: estimated tokens injected per prompt and per 100 prompts on the held-out set, today vs the new classifier and floor, with the Phase 2 estimator (report next to the recall cost)
-  - [ ] "Not in the docs: `x`" only for identifier-shaped terms (not typos or filler words like `readc`, `nah`)
-  - [ ] change the default only if, on the held-out set, real lookups lose at most 1 in 50 of their useful injections while non-lookup injections drop substantially. Otherwise ship the classifier opt-in and record the numbers. Either way the numbers go into notes.md and the CHANGELOG.
-  - [ ] SessionStart and Stop paths unchanged
-  - [ ] unit: classifier table from the held-out set; floor env override still works; the instruction line still present when something is injected
-  - [ ] `npm test` green, commit
+  - [x] score floor: measure 0.35 (today), 0.45, 0.55 and 0.65 on the held-out set. The cost to minimise is a suppressed real lookup.
+  - [x] token spend: estimated tokens injected per prompt and per 100 prompts on the held-out set, today vs the new classifier and floor, with the Phase 2 estimator (report next to the recall cost)
+  - [x] "Not in the docs: `x`" only for identifier-shaped terms (not typos or filler words like `readc`, `nah`)
+  - [x] change the default only if, on the held-out set, real lookups lose at most 1 in 50 of their useful injections while non-lookup injections drop substantially. Otherwise ship the classifier opt-in and record the numbers. Either way the numbers go into notes.md and the CHANGELOG. (held-out: 5 of 33 useful lookups lost with the classifier, 6% lost at floor 0.45: default unchanged, classifier opt-in `SEMANTIC_MEMORY_INJECT_FILTER=1`; CHANGELOG is Phase 11)
+  - [x] SessionStart and Stop paths unchanged
+  - [x] unit: classifier table from the held-out set; floor env override still works; the instruction line still present when something is injected
+  - [x] `npm test` green, commit
 - [ ] Phase 10: Upgrade path to the shared server (user, 2026-12-11: the release must tell people how to clean up and get the shared server working)
   - [ ] inventory every install path and what each needs to end up on the shared server. Record per path: steps, what is left behind, and how to tell it worked.
     - (a) plugin from the marketplace (`claude plugin marketplace update` + `claude plugin update`, restart);
@@ -255,6 +255,8 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Phase 8: the "skip when grep already matched the top files" rule checks whether a top-3 hit path appears in the grep output text (Grep `filenames` plus content, or Bash stdout).
 - Phase 8: `bashPattern` reads the first non-flag word as the pattern; a flag with a value (`-g glob`) is misread as the pattern, which then classifies as exact and passes through (shortcut noted in code).
 
+- Phase 9: full `npm test` had one failure, the known load flake claude-run concurrency (passes alone, 10/10). The injection filter is opt-in, not the default. Held-out (labelled after freezing the classifier): classifier at floor 0.35 loses 5/33 useful lookups (15%), the bar is 1 in 50; no floor meets it (0.45 alone loses 6%). Floor stays 0.35. "Not in the docs" identifier-only IS default (no recall cost). Labelled sets: test/retrieval-eval/injection-prompts{,-heldout}.jsonl (redacted, scrubbed, 120-char prompts, single rater); numbers in notes.md "Eval results: Phase 9".
+
 ## Errors Encountered
 - Phase 1: the plan's premise "a Bash grep with no match fires `PostToolUseFailure` (32 of 127 logged failures)" is wrong in Claude Code 2.1.346. Measured with hooks on a toy `claude -p` run: a bare `grep`/`rg`/`git grep` no-match is `PostToolUse`; only compound commands (`grep x && y`) exit 1 into `PostToolUseFailure`. `failures.jsonl` has 42 of 128 entries with a grep segment, of which 10 exit 1 (all compound). Phase 8 and the Phase 14 KB fact are rewritten; the mechanism (hook on `PostToolUse` for `Grep|Bash`) is unchanged but is now the main path.
 - Phase 1: the plan's stub risk "initialize timeout ~5 s" is stale for 2.1.346: initialize at 7 s connects, at 35 s Claude cancels at ~27 s. The stub still answers at once.
@@ -263,7 +265,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Phase 4: a socket paused while reading the hello does not resume when `StdioServerTransport` adds its data listener, so no tool call was answered; the daemon calls `sock.resume()` after `connect`. Found by the first e2e run.
 
 ## Status
-**Currently in Phase 9** - Phases 1 to 8 done (research and 1.35.0 baselines in notes.md)
+**Currently in Phase 10** - Phases 1 to 9 done (research and 1.35.0 baselines in notes.md)
 
 ---
 

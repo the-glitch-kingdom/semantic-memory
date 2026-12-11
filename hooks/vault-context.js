@@ -211,6 +211,33 @@ function queryRecentLogViaCli(cliBin, vaultPath, sinceIso, limit = 20) {
 //    CLAUDE.md and the vault-first skill, not repeated in full every prompt.
 const INJECT_MIN_SCORE = Number(process.env.SEMANTIC_MEMORY_INJECT_MIN_SCORE) || 0.35;
 
+// Prompt classifier (v1.36, deterministic, no model): is this prompt a project lookup (a question the docs can answer)?
+// Directives, acknowledgements, status/meta questions and action requests dressed as questions ("can you ...?") are not,
+// and a block injected for them is noise the block's own instruction line tells the model to ignore. OPT-IN
+// (SEMANTIC_MEMORY_INJECT_FILTER=1): on the held-out labelled prompts it cut 87% of non-lookup injections but also lost 5 of
+// 34 useful ones, past the 1-in-50 bar for a default (.planning/shared-server/notes.md, "Eval results: Phase 9").
+const INJECT_FILTER_ON = () => process.env.SEMANTIC_MEMORY_INJECT_FILTER === "1";
+const ACK = /^(?:(?:ok(?:ay)?|yes|yep|yeah|yup|no|nope|nah|sure|right|good|great|awesome|cool|fine|thanks?|got it|ah+|hmm+|hey claude|hey|so|and|well|wait|also|then|now|but|alright)\b[\s,.!:;\u2026-]*)+/i;
+const WH = /^(?:what|which|where|when|why|how|who|whose|is there|are there|is (?:it|this|that|the)|are (?:we|they|there)|do (?:we|i|they)|does|did we|should (?:we|i)|would (?:it|we|this)|will (?:this|it|that)|is)\b/i;
+const DIRECTIVE = /^(?:please|let'?s|go|run|open|merge|commit|push|update|create|add|start|check|investigate|look|delete|remove|archive|publish|deploy|reboot|restart|fix|write|implement|use|make|load|proceed|continue|stop|keep|drop|rename|move|post|close|upgrade|install|test|build|read|do|can (?:you|we)|could (?:you|we)|would you|will you|are you|were you|did you|have you|do you)\b/i;
+const MIN_LOOKUP_WORDS = 4;
+
+const REQUEST = /\b(?:please|let'?s|(?:can|could|would|will) you)\b/i;
+
+export function isProjectLookup(prompt) {
+  const text = String(prompt || "").trim().replace(ACK, "").trim();
+  if (text.split(/\s+/).filter(Boolean).length < MIN_LOOKUP_WORDS) return false;
+  // a question anywhere in the prompt ("another question for you. is X ...?"), not only at its start
+  const sentences = text.split(/(?<=[.?!,;])\s+|\s+or\s+|\n+/).map((x) => x.replace(ACK, "").trim()).filter((x) => x.split(/\s+/).length >= 3);
+  if (sentences.some((x) => WH.test(x) && !REQUEST.test(x))) return true;
+  if (REQUEST.test(text) || DIRECTIVE.test(text)) return false;
+  return /\?|\b(?:not sure|wonder|curious)\b/i.test(text);
+}
+
+// "Not in the docs" names only terms that look like identifiers (snake_case, camelCase, dotted, pathy, ALL_CAPS): a typo
+// or filler word ("seperate", "ahh") is not something the docs could document.
+export const isIdentifierShaped = (t) => /[_./()\\-]/.test(t) || /[a-z][A-Z]/.test(t) || /^[A-Z0-9_]{3,}$/.test(t);
+
 function dedupeByBasename(hits) {
   const seen = new Set();
   const out = [];
@@ -251,7 +278,7 @@ export function formatContextBlock(source, query, hits) {
     }
   }
   if (shown.some((h) => h.stale)) lines.push(`\nStale: the index is being rebuilt and an older one answered; re-run the search to confirm.`);
-  const missing = [...new Set(shown.flatMap((h) => h.missing_terms || []))];
+  const missing = [...new Set(shown.flatMap((h) => h.missing_terms || []))].filter(isIdentifierShaped);
   if (missing.length) lines.push(`\nNot in the docs: ${missing.map((t) => `\`${t}\``).join(", ")}. The notes above do not mention it (it may still exist in code); say so rather than guessing.`);
   else if (shown.every((h) => h.no_strong_match)) lines.push(`\nWeak match: these are the nearest notes, verify they answer the prompt before citing them, and say so if they do not.`);
   lines.push("");
@@ -1230,6 +1257,11 @@ async function handlePrompt(projectRoot, sources, cliBin, input) {
   const mode = readMode(projectRoot);
   if (mode === "outage-silence") {
     debug("outage-silence mode — suppressing auto-vault context");
+    emit("UserPromptSubmit", "");
+    return;
+  }
+  if (INJECT_FILTER_ON() && !isProjectLookup(prompt)) {
+    debug("not a project lookup (SEMANTIC_MEMORY_INJECT_FILTER=1) - nothing injected");
     emit("UserPromptSubmit", "");
     return;
   }

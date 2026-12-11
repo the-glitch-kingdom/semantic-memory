@@ -273,3 +273,37 @@ Validation: lint and build clean; `npm test` 1 failure in the first run (load-de
 - Tokens added per steered grep (Phase 2 estimator): p50 214, p95 231 (7 blocks: 199 to 231).
 - 1.35.0 deny-and-retry, per grep of an indexed folder, exact or prose: 89 tokens for the deny reason plus about 28 for the repeated tool call and one extra round trip. 1.36.0 adds 0 for exact patterns and for every grep that matched in a small corpus; 214 only for steered prose greps, which are the case where grep found nothing.
 - Not measured: total over a real session replay (Phase 9 / 13 hold the labelled prompts); live Claude Code `additionalContext` display for PostToolUse was not run (Phase 13 by hand). The Phase 1 event table is the source for the payload shapes the tests use.
+
+## Eval results: Phase 9 (#121 item 4, per-prompt injection filter)
+
+**Data.** Every `<vault-context source="prompt">` block that the `UserPromptSubmit` hook injected, read locally from `~/.claude/projects/*/*.jsonl` (hook attachments hold the query, the hit paths and scores). Excluded: anything under kentro, the stock-trading and wealth repos (financial), `/tmp` scratch projects, task notifications (the hook already skips them: `isNonHumanPrompt`). 1,644 blocks, 1,611 unique (query, hit paths), 536 sampled (hash order, capped per repo so one repo is not 60%); the sample is split dev/held-out by hash of the prompt (258 / 278). Never sent to Jev or any service. Stored in `test/retrieval-eval/injection-prompts.jsonl` (dev) and `injection-prompts-heldout.jsonl`: the first 120 chars of the prompt (that is all the block keeps), redacted with `src/core/redact.ts` (broad), rows with URLs, emails, paths, domains, `[REDACTED]`, pasted content or personal names dropped, repos anonymised, no hit text. Final stored: dev 239 (29 useful lookups, 14 lookups with unhelpful hits, 196 non-lookups), held-out 255 (33 / 31 / 191).
+
+**Labelling rule.** One rater (Claude), no Jev. `lookup` = the prompt asks something the project's docs could answer: how/why/where/what-did-we-decide/how-does-X-work/is-there-a-plan. `not-lookup` = directive or approval ("merge it", "approved"), acknowledgement, status or live-state question ("how many plans left", "is CI green"), question about the agent itself, action request ("can you investigate ..."), pasted material, new-design brainstorming without a docs question. `useful` = at least one of the 3 shown hits is on topic for the prompt (judged from path + snippet). Dev was labelled first and the classifier written from it; held-out was labelled after the classifier was frozen (not looked at before), and never used to choose a constant. Caveat: single rater, borderline cases (design questions) go both ways, and the 1-in-50 bar cannot be resolved by 33 held-out useful lookups (one loss = 3%).
+
+**Classifier** (`isProjectLookup` in `hooks/vault-context.js`, no model): strip leading acknowledgements; fewer than 4 words: no. A sentence or clause (split on `. ? ! , ;` and " or ") that starts with a wh-word or "do we / does / is there / are we / should we / would it ..." and holds no "please / let's / can you": yes. Otherwise a prompt that has "please/let's/can you" or starts with a directive verb or "can we / are you / did you": no. Otherwise yes only if it has a "?" or "not sure / wonder / curious". Dev tuning: 4 rounds (start-anchored; sentence-level wh; clause split + " or "; "not sure" cue).
+
+**Floor and classifier** (estimator ceil(chars/4), tokens of the injected block; tokens/100 prompts counts only prompts that still inject):
+
+| set | arm | floor | useful lookups kept | non-lookups cut | tokens / 100 prompts |
+|---|---|---|---|---|---|
+| dev | today | 0.35 | 29/29 | 0% | 32,812 |
+| dev | floor only | 0.45 | 25/29 (14% lost) | 40% | 21,426 |
+| dev | floor only | 0.55 | 13/29 (55% lost) | 77% | 9,155 |
+| dev | floor only | 0.65 | 6/29 (79% lost) | 90% | 3,876 |
+| dev | classifier | 0.35 | 28/29 (3% lost) | 81% | 10,566 |
+| held-out | today | 0.35 | 33/33 | 0% | 33,052 |
+| held-out | floor only | 0.45 | 31/33 (6% lost) | 42% | 22,060 |
+| held-out | floor only | 0.55 | 19/33 (42% lost) | 76% | 9,331 |
+| held-out | floor only | 0.65 | 9/33 (73% lost) | 94% | 2,932 |
+| held-out | classifier | 0.35 | 28/33 (15% lost) | 86% | 10,099 |
+| held-out | classifier | 0.45 | 26/33 (21% lost) | 92% | 7,373 |
+| held-out | classifier | 0.55 | 17/33 (48% lost) | 97% | 3,794 |
+| held-out | classifier | 0.65 | 8/33 (76% lost) | 99% | 1,413 |
+
+Median injected block: 325 tokens (dev), 331 (held-out). Useful lookups score low (0.4 to 0.6) as often as chatter does, so a higher floor loses lookups about as fast as it cuts noise; the classifier is the only lever that separates them. Held-out losses (5): "if we put the notes in a specific folder ... would that be ignored?", "would a reconcile skill be valuable ...", "can you use tailscale to get to the droplets?", "let's add it to the proper .env then i suppose right?", "i'm still not understanding why ... it fires up to reingest" (statement-shaped or request-shaped lookups). The stored prompt is the first 120 chars; the hook sees the whole prompt, so some clipped questions would be caught in real use (not measured).
+
+**Decision.** Held-out useful-lookup loss is 15% with the classifier at the 0.35 floor, against the plan's bar of at most 1 in 50 (2%); no higher floor meets it either (6% at 0.45 with no classifier, and that cuts only 42% of non-lookups). So the default does NOT change: floor stays 0.35 and the classifier ships opt-in as `SEMANTIC_MEMORY_INJECT_FILTER=1` (it also skips the search, saving the ~1 to 2 s hook time on filtered prompts). Opt-in estimate on held-out: tokens per 100 prompts 33,052 to 10,099 (-69%), at 5 of 33 useful lookups lost. Re-test when the labelled set is larger or the rules improve.
+
+**"Not in the docs"** now lists only identifier-shaped terms (`_ . / - ( )`, camelCase/PascalCase, ALL_CAPS 3+). This has no recall cost (it only drops a claim) so it IS the default. Over the stored sets, blocks carrying a "Not in the docs" line fall from 33 to 3 (dev) and 29 to 2 (held-out); the dropped terms are typos and filler (`seperate`, `ahh`, `reboot`, `noone`). Cost: a capitalised vendor name (`Hotjar`) is no longer reported as absent.
+
+SessionStart and Stop paths are untouched (only `handlePrompt` and `formatContextBlock` changed). For the CHANGELOG (Phase 11): opt-in `SEMANTIC_MEMORY_INJECT_FILTER=1`, numbers above, the "Not in the docs" change. For Phase 14: configuration-reference (env var), injection-points.md. Phase 13 re-runs the held-out table on the final code.
