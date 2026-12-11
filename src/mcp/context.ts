@@ -39,7 +39,27 @@ export function settleHeap(): void {
   }
 }
 
+// Requests in flight in ANY context of this process. settleHeap pauses every project's queries, so a settle asked for while one
+// runs waits for the process to go idle (then runs once, however many loads asked).
+let busy = 0;
+let settlePending = false;
+
+/** Mark a request in flight; call the returned function when it has been answered. */
+export function trackRequest(): () => void {
+  busy++;
+  return () => {
+    if (--busy === 0 && settlePending) setImmediate(() => { if (busy === 0 && settlePending) { settlePending = false; settleHeap(); } }); // after the reply is written
+  };
+}
+
+/** settleHeap now if nothing is in flight anywhere in the process, else once the process is next idle. */
+export function settleWhenIdle(): void {
+  if (busy === 0) { settlePending = false; settleHeap(); } else settlePending = true;
+}
+
 export interface ServerOptions {
+  /** The session's project folder: where `session_run` commands run and what the server instructions show paths relative to. Default: the process cwd (a dedicated server's cwd is the project). */
+  projectRoot?: string;
   /** @deprecated No effect: the index is reconciled on demand, nothing watches the tree. Kept so `--no-watch` keeps working. */
   watch?: boolean;
   waitForReady?: boolean;
@@ -183,6 +203,36 @@ export interface ServerContext {
   ): T[];
 }
 
+/** The embedder a project's options and `vault.schema.yml` ask for (cheap: the model loads on first use). */
+export function makeEmbedder(notesPath: string, options: ServerOptions = {}): Embedder {
+  return new Embedder(options.model, options.workers, options.batchSize, options.quantized, {
+    ...loadEmbeddingOverrides(notesPath),
+    ...(options.int8 ? { int8: true } : {}),
+    ...(options.pooling ? { pooling: options.pooling } : {}),
+    ...(options.queryPrompt !== undefined ? { queryPrompt: options.queryPrompt } : {}),
+  });
+}
+
+/**
+ * Start loading a built context's index: warm load then reconcile, else build in the background. With waitForReady the promise
+ * resolves when the index is ready (and rejects on failure); otherwise it never rejects.
+ */
+export async function startIndexLoad(ctx: ServerContext, options: ServerOptions = {}): Promise<void> {
+  const warm = () => ctx.reconcileNow().then(() => ctx.codeReady()).then(settleWhenIdle);
+  if (options.waitForReady) {
+    const cached = await ctx.tryLoadCachedIndex();
+    if (!cached || options.forceReindex) await ctx.fullIndex();
+    else await warm();
+  } else if (!options.skipStartIndex) {
+    await ctx.tryLoadCachedIndex()
+      .then((cached) => (cached ? warm() : ctx.backgroundIndex()))
+      .catch((err) => {
+        process.stderr.write(`Startup error: ${err?.message ?? err}\n`);
+        ctx.backgroundIndex();
+      });
+  }
+}
+
 export async function buildContext(notesPath: string, options: ServerOptions = {}): Promise<ServerContext> {
   const indexPath = options.indexPath ?? join(notesPath, ".semantic-sidekick-index");
   await ensureIndexDir(indexPath);
@@ -190,14 +240,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
   const rules = { skip: options.skipFiles, keepArchive: options.locked };
   const indexer = new Indexer(notesPath, rules);
   const fields = loadIndexFields(notesPath);
-  const embedder =
-    options.embedder ??
-    new Embedder(options.model, options.workers, options.batchSize, options.quantized, {
-      ...loadEmbeddingOverrides(notesPath),
-      ...(options.int8 ? { int8: true } : {}),
-      ...(options.pooling ? { pooling: options.pooling } : {}),
-      ...(options.queryPrompt !== undefined ? { queryPrompt: options.queryPrompt } : {}),
-    });
+  const embedder = options.embedder ?? makeEmbedder(notesPath, options);
   const rerankConfig = loadRerankConfig(notesPath);
   const reranker = rerankConfig.enabled ? new Reranker(rerankConfig.model) : null;
   const graph = new GraphBuilder({
@@ -209,7 +252,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
   const crud = new NoteCrud(notesPath);
   const frontmatterManager = new FrontmatterManager(notesPath);
   const tagManager = new TagManager(notesPath);
-  const sessions = new SessionManager(deriveSessionDir(notesPath));
+  const sessions = new SessionManager(deriveSessionDir(notesPath), options.projectRoot);
 
   let documents: IndexedDocument[] = [];
   let docByPath = new Map<string, IndexedDocument>();
@@ -637,7 +680,7 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
     }).finally(() => {
       coldBuilding = false;
       fullIndexing--;
-      void lastCodeLoad.catch(() => {}).then(settleHeap); // a warm rebuild does not wait for its code graph
+      void lastCodeLoad.catch(() => {}).then(settleWhenIdle); // a warm rebuild does not wait for its code graph
     });
   }
 

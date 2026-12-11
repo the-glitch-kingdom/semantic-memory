@@ -217,3 +217,17 @@ Repeat-to-repeat spread of the settled total: <= 2% (k8s N=1 877/870, N=2 1718/1
 - `scripts/multi-session.mjs` totals every process of N sessions, plus any process whose command line matches `--match` (a daemon is not its stub's child), so the same scenario runs unchanged on the shared server.
 - `compare-release.sh --arm shared` (and `gate-release.sh`, which runs it when `serve --shared` exists and prints "shared arm SKIPPED" until then) serves local through `serve --shared` with a SECOND project loaded in the same run directory before the run and queried every 200 ms throughout; diffs shared vs the previous release and vs local dedicated, no band. Today it exits 3 ("no serve --shared yet"). The second-project mechanism itself was exercised with both sides dedicated on two fixture copies (12 queries answered while side b ran, IDENTICAL).
 - Test isolation: `SEMANTIC_MEMORY_RUN_DIR` (resolved by `src/core/run-dir.ts`: override, else `$XDG_RUNTIME_DIR/semantic-memory`, else `~/.semantic-sidekick/run`) is set to a per-worker temp path by `test/clean-env.ts`, to a fresh directory per server by the eval driver (`--via mcp`), `compare-release.mjs` and `multi-session.mjs`. Phase 4's daemon must take its socket directory from `runDir()`.
+
+## Eval results: Phase 3 (2026-12-11; shared core, not yet wired to a daemon)
+
+**Same-index compare vs 1.35.0** (`compare-release.sh --prev 1.35.0 --arm same --fixtures --federation`, clone of this repo, dedicated path): IDENTICAL on both arms (186 + 41 questions, 0 top-3 changes, graph 0 differences, tokens identical per tool; the run header prints "1.35.0 vs 1.35.0" because package.json is not bumped yet). Load average was 36 at the start (other users), so no latency claim.
+
+**A's latency while B loads** (one process, one `ContextRegistry`, in-memory MCP client on A's `bindServer`, `search_hybrid` every ~20 ms; A = this repo's `.documentation` clone, B = k8s `content/en/docs`, 24,997 chunks, both read-only; throwaway probe, load average 2-3):
+
+| | queries | p50 ms | p95 ms | max ms |
+|---|---|---|---|---|
+| A alone | 40 | 8 | 14 (22 in the repeat) | 483 (first call) |
+| A while B loads (4.3 s) | 9 | 10 | 692 (681 repeat) | 692 |
+| A after B is ready (includes our settle) | 20 | 7 | 71 | 71 |
+
+One model, two contexts, 907 MB RSS. `--trace-gc` on the repeat: V8's own GCs during the load cost up to 83 ms, our settle (after B ready and its code graph landed, deferred until idle) 44 ms. So the 690 ms stall is B's synchronous load work (index parse, vector load) on the shared event loop, not a GC: the plan's "a query never waits on a GC it did not cause" holds, but a query does wait on another project's LOAD (only 9 queries completed in 4.3 s). Phase 4/12 should treat moving a context's load off the main thread (or yielding in chunks) as the next lever if that matters; it is not in this plan's scope.

@@ -57,14 +57,14 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
     - **Compare:** `scripts/compare-release.sh` prints the per-tool token table, previous release vs local. Search results stay gated on identity as before; tokens are reported, and the gate fails only on a rise beyond the tolerance.
     - **Baseline numbers:** record 1.35.0's per-tool numbers in notes.md on k8s, this repo's `.documentation` and federation.
   - [x] `npm test` green, commit
-- [ ] Phase 3: Shared core: many project contexts and one model in one process
-  - [ ] a process-wide model cache: `Embedder` instances keyed by the full config key from Phase 1, passed to `buildContext` through `options.embedder`; per-project overrides keep their own instance
-  - [ ] a context registry keyed by notes folder plus mode (`readOnly`, `locked`, `int8`). Each entry is created on the first connection from its project, refcounted by connections, unloaded after an idle period with no connection (default 15 min, env override) and loaded again on use. No swapping or pooling.
-  - [ ] fix every Phase 1 audit item that would leak across projects (env, cwd, secrets, git root per project, never the daemon's cwd): `serverInstructions` display path (`server.ts:100`), `session_run` spawn cwd/env (`session.ts:210`), `SEMANTIC_MEMORY_NO_TELEMETRY` (`cli/index.ts:735`) from the handshake
-  - [ ] GC rule (`settleHeap` pauses every project in the process): run it only when no request is in flight in ANY context, deferred until idle, and at most once per load. Record the rule in Decisions. A query never waits on a GC it did not cause, measured as p95 of project A while project B loads.
-  - [ ] writes to one vault from several sessions go through its one context (serialised as today); `index.lock` still guards against another version's process on the same folder
-  - [ ] unit: registry refcount/idle unload/reload; embedder cache key (same config shares, any difference does not); two contexts in one process keep their own BM25 statistics, usage-boost log, schema settings, graph and HNSW (a second project's documents change nothing in the first's results)
-  - [ ] `npm test` green, commit
+- [x] Phase 3: Shared core: many project contexts and one model in one process
+  - [x] a process-wide model cache: `Embedder` instances keyed by the full config key from Phase 1, passed to `buildContext` through `options.embedder`; per-project overrides keep their own instance
+  - [x] a context registry keyed by notes folder plus mode (`readOnly`, `locked`, `int8`). Each entry is created on the first connection from its project, refcounted by connections, unloaded after an idle period with no connection (default 15 min, env override) and loaded again on use. No swapping or pooling.
+  - [x] fix every Phase 1 audit item that would leak across projects (env, cwd, secrets, git root per project, never the daemon's cwd): `serverInstructions` display path (`server.ts:100`), `session_run` spawn cwd/env (`session.ts:210`), `SEMANTIC_MEMORY_NO_TELEMETRY` (`cli/index.ts:735`) from the handshake
+  - [x] GC rule (`settleHeap` pauses every project in the process): run it only when no request is in flight in ANY context, deferred until idle, and at most once per load. Record the rule in Decisions. A query never waits on a GC it did not cause, measured as p95 of project A while project B loads.
+  - [x] writes to one vault from several sessions go through its one context (serialised as today); `index.lock` still guards against another version's process on the same folder
+  - [x] unit: registry refcount/idle unload/reload; embedder cache key (same config shares, any difference does not); two contexts in one process keep their own BM25 statistics, usage-boost log, schema settings, graph and HNSW (a second project's documents change nothing in the first's results)
+  - [x] `npm test` green, commit
 - [ ] Phase 4: Daemon and per-session stub
   - [ ] daemon: `semantic-memory daemon` (internal). One per (install root, version). It listens on a Unix socket in a user-only directory (0700 dir, 0600 socket; `$XDG_RUNTIME_DIR/semantic-memory/`, else `~/.semantic-sidekick/run/`), named by a hash of install root plus version. It exits after an idle period with no connection and no loaded context, and it logs to a file next to the socket.
   - [ ] the session's project comes from the stub's handshake (its `CLAUDE_PROJECT_DIR`, else its start cwd, resolved once at stub start), NEVER from a request argument. Each connection gets its own `McpServer` bound to that project's contexts plus the federation sources that project's config names, so a `cd` inside the session changes nothing.
@@ -233,7 +233,9 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 ## Decisions Made
 - Scope (user, 2026-12-11): #121 items 3 and 4 fold into 1.36.0 with the shared server. Items 1, 2, 5, 6 and comment 1 are later.
 - Shared server default (user, 2026-12-11): on for the plugin's own vault and docs servers, off with `SEMANTIC_MEMORY_SHARED=0`; opt-in `serve --shared` for `.mcp.json` entries.
-- Process-global GC (proposed by us; Phase 3 confirms by measurement): only when no request is in flight in any context; never makes another project's query wait.
+- Process-global GC (Phase 3, `trackRequest`/`settleWhenIdle` in `context.ts`): `settleHeap` runs only when no tool call is in flight in ANY context (run on `setImmediate` after the last reply is written), and a settle asked for while busy is coalesced into one. Measured (notes.md "Eval results: Phase 3"): the GC we add is 44 ms; A's p95 while B loads is dominated by B's synchronous load work, not by GC.
+- Phase 3 registry (`src/mcp/registry.ts`): `ContextRegistry` keys contexts by (notes folder, readOnly, locked, int8), idle unload `SEMANTIC_MEMORY_CONTEXT_IDLE_MS` (default 15 min); `EmbedderCache` keys models by (model, quantized, workers, batchSize, resolved pooling, queryPrompt, int8). `telemetry`, `projectRoot` and other options come from the first acquirer of a context (not in the key: a second key would load the same index twice). The model stays loaded while the process lives (it is the shared part); only indexes unload. Nothing is wired to a daemon yet: Phase 4 calls `registry.acquire` + `bindServer`.
+- Phase 3 leaks: `ServerOptions.projectRoot` feeds `serverInstructions` (display path) and `SessionManager` (`session_run` cwd and `CLAUDE_PROJECT_DIR`); unset = the process cwd, so a dedicated server is unchanged. `SEMANTIC_MEMORY_NO_TELEMETRY` is read only in the CLI `serve` path (`cli/index.ts`), never in the registry: Phase 4 passes the handshake value as `options.telemetry`.
 - Prompt filtering stays deterministic: prompt text never goes to Jev (global rule: no unredacted text to TypeSafe; a hook-path LLM call adds latency to every prompt).
 - Upgrade path is part of the release (user, 2026-12-11): a Phase 10 upgrade inventory plus healthcheck checks, an upgrade guide validated by a fresh agent following only it, and an "Upgrading to 1.36.0" section in the CHANGELOG, GitHub release and issue comments.
 - Token spend is a KPI, measured per tool (user, 2026-12-11): a `tokens` section in the eval baseline and the compare, gated at +10% per tool. Estimates are local and deterministic, never an API call.
@@ -252,7 +254,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Phase 2: `multi-session.mjs` printed NaN peaks when a process was sampled before it had a VmRSS line; fixed (treated as 0), the k8s scenarios were re-run.
 
 ## Status
-**Currently in Phase 3** - Phases 1 and 2 done (research and 1.35.0 baselines in notes.md)
+**Currently in Phase 4** - Phases 1, 2 and 3 done (research and 1.35.0 baselines in notes.md)
 
 ---
 
