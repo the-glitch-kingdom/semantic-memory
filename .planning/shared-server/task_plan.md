@@ -74,15 +74,15 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [x] defaults (user, 2026-12-11): the plugin's vault and docs servers use the shared daemon by default, off with `SEMANTIC_MEMORY_SHARED=0`. `serve --shared` makes it opt-in for `.mcp.json` entries.
   - [x] unit/integration: handshake binds the project; a request carrying another project's path is refused or ignored; socket permissions; spawn lock race (two stubs at once → one daemon); stub answers `initialize` with no daemon yet in < 1 s
   - [x] `npm test` green, commit
-- [ ] Phase 5: Acceptance e2e for the shared server (on the `HEAVY` list; each constraint and acceptance item gets a named test)
-  - [ ] C1 one index per project, never merged: two projects in one daemon, each search returns only its own project's paths and its named sources' (acceptance A1)
-  - [ ] C2 shared model: one model load in the daemon for two projects with the same config, two for different configs (log or stats counter)
-  - [ ] C3 index fixed per session: `cd` into another repo (and a request naming another repo's path) does not change which index answers (A2)
-  - [ ] C4 load on use, unload when idle: project loads on first request, unloads after the (shortened) idle period, reloads on the next request with identical results; no reload on alternating requests from two projects
-  - [ ] C5 opt-in source shows "not opened" until a call names it, then costs only its own vectors (A3)
-  - [ ] C6 operations: concurrent writes from two sessions to one vault are serialised, with no lost note. Killing the daemon mid-session, the next search succeeds after an automatic restart (A4). A version-bumped stub starts a new daemon and the old one exits when idle.
-  - [ ] ranking parity: dedicated vs shared, same project, with a second project loaded: identical top-k, scores (1e-6), snippets, graph outputs
-  - [ ] `npm test` green, commit
+- [x] Phase 5: Acceptance e2e for the shared server (on the `HEAVY` list; each constraint and acceptance item gets a named test)
+  - [x] C1 one index per project, never merged: two projects in one daemon, each search returns only its own project's paths and its named sources' (acceptance A1)
+  - [x] C2 shared model: one model load in the daemon for two projects with the same config, two for different configs (log or stats counter)
+  - [x] C3 index fixed per session: `cd` into another repo (and a request naming another repo's path) does not change which index answers (A2)
+  - [x] C4 load on use, unload when idle: project loads on first request, unloads after the (shortened) idle period, reloads on the next request with identical results; no reload on alternating requests from two projects
+  - [x] C5 opt-in source shows "not opened" until a call names it, then costs only its own vectors (A3)
+  - [x] C6 operations: concurrent writes from two sessions to one vault are serialised, with no lost note. Killing the daemon mid-session, the next search succeeds after an automatic restart (A4). A version-bumped stub starts a new daemon and the old one exits when idle. (all in `test/e2e/shared-acceptance.test.ts`, on HEAVY; the kill heal is also in `shared-daemon.test.ts`)
+  - [x] ranking parity: dedicated vs shared, same project, with a second project loaded: identical top-k, scores (1e-6), snippets, graph outputs
+  - [x] `npm test` green, commit
 - [ ] Phase 6: Code-graph load garbage (1.35.0 start-up peak not met)
   - [ ] find where `applyCode` → `loadCodeData`/`fallbackCode`/`gitFiles`/`patchStale` allocate the ~330–400 MB on the k8s corpus (heap-over-time probe, as in the 1.35.0 notes) and cut it: stream or chunk git output, no whole-repo string copies, reuse buffers
   - [ ] target: start-up peak within 20% of settled on the k8s corpus (two same-run repeats vs 1.35.0, load average recorded); entity cards, grounding and code-graph outputs identical (compare script)
@@ -259,7 +259,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Phase 4: a socket paused while reading the hello does not resume when `StdioServerTransport` adds its data listener, so no tool call was answered; the daemon calls `sock.resume()` after `connect`. Found by the first e2e run.
 
 ## Status
-**Currently in Phase 5** - Phases 1, 2, 3 and 4 done (research and 1.35.0 baselines in notes.md)
+**Currently in Phase 6** - Phases 1, 2, 3, 4 and 5 done (research and 1.35.0 baselines in notes.md)
 
 ---
 
