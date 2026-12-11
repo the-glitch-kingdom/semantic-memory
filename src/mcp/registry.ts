@@ -93,6 +93,14 @@ export class ContextRegistry {
     };
   }
 
+  /** Flush every index and forget the contexts (a daemon on its way out). */
+  async closeAll(): Promise<void> {
+    const all = [...this.entries.values()];
+    this.entries.clear();
+    for (const e of all) clearTimeout(e.timer);
+    await Promise.all([...all.map((e) => e.ctx.then((c) => c.flushIndex()).catch(() => {})), ...this.closing.values()]);
+  }
+
   private unload(key: string, entry: Entry, ctx: ServerContext): void {
     if (entry.refs > 0 || this.entries.get(key) !== entry) return;
     this.entries.delete(key);

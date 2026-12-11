@@ -22,6 +22,8 @@ export default defineConfig({
     "core/usage-log": "src/core/usage-log.ts",
     "core/telemetry": "src/core/telemetry.ts",
     "mcp/server": "src/mcp/server.ts",
+    // dependency-free, so the plugin stub can answer initialize with the real instructions before the daemon is up
+    "mcp/instructions": "src/mcp/instructions.ts",
     "cli/index": "src/cli/index.ts",
   },
   format: ["esm"],

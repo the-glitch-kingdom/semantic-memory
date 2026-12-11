@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtemp, mkdir, rm, writeFile, readFile, cp, lstat } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -74,13 +74,14 @@ function handshake(script: string, args: string[], extraEnv: Record<string, stri
   return new Promise<{ init: any; tools: any[]; stderr: string }>((res, rej) => {
     const p = spawn(process.execPath, [script, ...args], { env: { ...process.env, ...extraEnv }, cwd: proj });
     let out = "";
+    let asked = 0;
     let stderr = "";
     const timer = setTimeout(() => { p.kill(); rej(new Error(`no answer: ${stderr}`)); }, timeoutMs);
     p.stderr.on("data", (d) => (stderr += d));
     p.stdout.on("data", (d) => {
       out += d;
-      const msgs = out.split("\n").filter(Boolean).map((l) => JSON.parse(l));
-      if (msgs.length === 1 && out.endsWith("\n") && msgs[0].id === 1) p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) + "\n");
+      const msgs = out.split("\n").slice(0, -1).filter(Boolean).map((l) => JSON.parse(l)); // complete lines only: a long tools/list arrives in chunks
+      if (msgs.length === 1 && msgs[0].id === 1 && !asked++) p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) + "\n");
       if (msgs.length >= 2) { clearTimeout(timer); p.kill(); res({ init: msgs[0].result, tools: msgs[1].result.tools, stderr }); }
     });
     p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } }) + "\n");
@@ -119,7 +120,7 @@ describe("bin/plugin-server.js", () => {
     const root = await fakeRoot();
     const data = join(cfg, "data");
     const p = spawn(process.execPath, [join(root, "bin/plugin-server.js"), "vault"], {
-      env: { ...process.env, CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: proj, CLAUDE_CONFIG_DIR: cfg, HOME: cfg },
+      env: { ...process.env, CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: proj, CLAUDE_CONFIG_DIR: cfg, HOME: cfg, SEMANTIC_MEMORY_SHARED: "0" },
       cwd: proj,
     });
     const code = await new Promise((r) => p.on("exit", r));
@@ -132,6 +133,25 @@ describe("bin/plugin-server.js", () => {
     expect((await lstat(join(root, "node_modules"))).isSymbolicLink()).toBe(true);
     expect(existsSync(join(data, ".installing"))).toBe(false);
   }, 60_000);
+
+  // The built package as the plugin: default is the shared daemon (a socket in the run directory), =0 a server of its own.
+  const real = (extra: Record<string, string>) =>
+    handshake(join(REPO, "bin/plugin-server.js"), ["vault"], {
+      CLAUDE_PLUGIN_ROOT: REPO, CLAUDE_PROJECT_DIR: proj, CLAUDE_CONFIG_DIR: cfg, HOME: cfg,
+      SEMANTIC_MEMORY_DAEMON_IDLE_MS: "300", SEMANTIC_MEMORY_CONTEXT_IDLE_MS: "50", ...extra,
+    }, 60_000);
+
+  it("serves through the shared daemon by default, and SEMANTIC_MEMORY_SHARED=0 gives a dedicated server", async () => {
+    const run = join(cfg, "run");
+    const shared = await real({ SEMANTIC_MEMORY_RUN_DIR: run });
+    expect(shared.tools.length).toBeGreaterThan(30);
+    expect(shared.init.instructions).toContain("indexes");
+    expect(readdirSync(run).some((f) => f.endsWith(".sock") || f.endsWith(".log"))).toBe(true);
+    const run2 = join(cfg, "run2");
+    const dedicated = await real({ SEMANTIC_MEMORY_RUN_DIR: run2, SEMANTIC_MEMORY_SHARED: "0" });
+    expect(dedicated.tools.length).toBe(shared.tools.length);
+    expect(existsSync(run2)).toBe(false);
+  }, 90_000);
 
   const launch = (root: string, data: string, extra: Record<string, string> = {}) =>
     handshake(join(root, "bin/plugin-server.js"), ["vault"], {
