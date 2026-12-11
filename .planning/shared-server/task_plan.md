@@ -1,0 +1,199 @@
+# Task Plan: shared-server (#118 part 2 of 2, #121 items 3 and 4) → 1.36.0
+
+## Goal
+One shared background process per user and install serves every session's vault and docs indexes, sharing only the
+process, the embedding model and ONNX Runtime, never an index. It meets the six design constraints and four acceptance
+additions in #118 (comment 2026-12-09T18:17:47Z, copied into notes.md), and results are identical to a dedicated 1.35.0
+server for the same project, with a second project loaded in the same process.
+
+The 1.35.0 leftovers promised on #118 ship too:
+- the code-graph load garbage (start-up peak within 20% of settled);
+- `hnsw-meta.json` without `text`;
+- no stale `embeddings.json`;
+- no CUDA provider in the offline tarball.
+
+From #121:
+- **Item 3, steer grep, don't block it:** grep always runs, and a prose pattern gets semantic hits appended.
+- **Item 4, filter the per-prompt injection in the hook:** measured on labelled real prompts before any default changes.
+
+Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 roadmap.
+
+## Phases
+- [ ] Phase 1: Plan and research (findings in notes.md)
+  - [ ] commit the staged `.planning/memory-footprint` archive deletion with this plan
+  - [ ] the #121 comment (scope: items 3 and 4 in 1.36.0; the rest later): draft in notes.md; the orchestrator posts it only with the user's OK
+  - [ ] process-global state audit for a multi-project process. Covers every `process.env`, `process.cwd()`, `process.chdir`, git call, module-level `let`/Map/Set and singleton in `src/core`, `src/mcp` and `src/mcp/tools`, reached from `serve`. For each, record whether it is per project, safe to share or must move into the context. Known so far:
+    - `redact.ts` `knownSecrets`: the daemon's env, not the session's;
+    - `telemetry.ts` `recentSearch`: keyed by vault, so safe;
+    - `code-graph.ts` `warned`: shared, so warnings are per process;
+    - `features.ts` and `usage-log.ts`: read env;
+    - `server.ts:100`: `process.cwd()`.
+  - [ ] embedder sharing: list everything that makes a model instance per project:
+    - model;
+    - `int8`;
+    - pooling;
+    - query prompt;
+    - `loadEmbeddingOverrides(notesPath)`;
+    - workers and batch size.
+
+    A model is shared only on an identical config key. Check that `options.embedder` (context.ts:193) is enough, and what `embed-worker.ts` holds per process.
+  - [ ] federation: confirm a `default: false` source opens only when a call names it, and what `get_stats`/`help` show before that ("not opened"). Under the shared process, a source is opened once per process and keyed by its folder. Its ranking inputs stay its own.
+  - [ ] Claude Code transport facts the stub depends on:
+    - the `initialize` timeout (~5 s);
+    - whether `tools/list` may wait on the daemon;
+    - `notifications/tools/list_changed` support;
+    - what the stub sees as `CLAUDE_PROJECT_DIR` and cwd.
+  - [ ] how the hooks search today (`hooks/vault-context.js`: CLI spawn, model load, latency per prompt), and whether they could call the shared process instead (record it; only adopt if it is simpler and measured faster)
+- [ ] Phase 2: Measurement for a shared process (before building it; without it every later compare is vacuous)
+  - [ ] `eval --via mcp` resources: sample the process tree that actually holds the index: stub plus daemon, reported apart and summed, when the server is a stub. The settled/peak/start-up numbers must name which pid they are.
+  - [ ] `scripts/compare-release.sh` and the same-index step of `scripts/gate-release.sh` gain a **shared arm**: the local build served through the stub/daemon, with a SECOND project (the federation fixture or a copy of the k8s corpus) loaded in the same daemon before and during the run. The diff is against the dedicated arm and the previous release, with no band on top-3 paths.
+  - [ ] multi-session resource scenario: N = 1, 2, 3 sessions on the same project, plus 2 sessions on two projects. Measure total RSS across all semantic-memory processes, the start-up peak and the first answer. Record 1.35.0 (dedicated) now as the baseline in notes.md: k8s corpus (`/tmp/claude-1000/corpus/k8s-website`, kubernetes/website @81c1bdff7c7b8331d03409611e70fb252e3aceff; re-clone if gone) plus this repo's `.documentation`.
+  - [ ] test isolation: every test and harness run uses its own socket directory (env override) so nothing touches a live daemon on this machine
+  - [ ] `npm test` green, commit
+- [ ] Phase 3: Shared core: many project contexts and one model in one process
+  - [ ] a process-wide model cache: `Embedder` instances keyed by the full config key from Phase 1, passed to `buildContext` through `options.embedder`; per-project overrides keep their own instance
+  - [ ] a context registry keyed by notes folder plus mode (`readOnly`, `locked`, `int8`). Each entry is created on the first connection from its project, refcounted by connections, unloaded after an idle period with no connection (default 15 min, env override) and loaded again on use. No swapping or pooling.
+  - [ ] fix every Phase 1 audit item that would leak across projects (env, cwd, secrets, git root per project, never the daemon's cwd)
+  - [ ] GC rule (`settleHeap` pauses every project in the process): run it only when no request is in flight in ANY context, deferred until idle, and at most once per load. Record the rule in Decisions. A query never waits on a GC it did not cause, measured as p95 of project A while project B loads.
+  - [ ] writes to one vault from several sessions go through its one context (serialised as today); `index.lock` still guards against another version's process on the same folder
+  - [ ] unit: registry refcount/idle unload/reload; embedder cache key (same config shares, any difference does not); two contexts in one process keep their own BM25 statistics, usage-boost log, schema settings, graph and HNSW (a second project's documents change nothing in the first's results)
+  - [ ] `npm test` green, commit
+- [ ] Phase 4: Daemon and per-session stub
+  - [ ] daemon: `semantic-memory daemon` (internal). One per (install root, version). It listens on a Unix socket in a user-only directory (0700 dir, 0600 socket; `$XDG_RUNTIME_DIR/semantic-memory/`, else `~/.semantic-sidekick/run/`), named by a hash of install root plus version. It exits after an idle period with no connection and no loaded context, and it logs to a file next to the socket.
+  - [ ] the session's project comes from the stub's handshake (its `CLAUDE_PROJECT_DIR`, else its start cwd, resolved once at stub start), NEVER from a request argument. Each connection gets its own `McpServer` bound to that project's contexts plus the federation sources that project's config names, so a `cd` inside the session changes nothing.
+  - [ ] stub (`bin/plugin-server.js` path): dependency-free and small. It answers `initialize` within Claude Code's window even while the daemon is starting, then forwards JSON-RPC both ways. It starts the daemon if none answers, with a spawn lock so two stubs don't start two daemons. If the daemon dies mid-session, it restarts it and replays the session's `initialize`, so the next call succeeds.
+  - [ ] version change: the socket name carries the version, so a stub from a new plugin version starts its own daemon; the old daemon drains and exits when idle. Two versions on one folder are guarded by `index.lock`.
+  - [ ] standing down (project `.mcp.json` has its own `semantic-*` server) and the dependency install keep working exactly as in 1.34/1.35
+  - [ ] defaults (see Decisions, confirm with the user): the plugin's vault and docs servers use the shared daemon by default, off with `SEMANTIC_MEMORY_SHARED=0`. `serve --shared` makes it opt-in for `.mcp.json` entries.
+  - [ ] unit/integration: handshake binds the project; a request carrying another project's path is refused or ignored; socket permissions; spawn lock race (two stubs at once → one daemon); stub answers `initialize` with no daemon yet in < 1 s
+  - [ ] `npm test` green, commit
+- [ ] Phase 5: Acceptance e2e for the shared server (on the `HEAVY` list; each constraint and acceptance item gets a named test)
+  - [ ] C1 one index per project, never merged: two projects in one daemon, each search returns only its own project's paths and its named sources' (acceptance A1)
+  - [ ] C2 shared model: one model load in the daemon for two projects with the same config, two for different configs (log or stats counter)
+  - [ ] C3 index fixed per session: `cd` into another repo (and a request naming another repo's path) does not change which index answers (A2)
+  - [ ] C4 load on use, unload when idle: project loads on first request, unloads after the (shortened) idle period, reloads on the next request with identical results; no reload on alternating requests from two projects
+  - [ ] C5 opt-in source shows "not opened" until a call names it, then costs only its own vectors (A3)
+  - [ ] C6 operations: concurrent writes from two sessions to one vault are serialised, with no lost note. Killing the daemon mid-session, the next search succeeds after an automatic restart (A4). A version-bumped stub starts a new daemon and the old one exits when idle.
+  - [ ] ranking parity: dedicated vs shared, same project, with a second project loaded: identical top-k, scores (1e-6), snippets, graph outputs
+  - [ ] `npm test` green, commit
+- [ ] Phase 6: Code-graph load garbage (1.35.0 start-up peak not met)
+  - [ ] find where `applyCode` → `loadCodeData`/`fallbackCode`/`gitFiles`/`patchStale` allocate the ~330–400 MB on the k8s corpus (heap-over-time probe, as in the 1.35.0 notes) and cut it: stream or chunk git output, no whole-repo string copies, reuse buffers
+  - [ ] target: start-up peak within 20% of settled on the k8s corpus (two same-run repeats vs 1.35.0, load average recorded); entity cards, grounding and code-graph outputs identical (compare script)
+  - [ ] unit for any changed parser; `npm test` green, commit
+- [ ] Phase 7: Storage cleanups promised for 1.36.0
+  - [ ] FIRST check what 1.35.0 does with a 1.36.0 folder: `hnsw-meta.json` without `text`, a bumped `INDEX_SCHEMA_VERSION`, no `embeddings.json`. If 1.35.0 would rebuild or re-embed (two versions sharing a folder would rebuild each other), don't bump. Instead write the change so 1.35.0 still reads it, or defer it, and record the decision. 1.34.0 compatibility may be dropped (CHANGELOG says so).
+  - [ ] `hnsw-meta.json` stops writing `text` (with or without a schema bump, per the check); old files with `text` still load
+  - [ ] `embeddings.json` removed after a successful `embeddings.bin` save (writable, unlocked servers only; never in a `locked` federation source)
+  - [ ] offline tarball: drop `libonnxruntime_providers_cuda.so` and `..._tensorrt.so` from the staged copy (only `cpu`/`wasm` providers are ever requested: `embedder.ts:221`, `embed-worker.ts:60`, `reranker.ts:55`). Prefer an option in `bin/prune-ort.js` over a line in `build-offline-tarball.sh`, and extend `test/unit/prune-ort-model-cache.test.ts`.
+  - [ ] unit: meta without `text` round trip; 1.35.0-written folder loads in 1.36.0 and (per the check) the reverse; `embeddings.json` removal never in a locked source
+  - [ ] compare script identical; `npm test` green, commit
+- [ ] Phase 8: #121 item 3: steer grep, don't block it
+  - [ ] event facts (checked): a Bash `grep`/`rg` with no match exits 1 and fires `PostToolUseFailure` (32 of 127 logged failures in this repo's `.claude/.semantic-memory/failures.jsonl`); the Grep tool with no match is a success (`PostToolUse`). So the steering spans:
+    - `PreToolUse`: stops denying;
+    - `PostToolUse` on `Grep|Bash`;
+    - `PostToolUseFailure` on `Bash`, independent of the opt-in failure-fact hook.
+  - [ ] `hooks/doc-search-redirect.js`: never deny. Reuse `bashSearchArgs` and `searchedCorpus` to find a search of an indexed corpus. Keep `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0` / `doc_search_redirect: off` and outage-silence as off switches.
+  - [ ] pattern classifier (deterministic):
+    - **exact**: an identifier (snake/camel/dotted), a path, a quoted error string or any regex metacharacter. It passes through with nothing added.
+    - **prose**: two or more plain words with no regex syntax. It gets the top 3 `search_hybrid` hits (path, score, one-line redacted excerpt) as `additionalContext`.
+  - [ ] skip the context when grep already matched in the files the semantic search ranks top, or when every hit is `no_strong_match`
+  - [ ] zero-match prose grep: show the hits anyway, with "grep found nothing for this wording; these docs may use other words:"
+  - [ ] corpus scaling: under ~1,000 docs, steer only on zero-match prose greps; at 1,000 or more, also when the grep returned more than ~50 lines (thresholds named constants, env-overridable)
+  - [ ] latency: the hook must not add more than the current injection hook does per call. Measure p50/p95 on this repo, and use the shared daemon if Phase 1 found it simpler and faster.
+  - [ ] unit: classifier table (identifiers, paths, regex, quoted errors, prose); skip rules; zero-match message; off switches; outage-silence; a grep of a non-indexed folder adds nothing
+  - [ ] e2e (hooks run as processes with real hook JSON for Grep success, Bash success, Bash exit 1)
+  - [ ] `npm test` green, commit
+- [ ] Phase 9: #121 item 4: filter the per-prompt injection (measure first)
+  - [ ] labelled set: real `UserPromptSubmit` prompts from this machine's Claude Code transcripts for repos that use semantic-memory, read locally only, never sent to Jev or any external service, redacted before they are stored. Each prompt is labelled "project lookup" or "not", plus whether the injected hits were useful. Exclude task notifications (KB fact `userpromptsubmit-fires-for-task-notifications`). Split into dev and frozen held-out sets, and record counts and the labelling rule in notes.md.
+  - [ ] deterministic classifier in the hook, with no LLM and no Jev on prompt text. It skips:
+    - directives ("proceed", "merge", "go"),
+    - acknowledgements,
+    - status and meta questions,
+    - task notifications,
+    - very short prompts,
+
+    and keeps prose questions about the project.
+  - [ ] score floor: measure 0.35 (today), 0.45, 0.55 and 0.65 on the held-out set. The cost to minimise is a suppressed real lookup.
+  - [ ] "Not in the docs: `x`" only for identifier-shaped terms (not typos or filler words like `readc`, `nah`)
+  - [ ] change the default only if, on the held-out set, real lookups lose at most 1 in 50 of their useful injections while non-lookup injections drop substantially. Otherwise ship the classifier opt-in and record the numbers. Either way the numbers go into notes.md and the CHANGELOG.
+  - [ ] SessionStart and Stop paths unchanged
+  - [ ] unit: classifier table from the held-out set; floor env override still works; the instruction line still present when something is injected
+  - [ ] `npm test` green, commit
+- [ ] Phase 10: Release prep
+  - [ ] 1.36.0 in all five version fields (`package.json`, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, `AGENTS.md` frontmatter), then `npm install --package-lock-only --ignore-scripts`
+  - [ ] CHANGELOG 1.36.0, which names:
+    - the shared default and its off switch;
+    - any dropped 1.34.0 compatibility;
+    - the grep behaviour change (no denial);
+    - the injection numbers.
+  - [ ] `npm test` green, commit
+- [ ] Phase 11: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+  - [ ] the deny path's dead code in `doc-search-redirect.js` (retry tracking) if nothing else uses it
+  - [ ] probe scripts outside the repo stay outside; nothing under /tmp referenced from the repo
+  - [ ] `npm test` green, commit
+- [ ] Phase 12: Validate success through comprehensive testing (MANDATORY)
+  - [ ] `npm run lint && npm run build && npm run test:full` (sequential; the one place the heavy tiers run)
+  - [ ] `BAND=1 bash scripts/gate-release.sh 1.35.0` (no `--cache`) PASS, including the new shared arm
+  - [ ] `scripts/compare-release.sh` vs 1.35.0 on all three corpora (k8s, this repo's `.documentation` plus fixtures, federation), dedicated arm and shared arm with a second project loaded: IDENTICAL
+  - [ ] multi-session resources vs the Phase 2 1.35.0 baseline:
+    - total RSS for N = 1, 2 and 3 sessions on one project;
+    - 2 projects;
+    - start-up peak vs settled (within 20%);
+    - first answer, cold and warm daemon;
+    - cold reindex peak.
+
+    Two same-run repeats, with the load average recorded.
+  - [ ] Phase 5 acceptance e2e all green; plus by hand with the real Claude Code:
+    1. `npm pack`, untar, then `claude -p --plugin-dir <untarred>` in two projects at once: one daemon, each answers from its own project.
+    2. `kill` the daemon mid-session: the next search works.
+    3. A second version's stub starts its own daemon.
+    4. `SEMANTIC_MEMORY_SHARED=0` gives the 1.35.0 behaviour.
+  - [ ] mixed versions: a 1.35.0 server and a 1.36.0 daemon on the same folder, both ways: no crash, no rebuild loop, no re-embed (per the Phase 7 decision)
+  - [ ] hooks: Phase 8 and 9 measured numbers re-run on the held-out sets; grep steering latency p50/p95; injection on this repo's own session prompts
+  - [ ] offline tarball: build (only the MiniLM model plus its int8 file in the cache), size recorded (expect well under 481 MB, no CUDA library), `install-offline.sh --verify` exits 0 in a scratch prefix, `--version` prints 1.36.0
+  - [ ] fresh-install smoke (`scripts/smoke-install.sh`) and `du -sh` of the plugin dependency folder
+- [ ] Phase 13: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+  - [ ] new `.documentation/architecture/shared-server.md` (`npx hewtd integrate -a`): process model, socket location and permissions, project binding, idle unload, version handling, GC rule, what is and is not shared
+  - [ ] `.documentation/architecture/indices-and-storage.md`: `hnsw-meta.json` without text, `embeddings.json` removal, schema version
+  - [ ] `.documentation/architecture/injection-points.md` and `architecture-layers.md`: grep steering on three events; injection classifier and floor
+  - [ ] `.documentation/troubleshooting/troubleshooting.md`: the daemon. Covers where the socket and log are, how to stop or restart it, `SEMANTIC_MEMORY_SHARED=0`, two versions running, and that grep is no longer denied.
+  - [ ] `.documentation/operational/modes-guide.md`, `skills/vault-first/SKILL.md`, `skills/outage-silence/SKILL.md` and `.claude/CLAUDE.md`: any text saying the hook injects on every prompt or that a grep is denied once
+  - [ ] `.claude/rules/operational-runbook.md`: shared daemon entry (socket, log, kill, test isolation env)
+  - [ ] `README.md`, `SECURITY.md` (socket permissions, project binding), `ROADMAP.md`, `commands/healthcheck.md` (daemon check, if healthcheck gains one)
+  - [ ] `AGENTS.md` via `regenerate_contract` if the tool surface or contract text changed
+  - [ ] KB facts (gotchas): a Bash grep with no match exits 1 and fires `PostToolUseFailure`, not `PostToolUse`; any Phase 3/4 gotchas found
+  - [ ] `npx hewtd maintain --quick`; lint and build
+
+## Key Questions
+1. Does every ranking input stay per index when two projects share a process? (Phase 1 audit; Phase 5 parity test)
+2. Can the stub answer `initialize` in time while the daemon cold-starts? (Phase 1 transport facts; Phase 4)
+3. What does 1.35.0 do with a folder written by 1.36.0? (Phase 7, decides the schema bump)
+4. Which floor and classifier cut non-lookup injections without suppressing real lookups? (Phase 9, measured)
+
+## Decisions Made
+- Scope (user, 2026-12-11): #121 items 3 and 4 fold into 1.36.0 with the shared server. Items 1, 2, 5, 6 and comment 1 are later.
+- Shared server default (PROPOSED, confirm with the user): on for the plugin's own vault and docs servers, off with `SEMANTIC_MEMORY_SHARED=0`; opt-in `serve --shared` for `.mcp.json` entries.
+- Process-global GC (PROPOSED): only when no request is in flight in any context; never makes another project's query wait.
+- Prompt filtering stays deterministic: prompt text never goes to Jev (global rule: no unredacted text to TypeSafe; a hook-path LLM call adds latency to every prompt).
+- Grep steering reads grep's own result, so it is post-tool (`PostToolUse` + `PostToolUseFailure`), not `PreToolUse`.
+
+## Errors Encountered
+- (none yet)
+
+## Status
+**Currently in Phase 1** - plan written, research next
+
+---
+
+## Notes
+- Test tiers (runbook): targeted tests while iterating, `npm test` before each phase commit, `npm run test:full` and the gate only in Phase 12 and before publish. Never in CI or per change.
+- No-regression rule (#118): identical top-k paths and order through MCP vs the previous release, scores within 1e-6, unless opt-in.
+
+## On Completion
+This plan is complete when every checkbox above is checked. That IS the
+completion signal -- there is no separate status to remember to flip.
+
+When complete, archive it instead of deleting it:
+
+    /plan-status                  # confirm this plan reads COMPLETE
+    /archive-plan shared-server    # -> .planning/.archive/shared-server/
