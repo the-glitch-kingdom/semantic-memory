@@ -21,7 +21,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 ## Phases
 - [ ] Phase 1: Plan and research (findings in notes.md)
   - [ ] commit the staged `.planning/memory-footprint` archive deletion with this plan
-  - [ ] the #121 comment (scope: items 3 and 4 in 1.36.0; the rest later): draft in notes.md; the orchestrator posts it only with the user's OK
+  - [x] the #121 comment (scope: items 3 and 4 in 1.36.0; the rest later): posted 2026-12-11 with the user's OK
   - [ ] process-global state audit for a multi-project process. Covers every `process.env`, `process.cwd()`, `process.chdir`, git call, module-level `let`/Map/Set and singleton in `src/core`, `src/mcp` and `src/mcp/tools`, reached from `serve`. For each, record whether it is per project, safe to share or must move into the context. Known so far:
     - `redact.ts` `knownSecrets`: the daemon's env, not the session's;
     - `telemetry.ts` `recentSearch`: keyed by vault, so safe;
@@ -64,7 +64,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [ ] stub (`bin/plugin-server.js` path): dependency-free and small. It answers `initialize` within Claude Code's window even while the daemon is starting, then forwards JSON-RPC both ways. It starts the daemon if none answers, with a spawn lock so two stubs don't start two daemons. If the daemon dies mid-session, it restarts it and replays the session's `initialize`, so the next call succeeds.
   - [ ] version change: the socket name carries the version, so a stub from a new plugin version starts its own daemon; the old daemon drains and exits when idle. Two versions on one folder are guarded by `index.lock`.
   - [ ] standing down (project `.mcp.json` has its own `semantic-*` server) and the dependency install keep working exactly as in 1.34/1.35
-  - [ ] defaults (see Decisions, confirm with the user): the plugin's vault and docs servers use the shared daemon by default, off with `SEMANTIC_MEMORY_SHARED=0`. `serve --shared` makes it opt-in for `.mcp.json` entries.
+  - [ ] defaults (user, 2026-12-11): the plugin's vault and docs servers use the shared daemon by default, off with `SEMANTIC_MEMORY_SHARED=0`. `serve --shared` makes it opt-in for `.mcp.json` entries.
   - [ ] unit/integration: handshake binds the project; a request carrying another project's path is refused or ignored; socket permissions; spawn lock race (two stubs at once → one daemon); stub answers `initialize` with no daemon yet in < 1 s
   - [ ] `npm test` green, commit
 - [ ] Phase 5: Acceptance e2e for the shared server (on the `HEAVY` list; each constraint and acceptance item gets a named test)
@@ -81,7 +81,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [ ] target: start-up peak within 20% of settled on the k8s corpus (two same-run repeats vs 1.35.0, load average recorded); entity cards, grounding and code-graph outputs identical (compare script)
   - [ ] unit for any changed parser; `npm test` green, commit
 - [ ] Phase 7: Storage cleanups promised for 1.36.0
-  - [ ] FIRST check what 1.35.0 does with a 1.36.0 folder: `hnsw-meta.json` without `text`, a bumped `INDEX_SCHEMA_VERSION`, no `embeddings.json`. If 1.35.0 would rebuild or re-embed (two versions sharing a folder would rebuild each other), don't bump. Instead write the change so 1.35.0 still reads it, or defer it, and record the decision. 1.34.0 compatibility may be dropped (CHANGELOG says so).
+  - [ ] FIRST check what 1.35.0 does with a 1.36.0 folder: `hnsw-meta.json` without `text`, a bumped `INDEX_SCHEMA_VERSION`, no `embeddings.json`. If 1.35.0 would rebuild or re-embed (two versions sharing a folder would rebuild each other), don't bump. Instead write the change so 1.35.0 still reads it, or defer it, and record the decision. Dropping 1.34.0 compatibility is approved (user, 2026-12-11); the CHANGELOG and upgrade guide say so.
   - [ ] `hnsw-meta.json` stops writing `text` (with or without a schema bump, per the check); old files with `text` still load
   - [ ] `embeddings.json` removed after a successful `embeddings.bin` save (writable, unlocked servers only; never in a `locked` federation source)
   - [ ] offline tarball: drop `libonnxruntime_providers_cuda.so` and `..._tensorrt.so` from the staged copy (only `cpu`/`wasm` providers are ever requested: `embedder.ts:221`, `embed-worker.ts:60`, `reranker.ts:55`). Prefer an option in `bin/prune-ort.js` over a line in `build-offline-tarball.sh`, and extend `test/unit/prune-ort-model-cache.test.ts`.
@@ -212,11 +212,13 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 
 ## Decisions Made
 - Scope (user, 2026-12-11): #121 items 3 and 4 fold into 1.36.0 with the shared server. Items 1, 2, 5, 6 and comment 1 are later.
-- Shared server default (PROPOSED, confirm with the user): on for the plugin's own vault and docs servers, off with `SEMANTIC_MEMORY_SHARED=0`; opt-in `serve --shared` for `.mcp.json` entries.
-- Process-global GC (PROPOSED): only when no request is in flight in any context; never makes another project's query wait.
+- Shared server default (user, 2026-12-11): on for the plugin's own vault and docs servers, off with `SEMANTIC_MEMORY_SHARED=0`; opt-in `serve --shared` for `.mcp.json` entries.
+- Process-global GC (proposed by us; Phase 3 confirms by measurement): only when no request is in flight in any context; never makes another project's query wait.
 - Prompt filtering stays deterministic: prompt text never goes to Jev (global rule: no unredacted text to TypeSafe; a hook-path LLM call adds latency to every prompt).
 - Upgrade path is part of the release (user, 2026-12-11): a Phase 10 upgrade inventory plus healthcheck checks, an upgrade guide validated by a fresh agent following only it, and an "Upgrading to 1.36.0" section in the CHANGELOG, GitHub release and issue comments.
 - Grep steering reads grep's own result, so it is post-tool (`PostToolUse` + `PostToolUseFailure`), not `PreToolUse`.
+
+- Dropping 1.34.0 folder compatibility (user, 2026-12-11): approved.
 
 ## Errors Encountered
 - (none yet)
