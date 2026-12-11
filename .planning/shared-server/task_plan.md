@@ -161,10 +161,10 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
     - the injection numbers;
     - an **Upgrading to 1.36.0** section: the steps per install path from Phase 10, ending with `healthcheck`. The GitHub release notes and the #118 and #121 release comments carry it too.
   - [x] `npm test` green, commit
-- [ ] Phase 12: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
-  - [ ] the deny path's dead code in `doc-search-redirect.js` (retry tracking) if nothing else uses it
-  - [ ] probe scripts outside the repo stay outside; nothing under /tmp referenced from the repo
-  - [ ] `npm test` green, commit
+- [x] Phase 12: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+  - [x] the deny path's dead code in `doc-search-redirect.js` (retry tracking): already gone in Phase 8 (no seenBefore/retry left; checked by grep)
+  - [x] probe scripts outside the repo stay outside; nothing under /tmp referenced from the repo (grep of src, bin, hooks, scripts, test, commands: only pre-existing fixtures/tests)
+  - [x] `npm test` green (172 files, 1343 tests), commit; no unused code found, nothing removed
 - [ ] Phase 13: Validate success through comprehensive testing (MANDATORY)
   - [ ] `npm run lint && npm run build && npm run test:full` (sequential; the one place the heavy tiers run)
   - [ ] `BAND=1 bash scripts/gate-release.sh 1.35.0` (no `--cache`) PASS, including the new shared arm
@@ -265,7 +265,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Phase 4: a socket paused while reading the hello does not resume when `StdioServerTransport` adds its data listener, so no tool call was answered; the daemon calls `sock.resume()` after `connect`. Found by the first e2e run.
 
 ## Status
-**Currently in Phase 12** - Phases 1 to 11 done (research and 1.35.0 baselines in notes.md)
+**Currently in Phase 13** - Phases 1 to 11 done (research and 1.35.0 baselines in notes.md)
 
 ---
 
