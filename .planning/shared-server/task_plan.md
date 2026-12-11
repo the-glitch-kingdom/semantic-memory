@@ -119,19 +119,44 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [ ] SessionStart and Stop paths unchanged
   - [ ] unit: classifier table from the held-out set; floor env override still works; the instruction line still present when something is injected
   - [ ] `npm test` green, commit
-- [ ] Phase 10: Release prep
+- [ ] Phase 10: Upgrade path to the shared server (user, 2026-12-11: the release must tell people how to clean up and get the shared server working)
+  - [ ] inventory every install path and what each needs to end up on the shared server. Record per path: steps, what is left behind, and how to tell it worked.
+    - (a) plugin from the marketplace (`claude plugin marketplace update` + `claude plugin update`, restart);
+    - (b) a project `.mcp.json` `semantic-*` entry (npx `@latest` or pinned; the plugin servers stand down for it);
+    - (c) both at once;
+    - (d) the offline tarball (`install-offline.sh`);
+    - (e) CLI only (`npm i -g`).
+  - [ ] leftovers to clean:
+    - 1.35 dedicated servers still running in sessions opened before the update (they keep their own memory until those sessions restart);
+    - stale npx caches;
+    - a plugin data folder whose `node_modules` predates the 1.35 prune (CUDA still there: reinstall to reclaim ~500 MB);
+    - `embeddings.json` (Phase 7);
+    - cached models other than the configured one (`semantic-memory models --delete`);
+    - a daemon from an older version that has not exited yet.
+  - [ ] `healthcheck` (and `/semantic-memory:healthcheck`) gains upgrade checks, and `--fix` applies only the safe ones; anything that stops a process or deletes data only prints the command. It checks:
+    - shared daemon reachable, and its version;
+    - this session's servers shared or dedicated, and why (`SEMANTIC_MEMORY_SHARED=0`, a `.mcp.json` entry without `--shared`);
+    - dedicated semantic-memory servers still running from older versions;
+    - plugin data `node_modules` not pruned;
+    - stale `embeddings.json`;
+    - extra cached models.
+  - [ ] `normalize-config`: `--to-plugin` already moves a project to the plugin servers. Add or document the `.mcp.json` route to the shared server (`serve --shared`), whichever is smaller. Never rewrite a user's `.mcp.json` without the existing dry-run/confirm flow.
+  - [ ] unit: each healthcheck upgrade check (present/absent), `--fix` never kills a process or deletes data without the flag; integration: healthcheck on a 1.35.0-shaped install reports each leftover
+  - [ ] `npm test` green, commit
+- [ ] Phase 11: Release prep
   - [ ] 1.36.0 in all five version fields (`package.json`, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, `AGENTS.md` frontmatter), then `npm install --package-lock-only --ignore-scripts`
   - [ ] CHANGELOG 1.36.0, which names:
     - the shared default and its off switch;
     - any dropped 1.34.0 compatibility;
     - the grep behaviour change (no denial);
-    - the injection numbers.
+    - the injection numbers;
+    - an **Upgrading to 1.36.0** section: the steps per install path from Phase 10, ending with `healthcheck`. The GitHub release notes and the #118 and #121 release comments carry it too.
   - [ ] `npm test` green, commit
-- [ ] Phase 11: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+- [ ] Phase 12: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - [ ] the deny path's dead code in `doc-search-redirect.js` (retry tracking) if nothing else uses it
   - [ ] probe scripts outside the repo stay outside; nothing under /tmp referenced from the repo
   - [ ] `npm test` green, commit
-- [ ] Phase 12: Validate success through comprehensive testing (MANDATORY)
+- [ ] Phase 13: Validate success through comprehensive testing (MANDATORY)
   - [ ] `npm run lint && npm run build && npm run test:full` (sequential; the one place the heavy tiers run)
   - [ ] `BAND=1 bash scripts/gate-release.sh 1.35.0` (no `--cache`) PASS, including the new shared arm
   - [ ] `scripts/compare-release.sh` vs 1.35.0 on all three corpora (k8s, this repo's `.documentation` plus fixtures, federation), dedicated arm and shared arm with a second project loaded: IDENTICAL
@@ -148,11 +173,26 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
     2. `kill` the daemon mid-session: the next search works.
     3. A second version's stub starts its own daemon.
     4. `SEMANTIC_MEMORY_SHARED=0` gives the 1.35.0 behaviour.
+  - [ ] upgrade paths, done for real from a 1.35.0 install, following ONLY the written upgrade guide (a fresh agent with no other context runs it, so gaps in the guide show):
+    - plugin update;
+    - a project with an npx `.mcp.json` entry;
+    - the offline tarball over a 1.35.0 offline install;
+    - CLI only.
+
+    Each ends with `healthcheck` clean and one daemon serving. Record every step that was missing or wrong in the guide and fix the guide.
   - [ ] mixed versions: a 1.35.0 server and a 1.36.0 daemon on the same folder, both ways: no crash, no rebuild loop, no re-embed (per the Phase 7 decision)
   - [ ] hooks: Phase 8 and 9 measured numbers re-run on the held-out sets; grep steering latency p50/p95; injection on this repo's own session prompts
   - [ ] offline tarball: build (only the MiniLM model plus its int8 file in the cache), size recorded (expect well under 481 MB, no CUDA library), `install-offline.sh --verify` exits 0 in a scratch prefix, `--version` prints 1.36.0
   - [ ] fresh-install smoke (`scripts/smoke-install.sh`) and `du -sh` of the plugin dependency folder
-- [ ] Phase 13: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+- [ ] Phase 14: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+  - [ ] new upgrade guide `.documentation/deployment/upgrading-to-1-36.md` (`npx hewtd integrate -a`). It covers:
+    - the steps per install path (Phase 10);
+    - what to clean up and the commands for it;
+    - how to check it worked (`healthcheck`, the daemon's socket, log and pid, one process for N sessions);
+    - how to turn the shared server off;
+    - how to roll back to 1.35.0 (and that a 1.35.0 server still reads the folder, per Phase 7).
+
+    Link it from the README, the CHANGELOG, `.documentation/deployment/release-process.md` and the offline section of `.claude/rules/operational-runbook.md`.
   - [ ] new `.documentation/architecture/shared-server.md` (`npx hewtd integrate -a`): process model, socket location and permissions, project binding, idle unload, version handling, GC rule, what is and is not shared
   - [ ] `.documentation/architecture/indices-and-storage.md`: `hnsw-meta.json` without text, `embeddings.json` removal, schema version
   - [ ] `.documentation/architecture/injection-points.md` and `architecture-layers.md`: grep steering on three events; injection classifier and floor
@@ -175,6 +215,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Shared server default (PROPOSED, confirm with the user): on for the plugin's own vault and docs servers, off with `SEMANTIC_MEMORY_SHARED=0`; opt-in `serve --shared` for `.mcp.json` entries.
 - Process-global GC (PROPOSED): only when no request is in flight in any context; never makes another project's query wait.
 - Prompt filtering stays deterministic: prompt text never goes to Jev (global rule: no unredacted text to TypeSafe; a hook-path LLM call adds latency to every prompt).
+- Upgrade path is part of the release (user, 2026-12-11): a Phase 10 upgrade inventory plus healthcheck checks, an upgrade guide validated by a fresh agent following only it, and an "Upgrading to 1.36.0" section in the CHANGELOG, GitHub release and issue comments.
 - Grep steering reads grep's own result, so it is post-tool (`PostToolUse` + `PostToolUseFailure`), not `PreToolUse`.
 
 ## Errors Encountered
@@ -186,7 +227,7 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 ---
 
 ## Notes
-- Test tiers (runbook): targeted tests while iterating, `npm test` before each phase commit, `npm run test:full` and the gate only in Phase 12 and before publish. Never in CI or per change.
+- Test tiers (runbook): targeted tests while iterating, `npm test` before each phase commit, `npm run test:full` and the gate only in Phase 13 (validation) and before publish. Never in CI or per change.
 - No-regression rule (#118): identical top-k paths and order through MCP vs the previous release, scores within 1e-6, unless opt-in.
 
 ## On Completion
