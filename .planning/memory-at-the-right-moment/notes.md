@@ -75,3 +75,12 @@
 
   1.6 lessons for the judges: agents miscount, so check the files and not the self-reports. Two agents ran Bash against instructions, so the judge brief allows writing only its output file.
 - Set A is too large to judge whole (9,520 pairs). Cap it: drop failures with more than 20 candidate facts (bulk doc imports), then judge the rest.
+
+## Phase 2 progress (2026-12-11 evening)
+- 17 corpora reindexed (all exit 0; RE-InvestorHub 301 s). Replay of 1,711 cases at the hook's settings (normalized query, limit 8): 59 s; outputs `hits.jsonl`, `unjudged-a.jsonl` in the 2026-12 folder.
+- Replay = live hook search: 5 random cases, `dist/cli search --limit 8 failureQuery(...)` gives identical paths and scores. Caveat: corpora are single-source (docs only); the real hook may federate vault + docs.
+- On 1.36.0 the hook would show a fact on 717 / 1,711 failures (41.9%; first fact >= 0.50 in the top 8). Score bands of the shown fact: 0.5x 240, 0.6x 376, 0.7x 70, 0.8x 20, 0.9x 1. 554 cases have a non-fact top hit >= 0.5 (so unjudged-a's top hit is not what the hook shows: set B is built from hits.jsonl).
+- Set B pool: every fact hit >= 0.40 in the top 8 (wide enough for Phase 3 tuning), deduped by (corpus, normalized query, path): 1,720 pairs, 209 duplicate cases get the label propagated (`candidates-b.dups.json`). Once-per-session suppression is not modelled.
+- Split fixed before any labelling: by group (corpus + normalized query, sha256 first byte < 0.7) so retries never straddle it: dev 1,243 cases, held-out 468 (`split.json`).
+- Judged by 10 Sonnet subagents (`judge/b-batch-N.json` → `.out.jsonl` `{case, path, relevant, why}`), Read + Write only. Rubric: relevant only if the fact addresses this failure's actual error or failure mode; same topic / tool / guideline is false; bare exit code needs the specific failure mode named; unsure = false.
+- Set A (4,759 pairs after the >20 cap, 971 failures) waits until set B's outputs pass the spot-check.
