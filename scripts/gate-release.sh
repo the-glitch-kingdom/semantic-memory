@@ -12,7 +12,8 @@
 #   - the first local mcp answers (also with slow git) lack titles on a #1 result;
 #   - ANY top-3 path of search_hybrid / search_semantic changes between the previous release and local on the same index (no band:
 #     the previous release builds the index once, the folder is copied, each serves a copy; the repo's .documentation and the two-source
-#     federation set). Other differences (scores, snippets, graph) are printed by scripts/compare-release.sh, not gated.
+#     federation set), and, once the build has `serve --shared`, the same through the shared daemon with a second project loaded (shared-prev, shared-dedicated:
+#     compare-release.sh --arm shared); a build without it prints "shared arm SKIPPED". Other differences (scores, snippets, graph) are printed by scripts/compare-release.sh, not gated.
 #   scripts/gate-release.sh [previous-version]   default: the newest published version below package.json's
 # Needs `npm run build` first. Takes ~6 min (4 clone indexes, 8 evals), never writes into the repo.
 set -euo pipefail
@@ -30,6 +31,12 @@ GATE_TMP="$T/plain" "$REPO/scripts/eval-against-release.sh" --slow-git "${SETS[@
 GATE_TMP="$T/export" "$REPO/scripts/eval-against-release.sh" --export "${SETS[@]}" "$prev" local
 git clone -q --local "$REPO" "$T/clone"
 "$REPO/scripts/compare-release.sh" --prev "$prev" --corpus "$T/clone" --notes .documentation --fixtures --federation --arm same --out "$T/compare" || echo "gate: compare-release found differences (only a changed top 3 fails the gate)"
+ARMS="same-index federation"
+if node "$REPO/dist/cli/index.js" serve --help 2>&1 | grep -q -- --shared; then
+  "$REPO/scripts/compare-release.sh" --prev "$prev" --corpus "$T/clone" --notes .documentation --fixtures --arm shared --out "$T/compare" || echo "gate: shared arm found differences (only a changed top 3 fails the gate)"
+  ARMS="$ARMS shared-prev shared-dedicated"
+else echo "gate: shared arm SKIPPED (this build has no serve --shared)"; fi
+export ARMS
 node - "$T" "$prev" <<'E2'
 const fs = require("fs");
 const [T, prev] = process.argv.slice(2), band = Number(process.env.BAND);
@@ -64,11 +71,12 @@ for (const [mode, sfx] of [["no export", ""], ["export", "-export"]]) {
     if (e.mcp.top1With.titled < e.mcp.questions) fails.push(`${mode} ${name}: ${e.mcp.questions - e.mcp.top1With.titled} first answers lack titles`);
   }
 }
-for (const arm of ["same-index", "federation"]) {
+for (const arm of process.env.ARMS.split(" ")) {
   const c = load(`${T}/compare`, arm);
   if (!c) { fails.push(`${arm}: compare-release produced no report`); continue; }
   console.log(`gate: ${arm}: ${c.top3Changed} changed top-3 paths of ${c.questions} questions (search_hybrid + search_semantic), no band`);
   if (c.top3Changed) fails.push(`${arm}: ${c.top3Changed} top-3 results changed against ${prev}`);
+  if (c.tokens?.rise) fails.push(`${arm}: a tool's p50 or p95 reply tokens rose by more than ${Math.round(c.tokens.tolerance * 100)}%`);
 }
 if (fails.length) { console.log("gate: FAIL\n  " + fails.join("\n  ")); process.exit(1); }
 console.log("gate: PASS");

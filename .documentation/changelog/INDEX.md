@@ -3,7 +3,7 @@ title: Changelog Documentation Index
 tier: reference
 domains: [changelog]
 status: active
-last_updated: '2026-12-10'
+last_updated: '2026-12-12'
 version: '1.0.0'
 generated: true
 purpose: Complete listing of changelog documentation
@@ -15,7 +15,7 @@ purpose: Complete listing of changelog documentation
 
 ## Overview
 
-- **Total Documents:** 52
+- **Total Documents:** 54
 - **Domain:** `changelog/`
 - **Category:** development
 - **Load Priority:** 5/10
@@ -26,6 +26,7 @@ purpose: Complete listing of changelog documentation
 
 | Document | Status | Updated | Words | Purpose |
 |----------|--------|---------|-------|---------|
+| [Feature request ledger](feature-requests.md) | active | 2026-12-11 | 639 | One row per request item (not per issue) with who asked, its status, the PR and the measured effect on ranking, tokens per tool, RSS and hook precision or recall, so we can see whether a feature made the agent more useful. |
 | [Phase 1 — Activation Layer](phase-1-activation.md) | active | 2026-04-23 | 1,084 | What the Phase 1 activation layer shipped: hooks, vault-first skill, CLAUDE.md rule |
 | [Phase 2 — Structure + Capture](phase-2-structure.md) | active | 2026-04-23 | 1,431 | Schema, apply_patch, synthesize_note, lint, Stop capture, parsed-doc cache |
 | [Phase 3 — Ingest + Maintenance](phase-3-ingest.md) | active | 2026-04-23 | 1,092 | ingest_source, structured log.md, hierarchical index auto-regen, broken-link lint |
@@ -66,6 +67,7 @@ purpose: Complete listing of changelog documentation
 | [v1.33.0 - docs-tree hygiene](v1-33-0-docs-tree-hygiene.md) | active | 2026-12-04 | 109 | What v1.33.0 changed for a git docs tree (self-ignoring index folder, docs_server_writes healthcheck, not-searchable reporting) for issues |
 | [v1.33.0 - ranking limit and diversity](v1-33-0-ranking-limit-and-diversity.md) | active | 2026-12-04 | 246 | What the ranking-limit-and-diversity plan changed for issues |
 | [v1.33.0 - vault and docs federation](v1-33-0-vault-docs-federation.md) | active | 2026-12-08 | 192 | What the vault-docs-federation plan changed for issue |
+| [v1.36.0 - shared server, grep steering, injection filter](v1-36-0-shared-server.md) | active | 2026-12-11 | 404 | What the shared-server plan changed for issues |
 | [v1.4.0 — resident-expert bridge (lexicon, symptom capture, query expansion)](v1-4-0-resident-bridge.md) | active | 2026-07-10 | 961 | What v1.4.0 added — a golden eval harness, archive path-class down-weighting, injection hygiene for the vault-context block, a learned human-to-artifact lexicon with propose-and-confirm capture, verbatim symptom capture, two-tier query expansion, and a token-frugal tool surface. Tool count 41→42 (manage_lexicon). |
 | [v1.5.0 — the expert-character layer (dossiers, usage-feedback ranking, session paging, speaker profile)](v1-5-0-expert-character.md) | active | 2026-07-11 | 2,127 | What v1.5.0 added — entity dossiers with two-hop retrieval and lexicon-alias fold-in, usage-feedback ranking that consumes the v1.3.1 selection log plus a decoys lint, Stop/SessionStart session paging (digest-as-proposal), and a speaker profile learned via correction cues. Tool count 42→44 (manage_dossier, manage_profile). |
 | [v1.5.2 — docs index freshness (issue](v1-5-2-docs-index-freshness.md) | active | 2026-10-24 | 521 | What v1.5.2 fixed: stale cached index rebuilt at startup, watcher working under chokidar 5, one bad doc no longer failing the whole index, hooks searching every semantic-* notes path, capture-pending kept per session, and the dependency audit. |
@@ -91,4 +93,4 @@ This domain covers: changelog, release, version, shipped
 
 ---
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-12*

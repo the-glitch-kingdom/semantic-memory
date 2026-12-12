@@ -495,18 +495,41 @@ The rest of this document is the original v0.x troubleshooting matrix. All entri
 - Hits under an `archive/` folder are never injected (1.7.2). They are history, not how things work now. Search
   them with the MCP tools (`search_hybrid`), which still return them.
 
-### A grep was denied: "… is indexed by semantic-memory"
-- The doc-search redirect: a grep of a folder an `.mcp.json` `semantic-*` server indexes is denied once, naming that
-  server's `search_hybrid` and `search_text`. Use them, or run the same command again; the identical call goes
-  through (an exhaustive literal search stays possible).
-- **Off:** `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0` (all repos), or `doc_search_redirect: off` in
-  `.claude/.semantic-memory/config` (one repo). It never fires in outage-silence or in a repo without a server.
+### A grep is no longer denied (1.36.0)
+- Before 1.36.0 the doc-search redirect denied a grep of an indexed folder once. It now runs on `PostToolUse` and never denies: a prose grep that found nothing gets the top 3 semantic hits added ("grep found nothing for this wording"). Details: [injection-points](../architecture/injection-points.md#3d-posttooluse-grep-steering-v136-replaces-the-v172-pretooluse-redirect-on-by-default).
+- **Off:** `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0` (all repos), or `doc_search_redirect: off` in `.claude/.semantic-memory/config` (one repo). It never fires in outage-silence or in a repo without a server.
+- A bare `grep` with no match is a `PostToolUse`, not a failure; only a compound command (`grep x && y`) exits 1 into `PostToolUseFailure`.
 
 ### The first docs search of a session says "Indexing in progress… Try again shortly"
 - The server loads its index after it starts: about 10 s for RE-InvestorHub's 986 docs (41 MB of embeddings).
   Searches before that get this answer. Retry; it is not a rebuild.
 
 ---
+
+## v1.36.0 shared-server issues (issues #118, #121)
+
+Architecture: [shared-server](../architecture/shared-server.md). Upgrade: [upgrading-to-1-36](../deployment/upgrading-to-1-36.md).
+
+### Where are the daemon's socket, log and pid?
+- The run directory is `$SEMANTIC_MEMORY_RUN_DIR`, else `$XDG_RUNTIME_DIR/semantic-memory`, else `~/.semantic-sidekick/run`. It holds `d-<hash>.sock`, `d-<hash>.sock.log` (the daemon's log; first line `[daemon] <pid> listening`) and `d-<hash>.sock.lock` while one starts. `pgrep -af "semantic-memory.* daemon"` lists the process.
+- One daemon per install and version serves every session: N sessions are one daemon plus about 105 MB of stub each.
+
+### Stop or restart the daemon
+- `kill <pid>` (pid from the log or `pgrep`). Sessions restart it on their next call. A daemon with no session exits by itself after about 25 min (15 min context idle + 10 min daemon idle).
+- A killed daemon leaves a stale socket; the next stub removes it and starts a new daemon.
+
+### Turn the shared server off
+- `SEMANTIC_MEMORY_SHARED=0` in the environment: every server is a dedicated process as in 1.35.0 and it overrides `serve --shared`. Restart the sessions.
+
+### Two versions are running
+- Each version has its own daemon and socket (the hash includes the version), so an update leaves the old daemon until its sessions end. `semantic-memory healthcheck` (`shared_daemon`, `dedicated_servers`) lists them and prints, never runs, a `kill`. A 1.35.0 server and a 1.36.0 daemon on one folder both read it without a rebuild.
+
+### The first search says "Indexing in progress"
+- A cold daemon loads the index once per project (2.9 s on 25k chunks). Retry. A second project's load blocks the event loop of every session on the daemon for its duration.
+
+### The daemon answers for the wrong project, or its first embed fails
+- The project is named only by the hello line the stub sends; a daemon never uses its own cwd or env for it. If a tool such as `session_run` seems to act on another folder, check the stub's cwd.
+- `Cannot read properties of undefined (reading 'create')` on the first embed (plugin installs, 1.36.0 before the fix): `onnxruntime-node` resolved to a half-evaluated module; fixed by a `createRequire` fallback in `resolveOnnxRuntime`. Update.
 
 ## The golden diagnostic sequence
 

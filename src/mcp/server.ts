@@ -1,8 +1,7 @@
 import { listUnsearchable } from "../core/path-class.js";
-import { relative } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { buildContext, settleHeap, type ServerOptions } from "./context.js";
+import { buildContext, startIndexLoad, trackRequest, type ServerContext, type ServerOptions } from "./context.js";
 import { registerSearchTools } from "./tools/search.js";
 import { registerReadTools } from "./tools/read.js";
 import { registerWriteTools } from "./tools/write.js";
@@ -14,21 +13,32 @@ import { registerGraphTools } from "./tools/graph.js";
 import { registerSystemTools } from "./tools/system.js";
 import { registerContractTools } from "./tools/contract.js";
 import { registerSessionTools } from "./tools/session.js";
+import { serverInstructions } from "./instructions.js";
 import { useMinimalToolSurface } from "../core/tools-config.js";
 
 export type { ServerOptions } from "./context.js";
+export { serverInstructions };
 
 const STALE_NOTE = "[stale: an older index is answering while it refreshes, so section, anchor, grounding and the entity card may be missing; re-run the search to confirm]";
 
 export async function createServer(notesPath: string, options: ServerOptions = {}) {
   const ctx = await buildContext(notesPath, options);
+  const server = bindServer(ctx, options);
+  const loading = startIndexLoad(ctx, options);
+  if (options.waitForReady) await loading;
+  // startServer flushes a pending debounced save on the way out
+  return Object.assign(server, { flushIndex: () => ctx.flushIndex(), unsearchable: () => listUnsearchable(ctx.getDocuments(), ctx.getPathClass()) });
+}
 
+/** One MCP server (one connection) over an already built context; a shared process makes one per session over its project's context. */
+export function bindServer(ctx: ServerContext, options: ServerOptions = {}) {
+  const notesPath = ctx.notesPath;
   const server = new McpServer(
     {
       name: "semantic-memory",
       version: "1.0.0",
     },
-    { instructions: serverInstructions(notesPath, options.readOnly) }
+    { instructions: serverInstructions(notesPath, options.readOnly, options.projectRoot) }
   );
 
   // Pull-based freshness: every tool first reconciles the index with the tree (throttled), and
@@ -40,15 +50,20 @@ export async function createServer(notesPath: string, options: ServerOptions = {
     const handler = args[args.length - 1];
     const mutates = writesNotes;
     args[args.length - 1] = async (...a: unknown[]) => {
-      await ctx.ensureFresh();
-      const res = await handler(...a);
-      if (mutates) ctx.invalidate();
-      if (!ctx.isStale() || !res || typeof res !== "object") return res;
-      // _meta is not shown to the model in Claude Code, so a search also says it in the text it reads. A separate
-      // trailing block keeps content[0] the plain JSON that programmatic clients parse.
-      const content = (res as any).content;
-      const marked = String(args[0]).startsWith("search_") && Array.isArray(content) ? [...content, { type: "text", text: STALE_NOTE }] : content;
-      return { ...res, content: marked, _meta: { ...(res as any)._meta, stale: true } };
+      const done = trackRequest();
+      try {
+        await ctx.ensureFresh();
+        const res = await handler(...a);
+        if (mutates) ctx.invalidate();
+        if (!ctx.isStale() || !res || typeof res !== "object") return res;
+        // _meta is not shown to the model in Claude Code, so a search also says it in the text it reads. A separate
+        // trailing block keeps content[0] the plain JSON that programmatic clients parse.
+        const content = (res as any).content;
+        const marked = String(args[0]).startsWith("search_") && Array.isArray(content) ? [...content, { type: "text", text: STALE_NOTE }] : content;
+        return { ...res, content: marked, _meta: { ...(res as any)._meta, stale: true } };
+      } finally {
+        done();
+      }
     };
     return registerTool(...args);
   };
@@ -78,34 +93,7 @@ export async function createServer(notesPath: string, options: ServerOptions = {
     registerWriting(registerSessionTools);
   }
 
-  if (options.waitForReady) {
-    const cached = await ctx.tryLoadCachedIndex();
-    if (!cached || options.forceReindex) await ctx.fullIndex();
-    else await ctx.reconcileNow().then(() => ctx.codeReady()).then(settleHeap);
-  } else if (!options.skipStartIndex) {
-    ctx.tryLoadCachedIndex()
-      .then((cached) => (cached ? ctx.reconcileNow().then(() => ctx.codeReady()).then(settleHeap) : ctx.backgroundIndex()))
-      .catch((err) => {
-        process.stderr.write(`Startup error: ${err?.message ?? err}\n`);
-        ctx.backgroundIndex();
-      });
-  }
-
-  // startServer flushes a pending debounced save on the way out
-  return Object.assign(server, { flushIndex: () => ctx.flushIndex(), unsearchable: () => listUnsearchable(ctx.getDocuments(), ctx.getPathClass()) });
-}
-
-// Claude Code loads server instructions at session start even while the tools are deferred (v1.7.2)
-export function serverInstructions(notesPath: string, readOnly = false): string {
-  const where = relative(process.cwd(), notesPath) || notesPath;
-  return (
-    `This server indexes ${where} (markdown${readOnly ? ", read-only" : ""}) for semantic search. ` +
-    `For a question about what ${where} says, call search_hybrid here before grepping or opening files there, ` +
-    `then read_note the hits; search_text finds exact strings. ` +
-    `For a broad or end-to-end question (how does X work, overview of Y, several steps), read the top 3 results, not just #1, and search each step separately. ` +
-    `If the results carry no_strong_match: true, it is a weak match: verify the notes answer the question before citing them, and say so if they do not. missing_terms lists identifiers from the query that are in neither the docs nor the code; undocumented lists those that exist in code but in no doc; passing_terms lists identifiers that appear only in docs below the top results. A query naming a symbol or file the docs cite gets an entity card on result #1 (where it is, which docs cite it).` +
-    (readOnly ? "" : " Write research, decisions and gotchas here with synthesize_note.")
-  );
+  return server;
 }
 
 export async function startServer(notesPath: string, options: ServerOptions = {}) {

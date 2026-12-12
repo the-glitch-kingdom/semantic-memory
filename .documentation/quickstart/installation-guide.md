@@ -87,9 +87,9 @@ The hooks search every `semantic-*` entry's folder and write state to the first 
 Any name that starts with `semantic-` and has `--notes` works, e.g. `semantic-memory` + `semantic-memory-docs`
 (v1.7.2; before, only `semantic-vault`, `semantic-sidekick` and `semantic-memory` were searched).
 
-A grep of a folder these entries index is redirected once to the MCP search (v1.7.2). See
-[injection-points.md](../architecture/injection-points.md#3d-pretooluse-doc-search-redirect-v172); turn it off
-with `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0`.
+A prose grep of a folder these entries index that finds nothing gets the top 3 semantic hits added (v1.36; before, it was denied once). A grep is never blocked. See
+[injection-points.md](../architecture/injection-points.md#3d-posttooluse-grep-steering-v136-replaces-the-v172-pretooluse-redirect-on-by-default); turn it off
+with `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0`. Upgrading from 1.35.0: [upgrading-to-1-36](../deployment/upgrading-to-1-36.md).
 
 ### 4. Install the schema (optional but recommended)
 

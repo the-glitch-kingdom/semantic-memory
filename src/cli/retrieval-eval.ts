@@ -27,6 +27,8 @@ export function registerEvalCommand(program: Command): void {
     .option("--settle", "With --via mcp: retry answers marked stale, so the run scores the settled state (default: score the first answers as an agent gets them)")
     .option("--cold", "With --via mcp: also time a full cold reindex of a copy of the notes (wall time, peak RSS, CPU); it can take minutes")
     .option("--tolerance <fraction>", "Growth --check allows in a resource (RSS, time) before it fails", "0.2")
+    .option("--token-tolerance <fraction>", "Growth --check allows in a tool's p50 or p95 response tokens before it fails", "0.1")
+    .option("--daemon-pid <pid>", "With --via mcp: the shared daemon (started by you) that holds the index; its memory is reported apart from the stub's and summed")
     .option("--wait-for-ready", "With --via mcp: start the server with --wait-for-ready (the plugin does not)")
     .option("--no-oracle", "Skip the per-miss diagnosis section (coverage / ranking / grounding, and the grep oracle's line)")
     .option("--gaps-out <file>", "Write the coverage misses as gaps.v1 plus id, tier, facets, missing_facets and nearest_doc, for `hewtd reconcile --gaps <file>`")
@@ -38,6 +40,7 @@ export function registerEvalCommand(program: Command): void {
         // --baseline would overwrite the floor before --check read it, so the check could never fail
         if (opts.baseline && opts.check) throw new Error("--baseline and --check are separate runs");
         if (opts.via && opts.via !== "mcp") throw new Error("--via takes `mcp`");
+        if (opts.daemonPid && !opts.via) throw new Error("--daemon-pid needs --via mcp");
         if (opts.cold && !opts.via) throw new Error("--cold needs --via mcp (it times the server's own process)");
         const dir = evalDir(opts.notes, opts.dir);
         const cases = loadSets(opts.notes, opts.set, opts.dir); // before any file is written: a run with no sets leaves no targets.json behind
@@ -46,7 +49,7 @@ export function registerEvalCommand(program: Command): void {
         }
         const { targets, unknown } = loadTargets(dir); // a malformed file stops the run before the slow part
         if (unknown.length) console.error(`${join(dir, TARGETS_FILE)}: ignoring unknown targets: ${unknown.join(", ")}`);
-        const via = opts.via && { cli: opts.server ?? process.argv[1], cwd: opts.cwd ?? process.cwd(), waitForReady: !!opts.waitForReady, settle: !!opts.settle };
+        const via = opts.via && { cli: opts.server ?? process.argv[1], cwd: opts.cwd ?? process.cwd(), waitForReady: !!opts.waitForReady, settle: !!opts.settle, ...(opts.daemonPid && { daemonPid: Number(opts.daemonPid) }) };
         const file = baselinePath(opts.notes, opts.dir);
         if (opts.check && !existsSync(file)) throw new Error(`no baseline at ${file}: run eval --baseline first`);
         const base = opts.check ? (JSON.parse(readFileSync(file, "utf-8")) as Baseline) : undefined;
@@ -77,7 +80,7 @@ export function registerEvalCommand(program: Command): void {
           console.error(`baseline written: ${file}`);
         }
         if (base) {
-          const { ok, lines } = checkBaseline(base, report, Number(opts.band), Number(opts.tolerance));
+          const { ok, lines } = checkBaseline(base, report, Number(opts.band), Number(opts.tolerance), Number(opts.tokenTolerance));
           console.error(lines.join("\n"));
           process.exit(ok ? 0 : 1);
         }

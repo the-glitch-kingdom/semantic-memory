@@ -8,6 +8,7 @@ import { createServer } from "../../src/mcp/server.js";
 import { Embedder } from "../../src/core/embedder.js";
 import { INDEX_SCHEMA_VERSION } from "../../src/core/indexer.js";
 import { sha256 } from "../../src/core/reconcile.js";
+import { docChunks } from "../../src/core/vector.js";
 import { createTempVault, cleanupTempDir } from "../setup.js";
 
 // v1.9.1: an index written by v1.7.2/v1.8 (positional `path:chunkIndex` vector keys, no commit record) or by v1.9.0
@@ -15,6 +16,13 @@ import { createTempVault, cleanupTempDir } from "../setup.js";
 
 const idx = (dir: string, f: string) => join(dir, ".semantic-sidekick-index", f);
 const readJson = async (dir: string, f: string) => JSON.parse(await readFile(idx(dir, f), "utf-8"));
+
+/** hnsw-meta.json no longer holds chunk text (1.36.0): the labels, each with the text its document's chunk has. */
+async function labelsWithText(dir: string) {
+  const labels: ({ docPath: string; chunkIndex: number } | null)[] = await readJson(dir, "hnsw-meta.json");
+  const docs = new Map((await readJson(dir, "docs.cache.json") as { path: string; chunks: string[] }[]).map((d) => [d.path, docChunks(d as any)]));
+  return labels.map((m) => (m ? { ...m, text: docs.get(m.docPath)![m.chunkIndex].text } : null));
+}
 
 /** Rewrite the index the current code just built into the on-disk shape an older release left behind. */
 async function downgrade(dir: string, format: "v1.7.2" | "v1.9.0" | "v1.16.0") {
@@ -33,7 +41,7 @@ async function downgrade(dir: string, format: "v1.7.2" | "v1.9.0" | "v1.16.0") {
     await writeFile(idx(dir, "meta.json"), JSON.stringify(old));
     return;
   }
-  const labels: ({ docPath: string; chunkIndex: number; text: string } | null)[] = await readJson(dir, "hnsw-meta.json");
+  const labels = await labelsWithText(dir);
   const byKey = new Map((await readEmbeddings(dir)).map((e) => [e.key, e.data]));
   const positional = labels.flatMap((m) => {
     const data = m && byKey.get(sha256(`${meta.model}\0${m.text}`));
@@ -41,6 +49,7 @@ async function downgrade(dir: string, format: "v1.7.2" | "v1.9.0" | "v1.16.0") {
   });
   expect(positional.length).toBe(meta.totalChunks);
   await writeLegacyEmbeddings(dir, positional);
+  await writeFile(idx(dir, "hnsw-meta.json"), JSON.stringify(labels)); // what 1.7.2 and 1.8 wrote: the text each label was built from
   await rm(idx(dir, "manifest.json"));
   await writeFile(idx(dir, "meta.json"), JSON.stringify({ model: meta.model, dimensions: meta.dimensions, totalChunks: meta.totalChunks, indexedAt: meta.indexedAt }));
 }
@@ -164,7 +173,7 @@ describe("schema 6 to 7 (chunk text keeps code)", () => {
       await createServer(dir, { waitForReady: true });
       // what v1.11.0 left behind: schema 6, and for this doc a vector keyed by the old (identifier-less) text
       const meta = await readJson(dir, "meta.json");
-      const labels = (await readJson(dir, "hnsw-meta.json") as ({ docPath: string; text: string } | null)[]).filter((m) => m?.docPath === "code-note.md");
+      const labels = (await labelsWithText(dir)).filter((m) => m?.docPath === "code-note.md");
       expect(labels[0]!.text).toContain("check_rls_coverage.py");
       const gone = sha256(`${meta.model}\0${labels[0]!.text}`);
       const vecs = (await readEmbeddings(dir)).filter((e) => e.key !== gone);

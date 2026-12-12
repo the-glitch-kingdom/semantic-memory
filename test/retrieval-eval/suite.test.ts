@@ -44,7 +44,7 @@ describe("normalizeCase (#71)", () => {
 
 describe("formatSuite settings (#71)", () => {
   it("prints whether decay.code ran", () => {
-    const r = (decayCode: boolean) => formatSuite({ cases: 1, setHash: "s", corpus: { docs: 1, hash: "c" }, stale: [], settings: { granularity: "section", decay: true, decayCode }, arms: {}, warnings: [], graph: { truth: { skipped: { generated: 0, excluded: 0, resultsExcluded: 0, hubs: 0, hubEdges: 0 }, nodes: 0, edges: 0 }, forward: { precision: 1, recall: 1 }, back: { precision: 1, recall: 1 }, lists: { forward: {}, back: {} }, paths: [], stats: { nodes: 0, edges: 0, orphans: 0 }, latencyMs: {} } });
+    const r = (decayCode: boolean) => formatSuite({ cases: 1, setHash: "s", corpus: { docs: 1, hash: "c" }, stale: [], settings: { granularity: "section", decay: true, decayCode }, arms: {}, tokens: {}, warnings: [], graph: { truth: { skipped: { generated: 0, excluded: 0, resultsExcluded: 0, hubs: 0, hubEdges: 0 }, nodes: 0, edges: 0 }, forward: { precision: 1, recall: 1 }, back: { precision: 1, recall: 1 }, lists: { forward: {}, back: {} }, paths: [], stats: { nodes: 0, edges: 0, orphans: 0 }, latencyMs: {} } });
     expect(r(false)).toContain("settings: granularity=section decay=on decay.code=off");
     expect(r(true)).toContain("decay.code=on");
   });
@@ -53,7 +53,7 @@ describe("formatSuite settings (#71)", () => {
 describe("checkBaseline", () => {
   const arm = (a1: number, outcomes: Record<string, number>) => ({ all: { tiers: { all: { n: 4, at: { 1: a1, 3: 4, 8: 4 } } }, negativesFlagged: 1, negativeTop: [0] }, outcomes });
   const base: Baseline = { version: "1", setHash: "s", corpus: { docs: 4, hash: "c" }, arms: { x: { a1: 4, a3: 4, a8: 4, negFlagged: 1, n: 4, negN: 1, outcomes: { a: 1, b: 1, c: 1, d: 1 } } } };
-  const report = (a1: number, outcomes: Record<string, number>, hash = "c") => ({ setHash: "s", corpus: { docs: 4, hash }, arms: { x: arm(a1, outcomes) } }) as unknown as EvalReport;
+  const report = (a1: number, outcomes: Record<string, number>, hash = "c") => ({ setHash: "s", corpus: { docs: 4, hash }, arms: { x: arm(a1, outcomes) }, tokens: {} }) as unknown as EvalReport;
 
   it("passes a one-question drop and fails two, naming what flipped", () => {
     expect(checkBaseline(base, report(3, { a: 1, b: 1, c: 1, d: 3 })).ok).toBe(true);

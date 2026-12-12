@@ -272,16 +272,16 @@ for item in "${RSYNC_INCLUDES[@]}"; do
   fi
 done
 
-# The fleet is linux x64: drop the other platforms' onnxruntime-node binaries from the staged copy (not the repo's).
+# The fleet is linux x64 on CPU: drop the other platforms' onnxruntime-node binaries and the CUDA/TensorRT providers from the staged copy (not the repo's).
 if [[ -d "${PLUGIN_STAGE}/node_modules" ]]; then
-  node "${REPO_ROOT}/bin/prune-ort.js" "${PLUGIN_STAGE}/node_modules" linux x64
+  node "${REPO_ROOT}/bin/prune-ort.js" "${PLUGIN_STAGE}/node_modules" linux x64 gpu
 fi
 
-# Copy the model cache — mirror the entire ~/.semantic-sidekick/models/ tree.
+# Copy the default model's cache dirs (not the whole ~/.semantic-sidekick/models/ tree).
 # The embedder uses TWO subdirs: <owner>--<name>/ for the ONNX file (flat
 # layout written by Embedder.downloadFile), and <owner>/<name>/ for the
 # tokenizer artifacts (nested layout written by @huggingface/transformers).
-# Mirroring the whole dir captures both without us having to track the layout.
+# Both are copied.
 log "Copying model cache"
 if [[ ! -f "${MODEL_CACHE_DIR}/model.onnx" ]]; then
   err "Expected model file missing: ${MODEL_CACHE_DIR}/model.onnx"
@@ -297,7 +297,9 @@ for cfg in 1_Pooling/config.json config_sentence_transformers.json; do
     exit 1
   fi
 done
-rsync -a --exclude "*.tmp" "${MODEL_CACHE_ROOT}/" "${STAGE_ROOT}/${TARBALL_BASENAME}/models/"  # *.tmp: partial downloads killed mid-way
+# Only the default model's two dirs: a builder's cache can hold other embedding and reranker models (0.6 GB here) that the tarball must not carry.
+# *.tmp: partial downloads killed mid-way
+rsync -a --relative --exclude "*.tmp" "${MODEL_CACHE_ROOT}/./${MODEL_DIR_NAME}" "${MODEL_CACHE_ROOT}/./${MODEL_NAME}" "${STAGE_ROOT}/${TARBALL_BASENAME}/models/"
 
 # Bundle the installer + helper libs at the tarball root
 log "Bundling install-offline.sh and lib/"

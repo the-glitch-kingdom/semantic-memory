@@ -3,7 +3,7 @@ title: Operational Documentation Index
 tier: reference
 domains: [operational]
 status: active
-last_updated: '2026-12-10'
+last_updated: '2026-12-12'
 version: '1.0.0'
 generated: true
 purpose: Complete listing of operational documentation
@@ -36,7 +36,7 @@ purpose: Complete listing of operational documentation
 | [Jev mode — closed-set decisions through jev-loop](jev-mode.md) | active | 2026-10-25 | 728 | What jev mode does, what it needs, what is sent to TypeSafe and how, what it costs, the measured judge agreement and failure-hook results, the skill-loop questions it answers, and how to turn it off. |
 | [Lexicon & Query Expansion — Operating Guide](lexicon-guide.md) | active | 2026-07-10 | 988 | How to operate the v1.4.0 human-to-LLM bridge day to day — add and inspect lexicon aliases, resolve alias_conflicts, capture verbatim symptoms, and understand Tier-1/Tier-2 query expansion. |
 | [Long-term memory guide](long-term-memory-guide.md) | active | 2026-11-11 | 723 | How to search old docs generations (long-term memory) on request, what is never searched by default, how to rebuild a frozen generation, and what the session-start notice means. |
-| [Modes Guide](modes-guide.md) | active | 2026-10-28 | 1,113 | vault-first / research / outage-silence entry signals, behavior, misroute recovery |
+| [Modes Guide](modes-guide.md) | active | 2026-10-28 | 1,128 | vault-first / research / outage-silence entry signals, behavior, misroute recovery |
 | [Retrieval Eval Guide](retrieval-eval-guide.md) | active | 2026-11-07 | 448 | How to measure retrieval on your own vault with semantic-memory eval - question sets, generated questions, floors, the noise band, all versus clean. |
 | [Retrieval Tuning Guide](retrieval-tuning-guide.md) | active | 2026-11-07 | 606 | How search_hybrid ranks, how frontmatter fields are indexed, what confidence and no_strong_match mean, which knobs exist (index_fields, ranking, path_class.exclude, graph.exclude_hubs, rerank), what lost, and how to run and extend the retrieval eval. |
 | [Search gaps - reading gaps and handing it to hewtd](search-gaps-guide.md) | active | 2026-11-07 | 258 | How do I find the questions my docs failed to answer, read the gaps report, and hand it to `hewtd reconcile --gaps`? |
@@ -62,4 +62,4 @@ This domain covers: operational, guide, operate, sessions, dossier
 
 ---
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-12*

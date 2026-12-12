@@ -44,7 +44,7 @@ load_priority: 8
 
 ## 2. UserPromptSubmit hook — `<vault-context source="prompt">` block
 
-**When:** every user prompt, except:
+**When:** every user prompt, except (v1.36: with `SEMANTIC_MEMORY_INJECT_FILTER=1` a deterministic classifier `isProjectLookup` also skips the search for prompts that are not project lookups):
 - Mode is `outage-silence` (hard-suppressed — see Layer 5 contract).
 - Prompt is <8 characters.
 - The prompt's normalized sha1 is in the fingerprint ring (last 10 prompts) — avoids re-injecting the same context for rephrased questions.
@@ -54,6 +54,7 @@ load_priority: 8
 `semantic-memory-docs` (v1.7.2; before, only `semantic-vault`, `semantic-sidekick` and `semantic-memory`).
 **Filtering:** hits under an `archive/` folder at any depth are dropped (v1.7.2: they were in 83 of 141 injected
 blocks on real prompts), then the score gate (`SEMANTIC_MEMORY_INJECT_MIN_SCORE`, 0.35) and the top 3.
+**v1.36 injection measure (held-out, 33 useful lookups, 191 non-lookups):** floor 0.45 loses 6% of useful lookups and cuts 42% of non-lookups; the classifier (opt-in) loses 15% and cuts 86%, 10,099 against 33,052 tokens per 100 prompts. It missed the bar for a default (at most 1 lost in 50), so the default stays floor 0.35 with no classifier. "Not in the docs" lists only identifier-shaped terms (default on), so filler and typos are never reported as missing.
 
 **Source:** `hooks/vault-context.js` → `handlePrompt`.
 
@@ -115,22 +116,15 @@ Stop hook **does NOT use** `hookSpecificOutput` — Claude Code's schema rejects
 **Side effect:** starts the curator detached (`skill-loop curate --auto`) when due. It injects nothing.
 **Off:** returns at once. Also returns at once under `SEMANTIC_MEMORY_REVIEWER=1`. See [skill-loop.md](../operational/skill-loop.md).
 
-## 3d. PreToolUse doc-search redirect (v1.7.2, on by default)
+## 3d. PostToolUse grep steering (v1.36, replaces the v1.7.2 PreToolUse redirect; on by default)
 
-**When:** a `Grep` or a Bash `grep`/`egrep`/`fgrep`/`rg`/`ag`/`ack`/`git grep` whose path is a **folder** inside a
-corpus that an `.mcp.json` `semantic-*` server indexes (its `--notes` folder, or a glob under it).
-**Source:** `hooks/doc-search-redirect.js`, matcher `Grep|Bash`.
-**What it does:** denies the call once. The reason Claude sees names that server's tools:
-`.documentation is indexed by semantic-memory. Search it with mcp__semantic-memory-docs__search_hybrid (by meaning) or mcp__semantic-memory-docs__search_text (exact text), then read the hits. If you need this exact search (every literal match), run the same command again and it will go through.`
-The identical call retried in the same session is let through (`doc-search-redirect.json`), because semantic
-search cannot prove a string is absent.
-**Never blocks:** Read, Glob, `find`, a search of one named file, a search with no corpus path (the whole repo),
-outage-silence mode, a skill-loop reviewer run, or a repo whose `.mcp.json` has no `semantic-*` server (the advice
-would name a tool that does not exist).
-**Cost:** about 25 ms per Grep/Bash call; it reads `.mcp.json` only when the command is a search.
+**When:** after a `Grep` or a Bash `grep`/`egrep`/`fgrep`/`rg`/`ag`/`ack`/`git grep` whose path is a **folder** inside a corpus that a `semantic-*` server indexes (its `--notes` folder, or a glob under it). Three events, because Claude Code reports a grep's outcome differently: `PostToolUse` for the Grep tool and for a bare Bash grep (a no-match is a success with "No matches found", not a failure; see [the fact](../knowledge-base/facts/a-bare-grep-with-no-match-is-a-posttooluse-not-a-failure.md)), and `PostToolUseFailure` for a compound command (`grep x && y`) whose `error` is exactly "Exit code 1".
+**Source:** `hooks/doc-search-redirect.js` (file name kept), matcher `Grep|Bash` on both events in `hooks/hooks.json`; there is no `PreToolUse` entry any more.
+**What it does:** never denies. A pattern is *prose* when it has two or more plain words; identifiers, paths, quoted errors, regex syntax and single words are *exact* and add nothing. For a prose grep that found nothing, it appends the top 3 hits (redacted one-line excerpts, `archive/` dropped) under "grep found nothing for this wording; these docs may use other words:". At 1,000 docs or more, a prose grep that returned more than 50 lines is steered too (`SEMANTIC_MEMORY_STEER_BIG_CORPUS`, `SEMANTIC_MEMORY_STEER_MAX_LINES`).
+**Adds nothing when:** grep already hit a top-3 file, or every hit is `no_strong_match`.
+**Never acts on:** Read, Glob, `find`, a search of one named file, a search with no corpus path, outage-silence mode, a skill-loop reviewer run, or a repo whose `.mcp.json` has no `semantic-*` server and no plugin serving it.
+**Cost:** about 27 ms when nothing is added; a steered call runs the one-shot CLI search: p50 921 ms, p95 1,196 ms.
 **Off:** `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0`, or `doc_search_redirect: off` in `.claude/.semantic-memory/config`.
-**Measured (RE-InvestorHub, 2026-10-28):** a grep of `.documentation` was denied and the session called
-`search_hybrid` next, without a tool lookup.
 
 ## 4. Skill descriptions (always active, no hook involvement)
 
@@ -188,7 +182,7 @@ The other tools stay deferred. To load every tool of one server, set `"alwaysLoa
 | No "skill drafts waiting" note | The skill loop is off (`skill-loop status`), there are no drafts (`skill-loop review`), or the event was `clear`/`compact`. |
 | Docs never appear in `<vault-context>` | Pre-1.5.2 hooks searched only the first `.mcp.json` entry. Pre-1.7.2 hooks skipped a docs server not named `semantic-vault`/`semantic-sidekick`/`semantic-memory` (e.g. `semantic-memory-docs`). On 1.7.2+, check the entry's name starts with `semantic-`, it has an existing `--notes` folder, and a built index (`<docs>/.semantic-sidekick-index/`). `SIDEKICK_DEBUG=1` prints `search=` with every folder searched |
 | Only archived docs would match | Hits under `archive/` are never injected (v1.7.2); search them with the MCP tools |
-| A grep was denied with "is indexed by semantic-memory" | The doc-search redirect (3d). Use the named MCP search, or run the same command again to let it through; turn it off with `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0` |
+| Hits were added after a grep ("grep found nothing for this wording") | The grep steering (3d, v1.36). A grep is never denied any more; turn the added hits off with `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0` |
 | No injection on a prompt that should trigger it | Fingerprint collision — `cat .claude/.sidekick-fingerprints.json` and check if your prompt's sha1 is there, or mode is outage-silence — `cat .claude/.sidekick-mode` |
 | Stop hook doesn't fire capture prompt | Check `.claude/.semantic-memory/capture-pending.json` — no items with this session's `session_id` = no cues matched this session's prompts |
 | Claude doesn't cite notes | vault-first skill didn't fire — check `ls .claude/skills/vault-first` (should be symlink to `skills/vault-first`); CLAUDE.md rule may also be missing |

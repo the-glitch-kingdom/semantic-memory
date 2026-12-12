@@ -8,6 +8,7 @@ import { lintVault } from "./lint.js";
 import { deriveProjectRoot } from "./session.js";
 import { coldGenerations } from "./cold.js";
 import { CODE_GRAPH_STALE_COMMITS } from "./code-graph.js";
+import { runUpgradeChecks } from "./upgrade-checks.js";
 
 export type Tier = "fast" | "slow" | "all";
 export type Severity = "ok" | "warn" | "error";
@@ -152,6 +153,7 @@ async function runSlowTier(opts: HealthcheckOptions): Promise<DriftFinding[]> {
       findings.push({ check: "lint_vault", severity: "warn", summary: `lint_vault threw: ${err?.message ?? err}` });
     }
   }
+  findings.push(...(await runUpgradeChecks(opts.projectRoot, opts.vaultPath)));
   return findings;
 }
 

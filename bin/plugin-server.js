@@ -12,8 +12,8 @@ import { pluginSources } from "../hooks/reconcile.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-// Claude Code gives up on a server that has not answered initialize after ~5 s (2.1.340: "version negotiation probe
-// timed out"), so a longer install leaves this start on the stub and the next start serves.
+// Claude Code (2.1.340) gave up on a server that has not answered initialize after ~5 s ("version negotiation probe timed
+// out"; 2.1.346 waits ~27 s), so a longer install leaves this start on the stub and the next start serves.
 const WAIT_MS = Number(process.env.SEMANTIC_MEMORY_DEPS_WAIT_MS ?? 3_000);
 const STALE_LOCK_MS = 10 * 60_000;
 
@@ -121,6 +121,8 @@ async function main() {
   if (notReady) return stub(notReady);
 
   if (!source.readOnly) mkdirSync(source.path, { recursive: true });
+  // The shared daemon serves the session by default (v1.36); SEMANTIC_MEMORY_SHARED=0 gives it a dedicated server as before.
+  if (process.env.SEMANTIC_MEMORY_SHARED !== "0") return (await import("./shared-bridge.js")).bridge({ notes: source.path, readOnly: source.readOnly });
   process.argv = [process.argv[0], join(root, "bin", "semantic-memory"), "serve", "--notes", source.path, ...(source.readOnly ? ["--read-only"] : [])];
   await import("../dist/cli/index.js");
 }

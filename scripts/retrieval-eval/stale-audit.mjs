@@ -52,7 +52,10 @@ const orphans = [...stored.keys()].filter((k) => !live.has(k)).length;
 
 const hnsw = JSON.parse(readFileSync(join(indexPath, "hnsw-meta.json"), "utf8")).filter(Boolean);
 const onDisk = new Set(chunks.map((c) => `${c.path}\0${c.text}`));
-const inIndex = new Set(hnsw.map((m) => `${m.docPath}\0${m.text}`));
+// hnsw-meta.json no longer carries chunk text (1.36.0): the index reads it from docs.cache.json, which is what a session would serve
+const cached = new Map(JSON.parse(readFileSync(join(indexPath, "docs.cache.json"), "utf8")).map((d) => [d.path, d]));
+const textOf = (m) => m.text ?? ((d) => (m.chunkIndex < d.chunks.length ? d.chunks[m.chunkIndex] : d.meta?.[m.chunkIndex - d.chunks.length]?.text))(cached.get(m.docPath) ?? { chunks: [] });
+const inIndex = new Set(hnsw.map((m) => `${m.docPath}\0${textOf(m)}`));
 const indexMismatch = [...onDisk].filter((k) => !inIndex.has(k)).length + [...inIndex].filter((k) => !onDisk.has(k)).length;
 
 const cos = (a, b) => {

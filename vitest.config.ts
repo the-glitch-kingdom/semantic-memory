@@ -5,6 +5,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 export const HEAVY = [
   "test/e2e/abstention-parity.test.ts",
   "test/e2e/abstention-variants.test.ts",
+  "test/e2e/shared-acceptance.test.ts",
   "test/integration/stale-code-graph.test.ts",
   "test/integration/search-sections.test.ts",
   "test/integration/freshness-scale.test.ts",

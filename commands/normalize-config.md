@@ -14,3 +14,7 @@ and report the result to the user.
   twin (`mcp__plugin_semantic-memory_vault__…`) of each project permission rule that named a removed server.
   Refuses, changing nothing, while another `semantic-*` entry would remain (the plugin stands down while one exists).
   Suggest `--to-plugin --dry-run` first. Afterwards: `/reload-plugins` or restart Claude Code.
+
+**Getting onto the shared server (1.36):** `--to-plugin` is the route: the plugin's servers share one daemon by default
+(`SEMANTIC_MEMORY_SHARED=0` turns that off). To keep a project's own `.mcp.json` entry instead, add `"--shared"` to its `serve`
+args by hand; this command never rewrites an entry for that. `healthcheck` reports an entry without it (`session_servers`).

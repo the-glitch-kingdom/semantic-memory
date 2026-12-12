@@ -53,7 +53,7 @@ Do the draft. Offer it as a dry-run `synthesize_note` for the user to review bef
 ## Interaction with hooks
 
 - `SessionStart` preload still fires — ignore it unless the user brings it up.
-- `UserPromptSubmit` injection still fires — ignore unless explicitly consulted.
+- `UserPromptSubmit` injection still fires — ignore unless explicitly consulted. (v1.36: grep steering after a grep is silent in this mode; a grep is never denied.)
 - `Stop` hook transition-capture: on exit from outage-silence, the transition-capture path emits a postmortem-specific prompt (not the generic capture prompt). Respect it.
 
 ## Failure modes

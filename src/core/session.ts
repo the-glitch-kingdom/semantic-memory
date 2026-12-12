@@ -68,7 +68,8 @@ const TAIL_BYTES = 4096;
  * resume.
  */
 export class SessionManager {
-  constructor(private sessionDir: string) {}
+  /** `cwd`: where verification commands run (a shared server's own cwd is not the session's project). Unset: the process cwd, as before. */
+  constructor(private sessionDir: string, private cwd?: string) {}
 
   get sessionPath(): string {
     return join(this.sessionDir, "session.json");
@@ -207,7 +208,7 @@ export class SessionManager {
 
   private spawnAndCapture(cmd: string, timeoutMs: number): Promise<VerificationRecord> {
     return new Promise((resolve) => {
-      const proc = spawn(cmd, { shell: true });
+      const proc = spawn(cmd, { shell: true, ...(this.cwd ? { cwd: this.cwd, env: { ...process.env, CLAUDE_PROJECT_DIR: this.cwd } } : {}) });
       let buf = "";
       let killedByTimeout = false;
       const timer = setTimeout(() => {

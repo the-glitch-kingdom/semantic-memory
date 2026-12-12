@@ -8,6 +8,10 @@
 | 1.5.x | ⚠️ upgrade to 1.6.1: before it, a frontmatter value under a secret-named key (`api_key: …`) could be written unmasked, and `--read-only` servers exposed `log_event` |
 | < 1.5 | ❌ — upgrade; 1.5.3 adds secret redaction |
 
+## The shared server (1.36.0)
+
+One daemon per install and version serves every session through a Unix socket. The socket directory (`SEMANTIC_MEMORY_RUN_DIR`, else `$XDG_RUNTIME_DIR/semantic-memory`, else `~/.semantic-sidekick/run`) is mode 0700 and the socket 0600, so only the same user connects. The project is named only by the hello line that opens a connection; later requests cannot name another folder, and a project's BM25, vectors, graph and usage log are never pooled with another's (only the embedding model is). `knownSecrets` for redaction is fixed at the env of the session that started the daemon. Design: `.documentation/architecture/shared-server.md`.
+
 ## Reporting a vulnerability
 
 **Do not open a public GitHub issue for security reports.**

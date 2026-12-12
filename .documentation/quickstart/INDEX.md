@@ -3,7 +3,7 @@ title: Quickstart Documentation Index
 tier: reference
 domains: [quickstart]
 status: active
-last_updated: '2026-12-10'
+last_updated: '2026-12-12'
 version: '1.0.0'
 generated: true
 purpose: Complete listing of quickstart documentation
@@ -26,7 +26,7 @@ purpose: Complete listing of quickstart documentation
 
 | Document | Status | Updated | Words | Purpose |
 |----------|--------|---------|-------|---------|
-| [Installation Guide](installation-guide.md) | active | 2026-10-28 | 1,335 | Three install routes (plugin / npm / dev), what a fresh install gets, updating, post-install housekeeping, uninstall |
+| [Installation Guide](installation-guide.md) | active | 2026-10-28 | 1,353 | Three install routes (plugin / npm / dev), what a fresh install gets, updating, post-install housekeeping, uninstall |
 | [semantic-sidekick — Overview](sidekick-overview.md) | active | 2026-10-24 | 768 | Value proposition, five-layer summary, firing timeline, design principles |
 
 ## Keywords
@@ -39,4 +39,4 @@ This domain covers: quickstart, quick-start, getting-started, setup, install, in
 
 ---
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-12*

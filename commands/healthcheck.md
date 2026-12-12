@@ -19,6 +19,7 @@ Drift findings are categorized by check (the `Fix?` column shows what `--fix` do
 - `index_freshness` — No vector index built yet. **`--fix`: reindexes the vault.**
 - `legacy_state_files` — Legacy `.claude/.sidekick-*` state files present. **`--fix`: runs `migrate-state`.**
 - `skill_manifest:*` — Per-agent skill install state. **`--fix`: re-links skills** when flagged.
+- `shared_daemon`, `session_servers`, `dedicated_servers`, `plugin_deps_pruned`, `stale_embeddings_json`, `extra_models` (1.36 upgrade checks; run by `/healthcheck` and `/healthcheck --fix`, skipped by `--fast`): is the shared daemon reachable and of this version, are this project's servers shared or dedicated and why, dedicated servers or older daemons still running, plugin dependencies still holding the CUDA/TensorRT libraries, a superseded `embeddings.json`, cached models besides the default. **Never auto-fixed**: each stops a process or deletes data, so `--fix` prints the command and you run it.
 - `agents_contract` — `AGENTS.md` exists but lacks managed-block markers. **Not auto-fixed** (needs a human decision — move custom content to a `Local Notes` section, or delete and re-run `regenerate_contract`).
 - `session_staleness` — A session has been open >24h with no activity. **Not auto-fixed** (resume via `session_run` / `session_finish`, or remove the stale session file).
 - `lint_vault` (slow tier only) — Vault lint findings. **Not auto-fixed** — stale notes, broken wikilinks, and schema violations require human review.

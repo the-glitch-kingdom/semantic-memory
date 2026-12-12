@@ -4,8 +4,18 @@ import { readFileSync, readdirSync } from "node:fs";
 import { loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
 
+/** One process of the server side: a stub that forwards, or the daemon that holds the index. */
+export interface ProcessCost { role: "stub" | "server" | "daemon"; pid: number; peakMb: number | null; settledMb: number | null; cpuSec: number | null }
+
 /** What the server process cost: `--via mcp` only (the driver owns the pid). Memory and CPU are null where there is no /proc (not Linux). */
 export interface Resources {
+  /** The process every number below except `totalSettledMb` is about: the daemon when one is named (`--daemon-pid`), else the server the driver spawned. */
+  pid?: number | null;
+  role?: ProcessCost["role"];
+  /** With a daemon: the stub the driver spawned, reported apart. */
+  others?: ProcessCost[];
+  /** Settled memory of `pid` plus `others`. */
+  totalSettledMb?: number | null;
   firstAnswerMs: number | null;
   /** VmHWM when the first answer arrived. */
   startupPeakMb: number | null;
@@ -51,6 +61,17 @@ export function serverPid(pid: number): number | null {
   return tree.reduce<number | null>((best, p) => ((procUsage(p)?.peakMb ?? -1) > (procUsage(best)?.peakMb ?? -1) ? p : best), null);
 }
 
+const costOf = (role: ProcessCost["role"], pid: number): ProcessCost => { const u = procUsage(pid); return { role, pid, peakMb: u?.peakMb ?? null, settledMb: u?.rssMb ?? null, cpuSec: u?.cpuSec ?? null }; };
+
+/** The server side of a `--via mcp` run: the process that holds the index (a named daemon, else the spawned server) and, apart, the stub in front of a daemon. */
+export function processCosts(spawned: number | null, daemon?: number | null): { main: ProcessCost | null; others: ProcessCost[]; totalSettledMb: number | null } {
+  const stub = spawned === null ? null : serverPid(spawned);
+  const main = daemon ? costOf("daemon", daemon) : stub === null ? null : costOf("server", stub);
+  const others = daemon && stub !== null ? [costOf("stub", stub)] : [];
+  const all = [main, ...others].filter((c): c is ProcessCost => !!c && c.settledMb !== null);
+  return { main, others, totalSettledMb: all.length ? all.reduce((n, c) => n + c.settledMb!, 0) : null };
+}
+
 export const loadNow = () => +loadavg()[0].toFixed(2);
 
 /** A full cold reindex of a copy of `notes` by `cli`, sampled every 100 ms (the peak and CPU of the last sample before exit: a few % low at worst). */
@@ -82,7 +103,7 @@ export function checkResources(base: Resources | undefined, now: Resources | und
   if (!base) return { ok: true, lines: ["resources: not in the baseline (run eval --baseline --via mcp to record them)"] };
   const gates: [string, number | null | undefined, number | null | undefined, number][] = [
     ["firstAnswerMs", base.firstAnswerMs, now.firstAnswerMs, 500], ["peakMb", base.peakMb, now.peakMb, 20], ["settledMb", base.settledMb, now.settledMb, 20],
-    ["cold.wallMs", base.cold?.wallMs, now.cold?.wallMs, 2000], ["cold.peakMb", base.cold?.peakMb, now.cold?.peakMb, 20],
+    ["totalSettledMb", base.totalSettledMb, now.totalSettledMb, 20], ["cold.wallMs", base.cold?.wallMs, now.cold?.wallMs, 2000], ["cold.peakMb", base.cold?.peakMb, now.cold?.peakMb, 20],
   ];
   const lines: string[] = [];
   let ok = true;

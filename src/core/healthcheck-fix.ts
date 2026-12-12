@@ -72,7 +72,7 @@ export function planFixes(findings: DriftFinding[]): FixPlan {
       default:
         skipped.push({
           check: f.check,
-          reason: MANUAL_REASON[f.check] ?? "No automatic fix available — needs human review.",
+          reason: MANUAL_REASON[f.check] ?? (f.detail ? `not run by --fix (it would stop a process or delete data): ${f.detail}` : "No automatic fix available — needs human review."),
         });
     }
   }

@@ -667,6 +667,7 @@ program
   .option("--no-quantized", "Use full-precision model instead of quantized (slower, slightly higher quality)")
   .option("--int8", "Use the int8 MiniLM model: ~65 MB less memory, slightly different vectors (own index, re-embeds when switched). Also embedding.int8 in vault.schema.yml")
   .option("--no-watch", "Deprecated no-op: nothing watches the tree any more, the index is reconciled on demand")
+  .option("--shared", "Serve through the one shared daemon of this install (one process and model for every session) instead of a process of its own; SEMANTIC_MEMORY_SHARED=0 turns it off")
   .action(async (opts) => {
     if (opts.pooling && opts.pooling !== "cls" && opts.pooling !== "mean") {
       console.error(`Error: --pooling must be cls or mean, got: ${opts.pooling}`);
@@ -719,6 +720,23 @@ program
       process.exit(0);
     }
 
+    if (opts.shared && process.env.SEMANTIC_MEMORY_SHARED !== "0") {
+      // the stub is plain JS in bin/ (it also runs before the plugin's dependencies exist)
+      const { bridge } = await import(new URL("../../bin/shared-bridge.js", import.meta.url).href);
+      await bridge({
+        notes: notesPath,
+        readOnly: opts.readOnly,
+        model: opts.model,
+        workers: opts.workers,
+        batchSize: opts.batchSize,
+        quantized: opts.quantized,
+        int8: opts.int8,
+        pooling: opts.pooling,
+        queryPrompt: opts.queryPrompt,
+      });
+      return;
+    }
+
     // Default: start MCP server on stdio
     const { startServer } = await import("../mcp/server.js");
     await startServer(notesPath, {
@@ -734,6 +752,22 @@ program
       // env, not a flag: `eval --via mcp --server <older build>` must still launch
       telemetry: process.env.SEMANTIC_MEMORY_NO_TELEMETRY ? false : undefined,
     });
+  });
+
+// Internal: started by the per-session stub (bin/shared-bridge.js) when no daemon answers on the socket.
+program
+  .command("daemon", { hidden: true })
+  .requiredOption("--socket <path>", "Unix socket to listen on")
+  .action(async (opts) => {
+    const { startDaemon } = await import("../mcp/daemon.js");
+    const stop = async () => { await daemon.close().catch(() => {}); process.exit(0); };
+    const daemon = await startDaemon(resolve(opts.socket), { onIdle: stop }).catch((e) => {
+      process.stderr.write(`[daemon] not started: ${e?.message ?? e}\n`); // a live daemon already owns the socket
+      process.exit(0);
+    });
+    process.once("SIGTERM", stop);
+    process.once("SIGINT", stop);
+    process.stderr.write(`[daemon] ${process.pid} listening on ${opts.socket}\n`);
   });
 
 registerUpdateCommands(program, {
@@ -944,6 +978,8 @@ program
       if (banner) {
         console.log("");
         console.log(banner);
+        const { UPGRADE_CHECKS } = await import("../core/upgrade-checks.js");
+        for (const f of filterToDrift(result).filter((x) => x.detail && UPGRADE_CHECKS.has(x.check))) console.log(`\n${f.check}:\n  ${f.detail!.replace(/\n/g, "\n  ")}`);
       } else {
         console.log(`\n✓ no drift detected (${result.findings.length} checks ran in ${result.duration_ms}ms)`);
       }

@@ -3,7 +3,7 @@ title: Architecture Registry
 tier: reference
 domains: [architecture]
 status: active
-last_updated: '2026-12-10'
+last_updated: '2026-12-12'
 version: '1.0.0'
 generated: true
 purpose: Quick reference for architecture documentation
@@ -17,7 +17,7 @@ purpose: Quick reference for architecture documentation
 
 | Metric | Value |
 |--------|-------|
-| Documents | 8 |
+| Documents | 9 |
 | Category | development |
 | Load Priority | 7/10 |
 
@@ -29,22 +29,23 @@ purpose: Quick reference for architecture documentation
 - [Injection Points](injection-points.md)
 - [MCP server internals — composition, context, per-domain tool modules](mcp-internals.md)
 - [Schema and Provenance](schema-and-provenance.md)
+- [The shared server (daemon and stub)](shared-server.md)
 - [v1 stack overview — what v1.0 / v1.1 / v1.2 added](v1-stack-overview.md)
 - [What gets indexed where and why](what-gets-indexed.md)
 
 ## Recently Updated
 
+- [The shared server (daemon and stub)](shared-server.md) - 2026-12-11
 - [Injection Points](injection-points.md) - 2026-12-08
 - [Code graph - code nodes, grounding and entity cards](code-graph.md) - 2026-11-08
 - [Architecture — the Five Layers](architecture-layers.md) - 2026-10-25
 - [Indices and storage — every file semantic-memory writes](indices-and-storage.md) - 2026-10-25
-- [MCP server internals — composition, context, per-domain tool modules](mcp-internals.md) - 2026-10-24
 
 ## By Status
 
 | Status | Count |
 |--------|-------|
-| active | 8 |
+| active | 9 |
 | draft | 0 |
 | deprecated | 0 |
 | archived | 0 |
@@ -60,4 +61,4 @@ purpose: Quick reference for architecture documentation
 
 ---
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-12*

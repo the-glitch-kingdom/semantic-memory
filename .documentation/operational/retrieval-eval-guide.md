@@ -116,6 +116,10 @@ semantic-memory eval --notes <dir> --dir <eval dir> --no-oracle              # s
 - **Lesson from #96, numbers only.** After a docs pass, the non-blind set rose from 0.64 to 0.91 @1 while the blind set moved from 0.27 to 0.30 (one question).
 - **Floors.** `--baseline` and `--check` count blind coverage misses as misses, only for sets marked blind.
 
+## Token spend per tool (v1.36)
+
+`eval --baseline` and `--check` also record the reply size of every search tool as estimated tokens, `ceil(characters / 4)` (`src/core/eval-spend.ts`; an estimate, not a tokenizer: JSON with paths runs nearer 3 characters a token, so never compare it with a real token count and never change the divisor without re-measuring every baseline). The report's per-tool table lists p50, p95 and total per tool (`search_hybrid`, `search_semantic`, `search_text`, `search_graph`, `graph_statistics`). `--check` fails when a tool's p50 or p95 rose by more than `--token-tolerance` (default 0.1, also `compare-release.sh` via `TOKEN_TOLERANCE`); a fall never fails. Read it as: a rise means the answer got longer for the same question, which costs the agent context on every call. 1.36.0 measured no rise on any tool (k8s `search_hybrid` 1661 / 1993 p50 / p95). Old `baseline.json` files without the section still check the search counts.
+
 ## Graph arm, resources and entity probes (v1.35)
 
 `eval --baseline` and `--check` also measure the knowledge graph (#119). The eval parses the links itself to build a truth graph (archived, generated and results-excluded notes are left out and counted separately), then compares:
