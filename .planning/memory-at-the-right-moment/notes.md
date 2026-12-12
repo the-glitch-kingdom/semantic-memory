@@ -102,3 +102,8 @@
 - Only 72 / 1,711 failures (4.2%) have any relevant fact among the top-8 hits >= 0.40. Score alone cannot reach 95% with useful coverage; Phase 3 needs a different signal (exact/near-exact symptom match, subject gate).
 - Typical false positives: worktree-guard refusals ("too complex to verify") matched to worktree facts; timeouts; script-local KeyError/FileNotFound matched by repo vocabulary.
 - Set A: 957 failures / 4,507 unjudged pairs after the cap (213 already labelled in B). Judging a seeded 1/3 sample (332 failures, 1,529 pairs, 6 batches; size-capped fill, slight bias to small items) for recall; full set kept at `set-a-all.json`.
+
+### Set A results (recall sample, judged 2026-12-11)
+- 6 judges, 1,529 pairs (332 failures, seeded 1/3 sample), all files valid, every (case, path) present by key (batch 5 wrote one extra duplicate line). Labels in `judgments-a.jsonl`. Only 3 relevant: pairs "fact written in the same repo within 6 h after" are mostly unrelated now that sessions write many facts. Hand check of the highest word-overlap pairs: false labels correct (shared vocabulary, different failure).
+- Recall on the sample (answerable = any relevant fact from set A or set B labels): 17 / 332 failures (5.1%) have an answering fact; the 1.36.0 hook shows a right fact for 13 of them (76%) at 0.50. Small numbers, but the search already finds most answers that exist: **precision, not recall, is the #125 problem.**
+- Failure set complete for Phase 3: `judgments-b.jsonl` (threshold/precision), `judgments-a.jsonl` (recall), `split.json` (dev/held-out). Still to do in Phase 2: edit set, restart set, session-start baselines.

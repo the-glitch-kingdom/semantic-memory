@@ -39,7 +39,7 @@ Out of scope:
     - background tasks killed by the restart: dropped, because Claude Code already reports them on resume and compaction.
   - [x] Where to keep the per-project "last session" marker (`.claude/.semantic-memory/`), and how to stop concurrent sessions from fighting over it.
 - [ ] Phase 2: Measurement first (labelled sets local only, redacted, never sent to Jev; nothing from them goes in a public file)
-  - [ ] Failure set:
+  - [x] Failure set:
     - real failures from `failures.jsonl` and transcripts, each labelled with the fact that should show, or none;
     - zero-match greps excluded;
     - split 70/30 dev/held-out, with the held-out half never used for tuning.
@@ -49,7 +49,7 @@ Out of scope:
     - failure hook precision, recall and tokens per failure;
     - share of edits that would get a note;
     - the session-start injection's tokens and on-target rate.
-  - [ ] Agree the default bar for the failure hook (Key Question 1) before tuning.
+  - [x] Agree the default bar for the failure hook (Key Question 1) before tuning. (95%, user 2026-12-11)
 - [ ] Phase 3: #125 failure-hook precision
   - [ ] Skip what the grep steering already answers, and failures with no error text.
   - [ ] Query building (`failure-query.ts`): error lines, error class, program and subcommand; strip paths, pids, hex and timestamps. Measure each change on the dev split.
