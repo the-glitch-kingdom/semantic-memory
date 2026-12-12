@@ -1,0 +1,142 @@
+# Task Plan: memory at the right moment (#125, #126, #127) → 1.37.0
+
+## Goal
+Show recorded knowledge at the three moments the agent needs it without knowing to ask:
+- **after a failure:** #125, failure-hook precision high enough to turn it on by default;
+- **before an edit:** #126, the facts and docs that cite the file;
+- **at a restart or compaction:** #127, a where-things-stand card with what changed since the last session.
+
+Each is measured on labelled real sessions before any default changes, and judged by the usefulness KPIs (#124, plan
+`usefulness-history` in glitch-plugin-benchmark). Every change has an off switch, and nothing ever blocks a tool call.
+
+Out of scope:
+- the record nudge (#128, plan `fact-lifecycle`);
+- `rejected:` facts (#132, plan `fact-lifecycle`; it reuses this plan's pre-edit trigger);
+- new memory sources (#129–#131, plan `one-place-to-ask`).
+
+## Depends on
+- `usefulness-history` (#124) for the end-to-end numbers in Phase 7. If it isn't done by then, Phase 7 records the
+  replay numbers only and says so; the release is not blocked on it.
+
+## Phases
+- [ ] Phase 1: Plan and research (findings in notes.md)
+  - [ ] Failure hook as it is:
+    - `hooks/vault-context.js` failure path, `src/core/failure-query.ts`, `src/core/failure-eval.ts`;
+    - the 1.6 labelled set: where it lives, its size, and whether it can be reused (553 failures, ~4% fire rate, ~6/10 on target).
+  - [ ] Zero-match greps: list every `PostToolUseFailure` that 1.36.0's grep steering already answers (`doc-search-redirect.js`), so the failure hook skips them. 32 of 127 logged failures here were greps with no match.
+  - [ ] Path lookup for #126: what the index stores per doc (`codeRefs` in `src/core/types.ts`, the entity card behind `search_hybrid`). Can a hook map a path to the docs citing it without loading the model?
+    - Candidates: a path→docs sidecar written at index save; a socket call to the shared daemon; reading the index metadata directly.
+    - Hooks spawn the CLI `search` today (`vault-context.js:124`), which is too slow for the 100 ms target.
+  - [ ] SessionStart:
+    - the sources Claude Code sends (`startup`, `resume`, `clear`, `compact`);
+    - what `session-start.js` and `vault-context.js` inject on each today;
+    - what the card can replace (the generic "<repo> main" search).
+  - [ ] Card data sources and their cost:
+    - git (branch, last commit, log since a time);
+    - `.planning/` (active plan and phase, via `plan-status.sh` or by parsing `task_plan.md`);
+    - `gh` (open PRs on the branch, behind a timeout, optional);
+    - facts added (git log over the knowledge-base folder);
+    - background tasks killed by the restart. Is there a reliable local source? If not, drop the item and record why.
+  - [ ] Where to keep the per-project "last session" marker (`.claude/.semantic-memory/`), and how to stop concurrent sessions from fighting over it.
+- [ ] Phase 2: Measurement first (labelled sets local only, redacted, never sent to Jev; nothing from them goes in a public file)
+  - [ ] Failure set:
+    - real failures from `failures.jsonl` and transcripts, each labelled with the fact that should show, or none;
+    - zero-match greps excluded;
+    - split 70/30 dev/held-out, with the held-out half never used for tuning.
+  - [ ] Edit set: real Edit/Write calls from transcripts, each labelled with the facts or docs that should show, or none. Record the share of edits on cited files.
+  - [ ] Restart set: compaction and resume points from transcripts, each with what the agent re-asked or re-discovered in the next turns (the "lost state").
+  - [ ] Baselines on 1.36.0:
+    - failure hook precision, recall and tokens per failure;
+    - share of edits that would get a note;
+    - the session-start injection's tokens and on-target rate.
+  - [ ] Agree the default bar for the failure hook (Key Question 1) before tuning.
+- [ ] Phase 3: #125 failure-hook precision
+  - [ ] Skip what the grep steering already answers, and failures with no error text.
+  - [ ] Query building (`failure-query.ts`): error lines, error class, program and subcommand; strip paths, pids, hex and timestamps. Measure each change on the dev split.
+  - [ ] Subject gate: the fact's subject (tool, command or library named in its title or tags) must match the failed command's program. A fact about ugrep must not show for an npm failure.
+  - [ ] Pick the threshold on dev (`failure-eval.ts`), then report precision and recall on held-out once.
+  - [ ] Change the default to on only if held-out precision meets the bar, and record the decision with numbers either way. `SEMANTIC_MEMORY_FAILURE_HOOK=0` turns it off (and `=1` keeps working).
+  - [ ] Tokens per failure, and latency p50/p95 of the hook.
+- [ ] Phase 4: #126 facts before an edit
+  - [ ] Build the fast path lookup chosen in Phase 1. No model load, no network. Target p95 < 100 ms on a ~1k-doc corpus.
+  - [ ] `PreToolUse` hook on `Edit|Write|MultiEdit` (`hooks/hooks.json`). It only adds context and never denies.
+  - [ ] Show gotcha facts (with `## Instead`) first, then docs that cite the path. Cap at 3 lines, each with a path and a one-line excerpt.
+  - [ ] Show once per file per session, using a small state file keyed by session id.
+  - [ ] Skip:
+    - files nothing cites;
+    - generated files (INDEX.md, REGISTRY.md, lockfiles, `dist/`);
+    - a doc the agent already read this session (usage-capture data);
+    - files under the notes folder itself.
+  - [ ] Off switch: `SEMANTIC_MEMORY_EDIT_HOOK=0`.
+  - [ ] Measure on the edit set: on-target rate of shown notes, share of edits that get a note, tokens per edit, latency.
+- [ ] Phase 5: #127 where-things-stand card
+  - [ ] Card on SessionStart for `startup`, `resume` and `compact`, with a fixed shape:
+    - the date;
+    - the branch and its last commit;
+    - open PRs on the branch (`gh`, 2 s timeout, skipped silently);
+    - the active plan and phase;
+    - killed background tasks, if Phase 1 found a source;
+    - since the last session: docs changed, facts added, PRs merged.
+  - [ ] Keep it ≤ 300 tokens and < 1 s; a missing tool is skipped silently.
+  - [ ] Write the last-session marker at SessionEnd, plus a SessionStart fallback, with atomic writes. Concurrent sessions each read the marker before writing theirs.
+  - [ ] Decide from the restart set whether the card replaces or joins the generic session-start search; record the decision.
+  - [ ] Off switch: `SEMANTIC_MEMORY_SESSION_CARD=0`.
+- [ ] Phase 6: Hook budget across the three
+  - [ ] Total tokens added per session by all hooks, before and after, on replayed sessions. No new hook may push the per-session total up by more than it saves (Key Question 3).
+  - [ ] `--check` style regression numbers recorded where the eval can hold them, and the token KPI unchanged for the MCP tools.
+- [ ] Phase 7: End-to-end measurement (#124 harness)
+  - [ ] If `usefulness-history` is done: run its ablation on 1.37.0 against 1.36.0 (budget: Key Question 2) and the transcript miner after a week of use. Record the repeated-failure rate and the restart re-ask rate.
+  - [ ] Otherwise: record the replay numbers and note the gap in the release.
+- [ ] Phase 8: Release prep
+  - [ ] Version 1.37.0 in all five fields (`package.json`, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, `AGENTS.md`), then `npm install --package-lock-only --ignore-scripts`.
+  - [ ] CHANGELOG: what changed, the measured numbers (precision, recall, tokens, latency), the defaults and their off switches.
+- [ ] Phase 9: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+- [ ] Phase 10: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
+  - [ ] Unit tests:
+    - failure query building and the subject gate (a ugrep fact on an npm failure must not show);
+    - zero-match grep skip;
+    - path lookup (cited, uncited, generated and renamed files);
+    - once-per-file state;
+    - card rendering with each source missing;
+    - the marker under two concurrent sessions.
+  - [ ] Hook e2e through `hooks.json` with real stdin payloads: PostToolUseFailure, PreToolUse Edit/Write/MultiEdit, SessionStart startup/resume/compact. Each off switch silences its hook.
+  - [ ] Failure paths: no index, a corrupt sidecar, `gh` missing or hanging, git not a repo, a read-only folder. Each hook exits 0 quietly and never blocks.
+  - [ ] Latency: pre-edit p95 < 100 ms on a ~1k-doc corpus, card < 1 s, failure hook p95 recorded.
+  - [ ] Regression: re-run the held-out failure set; precision meets the bar or the default stays off.
+  - [ ] Each new test watched failing once (break the code, see red, restore).
+  - [ ] `npm run test:full` (hooks changed) and `BAND=1 bash scripts/gate-release.sh 1.36.0`: ranking and tokens per tool unchanged.
+  - [ ] Real Claude Code session: a failure with a known fact, an edit of a cited file and a `/compact`, each showing the expected context once.
+- [ ] Phase 11: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+  - [ ] `.documentation/architecture/injection-points.md`: the pre-edit hook, the session card, the failure hook default.
+  - [ ] `.documentation/reference/configuration-reference.md`: `SEMANTIC_MEMORY_EDIT_HOOK`, `SEMANTIC_MEMORY_SESSION_CARD`, the failure hook default.
+  - [ ] `.documentation/operational/modes-guide.md` and `skills/vault-first/SKILL.md`: what shows when, and how the agent should treat it.
+  - [ ] `skills/outage-silence/SKILL.md`: which of the three stay quiet during an incident.
+  - [ ] `.documentation/troubleshooting/troubleshooting.md`: "a note shows on every edit", "the card is wrong or slow", how to turn each off.
+  - [ ] `.documentation/changelog/v1-37-0-right-moment.md` (new) and the request ledger rows for #125–#127 with measured effects.
+  - [ ] README hook table, `.claude/CLAUDE.md` vault-first section, AGENTS.md regenerated if contract text changed.
+  - [ ] KB facts for any gotcha found (tagged `gotcha`, with `## Instead` and `verify_command`).
+
+## Key Questions
+1. The failure hook's default bar. Suggested: held-out precision ≥ 0.9 with recall reported; otherwise it stays opt-in.
+2. The benchmark budget for Phase 7 (list price), if `usefulness-history` is done by then.
+3. The per-session hook token budget: may the three hooks add tokens if the replay shows fewer re-asks and fewer failed retries?
+4. The killed-background-tasks item: keep it only if Phase 1 finds a reliable local source?
+
+## Decisions Made
+- Measure first, default second: the same rule as 1.36.0's injection filter (a default changes only on held-out numbers).
+- Hooks never block a tool call; each has an off switch.
+
+## Errors Encountered
+- (none yet)
+
+## Status
+**Planned 2026-12-11, not started.** Branch `feat/memory-at-the-right-moment` (local, not pushed).
+
+---
+
+## Notes
+- Test tiers: targeted tests while iterating, `npm test` before each phase commit, `npm run test:full` and the gate only in Phase 10 and before publish.
+- Labelled sets and transcripts stay local and redacted; never send repo content or prompt text to Jev.
+
+## On Completion
+This plan is complete when every checkbox above is checked. Then `/plan-status`, `/archive-plan memory-at-the-right-moment`.
