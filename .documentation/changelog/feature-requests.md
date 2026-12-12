@@ -40,16 +40,16 @@ A history of what we build and whether it helped. One row per request item. Add 
 | Settled RSS and start-up peak | shipped 1.35.0 (settled), 1.36.0 (peak) | n/a | 1.35.0: settled 1,145 MB against 1,600 MB; 1.36.0: start-up peak over settled 1.17 against 1.32 (code-graph `git log` streamed) |
 | Plugin dependency size (CUDA, every platform) | shipped 1.35.0; offline tarball 1.36.0 | n/a | plugin dependencies 939 MB to 436 MB; offline tarball 637 MB (all cached models) to 247 MB |
 | Lazy model load, lighter `hnsw-meta.json` | shipped 1.35.0, 1.36.0 | n/a | `hnsw-meta.json` 2.2 MB against 19.8 MB; cold reindex peak 1.94 GB against 2.44 GB |
-| Fix 4: one shared server, per-project indexes | shipped 1.36.0 | pending | RSS for 1 / 2 / 3 sessions 700 / 816 / 922 MB against 877 / 1,718 / 2,643 MB (k8s, 25k chunks); ranking identical (0 of 186 top-3 changes, federation 0 of 41); tokens identical on every tool |
-| Fix 4 acceptance: per-project index, cd-proof, opt-in source "not opened", kill and heal, version change | shipped 1.36.0 | pending | `test/e2e/shared-acceptance.test.ts`, all pass; real Claude Code 2.1.346 four runs pass |
+| Fix 4: one shared server, per-project indexes | shipped 1.36.0 | #122 | RSS for 1 / 2 / 3 sessions 700 / 816 / 922 MB against 877 / 1,718 / 2,643 MB (k8s, 25k chunks); ranking identical (0 of 186 top-3 changes, federation 0 of 41); tokens identical on every tool |
+| Fix 4 acceptance: per-project index, cd-proof, opt-in source "not opened", kill and heal, version change | shipped 1.36.0 | #122 | `test/e2e/shared-acceptance.test.ts`, all pass; real Claude Code 2.1.346 four runs pass |
 
 ## #119 eval: graph, resources and tokens (asked by TheGlitchKing; the token KPI by the user, 2026-12-11)
 
 | Item | Status | PR | Measured effect |
 |---|---|---|---|
 | Measure the knowledge graph in `--baseline`/`--check` | shipped 1.35.0 | n/a | per-note links, `graph_path`, `graph_statistics` in the report |
-| Resource use in `--baseline`/`--check` | shipped 1.35.0; process tree and daemon 1.36.0 | pending | gated at +20% plus an absolute floor |
-| Tokens per tool as a KPI | shipped 1.36.0 | pending | none rose on any tool against 1.35.0 (k8s, `.documentation`, federation) |
+| Resource use in `--baseline`/`--check` | shipped 1.35.0; process tree and daemon 1.36.0 | #122 | gated at +20% plus an absolute floor |
+| Tokens per tool as a KPI | shipped 1.36.0 | #122 | none rose on any tool against 1.35.0 (k8s, `.documentation`, federation) |
 
 ## #121 agent feedback from a docs-heavy repo (asked by TheGlitchKing, answering "what would make you use semantic-memory more?")
 
@@ -57,8 +57,8 @@ A history of what we build and whether it helped. One row per request item. Add 
 |---|---|---|---|
 | 1 Search on failure | deferred (later release); the opt-in failure hook has existed since 1.6 | n/a | precision about 6 in 10, so opt-in |
 | 2 Facts before an edit (`PreToolUse` Edit/Write) | deferred (later release) | n/a | none |
-| 3 Let grep run, add matches (steering) | shipped 1.36.0 | pending | a grep is never denied; steered call p50 921 ms, p95 1,196 ms; nothing added on exact patterns (about 27 ms); added tokens per steered grep bounded by 3 one-line hits |
-| 4 Filter the per-prompt injection | shipped 1.36.0: classifier opt-in, "Not in the docs" filter on | pending | held-out (33 useful, 191 non-lookups): classifier loses 15% of lookups, cuts 86% of non-lookups, 10,099 against 33,052 tokens per 100 prompts; the bar (at most 1 in 50 lost) was missed, so the default is unchanged |
+| 3 Let grep run, add matches (steering) | shipped 1.36.0 | #122 | a grep is never denied; steered call p50 921 ms, p95 1,196 ms; nothing added on exact patterns (about 27 ms); added tokens per steered grep bounded by 3 one-line hits |
+| 4 Filter the per-prompt injection | shipped 1.36.0: classifier opt-in, "Not in the docs" filter on | #122 | held-out (33 useful, 191 non-lookups): classifier loses 15% of lookups, cuts 86% of non-lookups, 10,099 against 33,052 tokens per 100 prompts; the bar (at most 1 in 50 lost) was missed, so the default is unchanged |
 | 5 Where-things-stand card at SessionStart | deferred (later release) | n/a | none |
 | 6 Nudge to record what was learned | deferred (later release) | n/a | none |
 | Comment 1 | deferred (later release) | n/a | none |
