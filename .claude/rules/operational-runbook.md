@@ -26,6 +26,8 @@ _When you encounter a non-obvious problem and its solution, add it here so futur
 
 - **Model-cache `.tmp` files** (v1.35+): dead `model.onnx.<pid>.<ts>.tmp` partial downloads are swept before every model download, so the manual `rm` is no longer needed; `semantic-memory models [--delete]` lists or removes cached models other than the configured one. The offline tarball stays about 0.55 GB (its onnxruntime is pruned to linux x64 by `bin/prune-ort.js`).
 
+- **Shared daemon** (v1.36.0+): one `semantic-memory daemon` per install and version serves every session. Socket, log and lock: `$SEMANTIC_MEMORY_RUN_DIR`, else `$XDG_RUNTIME_DIR/semantic-memory`, else `~/.semantic-sidekick/run` (`d-<hash>.sock`, `.sock.log`, `.sock.lock`). Find it: `pgrep -af "semantic-memory.* daemon"`; stop it with `kill <pid>` (sessions restart it); off: `SEMANTIC_MEMORY_SHARED=0`. Tests and scripts that start servers must set `SEMANTIC_MEMORY_RUN_DIR` to a scratch folder so they never touch your real daemon. See `.documentation/troubleshooting/troubleshooting.md` and `.documentation/deployment/upgrading-to-1-36.md`.
+
 - **Plugin MCP server shows no tools** (v1.34+): `plugin:semantic-memory:vault` installs its npm dependencies on the first start after an install or a dependency change (Claude Code installs none), into `~/.claude/plugins/data/semantic-memory-*/` (`install.status` = npm exit code, `install.log`); reconnect in `/mcp` once done. In a project whose `.mcp.json` has its own `semantic-*` server the plugin servers stand down on purpose (`normalize-config --to-plugin` moves it). Test the plugin server for real with `npm pack`, untar, `claude -p --plugin-dir <untarred package>` (data dir `~/.claude/plugins/data/semantic-memory-inline`).
 
 ## Test Tiers (when to run what)
@@ -81,7 +83,7 @@ Full procedure: `.documentation/deployment/release-process.md`.
 
 ### Offline / air-gapped tarball
 
-Self-contained `.tgz` for installs on RHEL 9 / RHEL 10 / Ubuntu 24.04 (x86_64) with
+Upgrading from 1.35.0: `.documentation/deployment/upgrading-to-1-36.md`. Self-contained `.tgz` for installs on RHEL 9 / RHEL 10 / Ubuntu 24.04 (x86_64) with
 no npm, no Hugging Face, and no GitHub access. The tarball bundles the plugin, vendored
 `node_modules`, the embedding model + tokenizer cache, and a self-bundled installer.
 
@@ -100,7 +102,7 @@ Build flags:
 
 The build refuses by default if the working tree is dirty — the manifest's gitSha must mean something.
 
-**Expected size: ~0.55 GB** (1.6.1: 557 MB, model cache 87 MB). Several GB means junk in
+**Expected size: ~0.25 GB** (1.36.0: 247 MB: only the default model's two files, no CUDA library; 1.6.1: 557 MB). Several GB means junk in
 `~/.semantic-sidekick/models/`: `model.onnx.<pid>.<ts>.tmp` files from downloads killed mid-way
 (1.6.0 and earlier re-downloaded the model on every server start). 1.6.1's build skips `*.tmp`;
 reclaim the space with `rm ~/.semantic-sidekick/models/*/model.onnx.*.tmp`.

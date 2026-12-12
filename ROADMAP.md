@@ -165,6 +165,9 @@ Don't pre-build adapters for the other 4 corpora; let real demand surface them.
 
 ## 🤔 Considering (no committed slot yet)
 
+- **Windows shared server** — 1.36.0's daemon uses a Unix socket and `ps`-based healthcheck rows; Windows is not covered. A named-pipe transport is the likely route.
+- **Writable-writer test across versions** — a 1.35.0 and a 1.36.0 *writer* on one folder was not tried (readers were).
+
 Stuff with merit but no version commitment.
 
 - **Confidence-multiplier composition** — `confidence: low|medium|high` already in the schema; v1.3 wires it as a multiplicative boost, but per-vault tuning could be useful

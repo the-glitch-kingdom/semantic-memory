@@ -91,9 +91,10 @@ Check: `claude plugin list` shows the new version, and the installed `hooks/hook
 
 ## 6. Offline tarball (when a target needs one)
 
-`./scripts/build-offline-tarball.sh` on the release commit. Expect about 0.55 GB; a much bigger tarball means junk in the model cache (see [troubleshooting](../troubleshooting/troubleshooting.md)). Install and operate it per the offline section of `.claude/rules/operational-runbook.md`. Check `install-offline.sh --verify` exits 0.
+`./scripts/build-offline-tarball.sh` on the release commit. Expect about 0.25 GB (1.36.0: 247 MB, only the default model's two files, no CUDA library); a much bigger tarball means junk in the model cache (see [troubleshooting](../troubleshooting/troubleshooting.md)). Install and operate it per the offline section of `.claude/rules/operational-runbook.md`. Check `install-offline.sh --verify` exits 0.
 
 ## See also
 
 - [CHANGELOG.md](../../CHANGELOG.md)
+- [upgrading-to-1-36.md](upgrading-to-1-36.md): the per-install-path upgrade, rollback and clean-up guide for 1.36.0 (write one like it for a release that changes the process model)
 - [installation-guide.md](../quickstart/installation-guide.md)

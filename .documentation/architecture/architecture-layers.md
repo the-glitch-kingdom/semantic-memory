@@ -134,7 +134,7 @@ Each layer has a single responsibility. Lower layers have no knowledge of upper 
 
 **Contract:**
 - **Every session boots with vault context.** SessionStart preload fires unconditionally (fails open if vault missing).
-- **Every prompt (in applicable modes) gets a search injection** unless fingerprinted-duplicate.
+- **Every prompt (in applicable modes) gets a search injection** unless fingerprinted-duplicate (v1.36: or, with `SEMANTIC_MEMORY_INJECT_FILTER=1`, not a project lookup). A grep of an indexed folder is steered with extra hits after the call, never denied (v1.36, injection-points 3d). Sessions share one daemon ([shared-server.md](./shared-server.md)).
 - **Every session close emits a transition-capture prompt when warranted.**
 
 **Gotcha:** the hooks fail open — any error becomes an empty-context emit. If you see "no injection" behavior, check `SIDEKICK_DEBUG=1` output before assuming it's broken.

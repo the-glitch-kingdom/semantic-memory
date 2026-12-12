@@ -3,7 +3,7 @@ title: Documentation Index
 tier: reference
 domains: [root]
 status: active
-last_updated: '2026-12-10'
+last_updated: '2026-12-12'
 version: '1.0.0'
 generated: true
 purpose: Navigation hub for all documentation
@@ -19,7 +19,7 @@ purpose: Navigation hub for all documentation
 |--------|-----------|-------------|
 | [Agents](#agents) | 0 | Expert agent documentation, specialty matrix |
 | [API](#api) | 0 | API endpoints, routes, specifications, contracts |
-| [Architecture](#architecture) | 8 | System design, AI coach, project registry, patterns |
+| [Architecture](#architecture) | 9 | System design, AI coach, project registry, patterns |
 | [Backups](#backups) | 0 | Backup/restore guides, disaster recovery |
 | [Database](#database) | 0 | Schema, migrations, RLS, queries, procedures |
 | [DevOps](#devops) | 0 | Deployment, CI/CD, Docker, environments, infrastructure |
@@ -32,11 +32,11 @@ purpose: Navigation hub for all documentation
 | [Testing](#testing) | 1 | Test strategies, fixtures, patterns, integration/e2e |
 | [Troubleshooting](#troubleshooting) | 1 | Debug guides, common issues, solutions |
 | [Workflows](#workflows) | 0 | Process documentation, multi-step operations |
-| [Changelog](#changelog) | 52 | Release notes per version and phase |
+| [Changelog](#changelog) | 54 | Release notes per version and phase |
 | [Operational](#operational) | 20 | Day-to-day operating guides for the plugin |
 | [Reference](#reference) | 7 | Tool, CLI, configuration and frontmatter reference |
 | [Legacy](#legacy) | 5 | Pre-rebrand substrate docs, kept for history |
-| [Deployment](#deployment) | 1 | Publishing and offline packaging |
+| [Deployment](#deployment) | 2 | Publishing and offline packaging |
 
 ---
 
@@ -74,6 +74,7 @@ purpose: Navigation hub for all documentation
 | [Injection Points](architecture/injection-points.md) | reference | active | 2026-12-08 | Every place semantic-sidekick touches Claude's context — symptom→check table |
 | [MCP server internals — composition, context, per-domain tool modules](architecture/mcp-internals.md) | reference | active | 2026-10-24 | How the MCP server is structured internally — composition root, shared context, per-domain tool modules. Read this if you're adding a new MCP tool or debugging tool registration. |
 | [Schema and Provenance](architecture/schema-and-provenance.md) | reference | active | 2026-04-23 | vault.schema.yml, 4 types, lint rules, provenance frontmatter |
+| [The shared server (daemon and stub)](architecture/shared-server.md) | reference | active | 2026-12-11 | How one semantic-memory daemon serves every session and project of an install in 1.36.0, the process model, socket and permissions, project binding, idle unload, version handling, the GC rule, and what is and is not shared. |
 | [v1 stack overview — what v1.0 / v1.1 / v1.2 added](architecture/v1-stack-overview.md) | reference | active | 2026-10-24 | Single doc covering everything v1.0 / v1.1 / v1.2 added on top of the v0.x five-layer substrate. Read this BEFORE the per-version changelog entries; it's the architectural narrative, they're the bullet lists. |
 | [What gets indexed where and why](architecture/what-gets-indexed.md) | reference | active | 2026-05-09 | Content-perspective view of the index pipeline. For each kind of content semantic-memory sees, what it does with it and which tools query the result. Read this if you wonder "is this file indexed?" or "why isn't my note showing up in search?" |
 
@@ -216,6 +217,7 @@ purpose: Navigation hub for all documentation
 
 | Document | Tier | Status | Updated | Purpose |
 |----------|------|--------|----------|---------|
+| [Feature request ledger](changelog/feature-requests.md) | reference | active | 2026-12-11 | One row per request item (not per issue) with who asked, its status, the PR and the measured effect on ranking, tokens per tool, RSS and hook precision or recall, so we can see whether a feature made the agent more useful. |
 | [Phase 1 — Activation Layer](changelog/phase-1-activation.md) | reference | active | 2026-04-23 | What the Phase 1 activation layer shipped: hooks, vault-first skill, CLAUDE.md rule |
 | [Phase 2 — Structure + Capture](changelog/phase-2-structure.md) | reference | active | 2026-04-23 | Schema, apply_patch, synthesize_note, lint, Stop capture, parsed-doc cache |
 | [Phase 3 — Ingest + Maintenance](changelog/phase-3-ingest.md) | reference | active | 2026-04-23 | ingest_source, structured log.md, hierarchical index auto-regen, broken-link lint |
@@ -256,6 +258,7 @@ purpose: Navigation hub for all documentation
 | [v1.33.0 - docs-tree hygiene](changelog/v1-33-0-docs-tree-hygiene.md) | reference | active | 2026-12-04 | What v1.33.0 changed for a git docs tree (self-ignoring index folder, docs_server_writes healthcheck, not-searchable reporting) for issues |
 | [v1.33.0 - ranking limit and diversity](changelog/v1-33-0-ranking-limit-and-diversity.md) | reference | active | 2026-12-04 | What the ranking-limit-and-diversity plan changed for issues |
 | [v1.33.0 - vault and docs federation](changelog/v1-33-0-vault-docs-federation.md) | reference | active | 2026-12-08 | What the vault-docs-federation plan changed for issue |
+| [v1.36.0 - shared server, grep steering, injection filter](changelog/v1-36-0-shared-server.md) | reference | active | 2026-12-11 | What the shared-server plan changed for issues |
 | [v1.4.0 — resident-expert bridge (lexicon, symptom capture, query expansion)](changelog/v1-4-0-resident-bridge.md) | reference | active | 2026-07-10 | What v1.4.0 added — a golden eval harness, archive path-class down-weighting, injection hygiene for the vault-context block, a learned human-to-artifact lexicon with propose-and-confirm capture, verbatim symptom capture, two-tier query expansion, and a token-frugal tool surface. Tool count 41→42 (manage_lexicon). |
 | [v1.5.0 — the expert-character layer (dossiers, usage-feedback ranking, session paging, speaker profile)](changelog/v1-5-0-expert-character.md) | reference | active | 2026-07-11 | What v1.5.0 added — entity dossiers with two-hop retrieval and lexicon-alias fold-in, usage-feedback ranking that consumes the v1.3.1 selection log plus a decoys lint, Stop/SessionStart session paging (digest-as-proposal), and a speaker profile learned via correction cues. Tool count 42→44 (manage_dossier, manage_profile). |
 | [v1.5.2 — docs index freshness (issue](changelog/v1-5-2-docs-index-freshness.md) | reference | active | 2026-10-24 | What v1.5.2 fixed: stale cached index rebuilt at startup, watcher working under chokidar 5, one bad doc no longer failing the whole index, hooks searching every semantic-* notes path, capture-pending kept per session, and the dependency audit. |
@@ -345,11 +348,12 @@ purpose: Navigation hub for all documentation
 | Document | Tier | Status | Updated | Purpose |
 |----------|------|--------|----------|---------|
 | [Release Process](deployment/release-process.md) | guide | active | 2026-10-24 | How a semantic-memory release goes out — version fields, PR, npm publish, the plugin marketplace, the offline tarball, and the checks after each |
+| [Upgrading to 1.36.0](deployment/upgrading-to-1-36.md) | guide | active | 2026-12-11 | Step-by-step upgrade from 1.35.0 to 1.36.0 for each install path (plugin, project .mcp.json, offline tarball, CLI), what to clean up, how to check the shared daemon, how to turn it off and how to roll back. |
 
 ---
 
 ## Maintenance
 
-- **Last generated:** 2026-12-10
+- **Last generated:** 2026-12-12
 - **Run maintenance:** `npx hit-em-with-the-docs maintain`
 - **Regenerate index:** `npx hit-em-with-the-docs index`

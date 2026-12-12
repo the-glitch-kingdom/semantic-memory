@@ -3,7 +3,7 @@ title: Changelog Registry
 tier: reference
 domains: [changelog]
 status: active
-last_updated: '2026-12-10'
+last_updated: '2026-12-12'
 version: '1.0.0'
 generated: true
 purpose: Quick reference for changelog documentation
@@ -17,12 +17,13 @@ purpose: Quick reference for changelog documentation
 
 | Metric | Value |
 |--------|-------|
-| Documents | 52 |
+| Documents | 54 |
 | Category | development |
 | Load Priority | 5/10 |
 
 ## Active Documents
 
+- [Feature request ledger](feature-requests.md)
 - [Phase 1 — Activation Layer](phase-1-activation.md)
 - [Phase 2 — Structure + Capture](phase-2-structure.md)
 - [Phase 3 — Ingest + Maintenance](phase-3-ingest.md)
@@ -32,21 +33,20 @@ purpose: Quick reference for changelog documentation
 - [v1.10.0 — retrieval-ready fields](v1-10-0-retrieval-fields.md)
 - [v1.11.0 — graph boost removed, decay age fallback, stale marker](v1-11-0-boost-decay-fallback.md)
 - [v1.12.0 — code stays in the indexed text, pooling and query prompt from the model config, git decay by body change](v1-12-0-index-text-pooling-body-dates.md)
-- [v1.13.0 - built-in retrieval eval](v1-13-0-builtin-eval.md)
 
 ## Recently Updated
 
+- [Feature request ledger](feature-requests.md) - 2026-12-11
+- [v1.36.0 - shared server, grep steering, injection filter](v1-36-0-shared-server.md) - 2026-12-11
 - [v1.33.0 - vault and docs federation](v1-33-0-vault-docs-federation.md) - 2026-12-08
 - [v1.33.0 - docs-tree hygiene](v1-33-0-docs-tree-hygiene.md) - 2026-12-04
 - [v1.33.0 - ranking limit and diversity](v1-33-0-ranking-limit-and-diversity.md) - 2026-12-04
-- [v1.30.1 - small fixes](v1-30-1-small-fixes.md) - 2026-11-14
-- [v1.31.0 - operating targets](v1-31-0-operating-targets.md) - 2026-11-14
 
 ## By Status
 
 | Status | Count |
 |--------|-------|
-| active | 52 |
+| active | 54 |
 | draft | 0 |
 | deprecated | 0 |
 | archived | 0 |
@@ -62,4 +62,4 @@ purpose: Quick reference for changelog documentation
 
 ---
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-12*

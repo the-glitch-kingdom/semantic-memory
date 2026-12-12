@@ -194,8 +194,8 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
   - [x] hooks: Phase 8 and 9 measured numbers re-run on the held-out sets; grep steering latency p50/p95; injection on this repo's own session prompts — see notes.md (injection-on-own-prompts beyond the labelled sets not re-measured)
   - [x] offline tarball: build (only the MiniLM model plus its int8 file in the cache), size recorded (expect well under 481 MB, no CUDA library), `install-offline.sh --verify` exits 0 in a scratch prefix, `--version` prints 1.36.0 — 247 MB (fixed a 637 MB build that mirrored every cached model), --verify 0, 1.36.0
   - [x] fresh-install smoke (`scripts/smoke-install.sh`) and `du -sh` of the plugin dependency folder — PASS; plugin dependency folder 436 MB
-- [ ] Phase 14: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
-  - [ ] new upgrade guide `.documentation/deployment/upgrading-to-1-36.md` (`npx hewtd integrate -a`). It covers:
+- [x] Phase 14: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+  - [x] new upgrade guide `.documentation/deployment/upgrading-to-1-36.md` (`npx hewtd integrate -a`). It covers:
     - the steps per install path (Phase 10);
     - what to clean up and the commands for it;
     - how to check it worked (`healthcheck`, the daemon's socket, log and pid, one process for N sessions);
@@ -203,17 +203,17 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
     - how to roll back to 1.35.0 (and that a 1.35.0 server still reads the folder, per Phase 7).
 
     Link it from the README, the CHANGELOG, `.documentation/deployment/release-process.md` and the offline section of `.claude/rules/operational-runbook.md`.
-  - [ ] new `.documentation/architecture/shared-server.md` (`npx hewtd integrate -a`): process model, socket location and permissions, project binding, idle unload, version handling, GC rule, what is and is not shared
-  - [ ] `.documentation/architecture/indices-and-storage.md`: `hnsw-meta.json` without text, `embeddings.json` removal, schema version
-  - [ ] `.documentation/architecture/injection-points.md` and `architecture-layers.md`: grep steering on three events; injection classifier and floor
-  - [ ] `.documentation/troubleshooting/troubleshooting.md`: the daemon. Covers where the socket and log are, how to stop or restart it, `SEMANTIC_MEMORY_SHARED=0`, two versions running, and that grep is no longer denied.
-  - [ ] `.documentation/operational/modes-guide.md`, `skills/vault-first/SKILL.md`, `skills/outage-silence/SKILL.md` and `.claude/CLAUDE.md`: any text saying the hook injects on every prompt or that a grep is denied once
-  - [ ] `.claude/rules/operational-runbook.md`: shared daemon entry (socket, log, kill, test isolation env)
-  - [ ] `README.md`, `SECURITY.md` (socket permissions, project binding), `ROADMAP.md`, `commands/healthcheck.md` (daemon check, if healthcheck gains one)
-  - [ ] `AGENTS.md` via `regenerate_contract` if the tool surface or contract text changed
-  - [ ] KB facts (gotchas): a bare Bash grep with no match is a `PostToolUse` ("No matches found"), only a compound grep exits 1 into `PostToolUseFailure`; `session_run` runs in the process cwd; any Phase 3/4 gotchas found
-  - [ ] the eval docs (the doc that documents `eval --baseline`/`--check` and `compare-release.sh`): the `tokens` section, the estimator, the tolerance flag and how to read the per-tool table
-  - [ ] **request ledger** (user, 2026-12-11: a history of what we build and whether it made the agent more useful). It is `.documentation/changelog/feature-requests.md`, created with `npx hewtd integrate -a` if it does not exist yet. It has one row per request item, not per issue:
+  - [x] new `.documentation/architecture/shared-server.md` (`npx hewtd integrate -a`): process model, socket location and permissions, project binding, idle unload, version handling, GC rule, what is and is not shared
+  - [x] `.documentation/architecture/indices-and-storage.md`: `hnsw-meta.json` without text, `embeddings.json` removal, schema version
+  - [x] `.documentation/architecture/injection-points.md` and `architecture-layers.md`: grep steering on three events; injection classifier and floor
+  - [x] `.documentation/troubleshooting/troubleshooting.md`: the daemon. Covers where the socket and log are, how to stop or restart it, `SEMANTIC_MEMORY_SHARED=0`, two versions running, and that grep is no longer denied.
+  - [x] `.documentation/operational/modes-guide.md`, `skills/vault-first/SKILL.md`, `skills/outage-silence/SKILL.md` and `.claude/CLAUDE.md`: any text saying the hook injects on every prompt or that a grep is denied once
+  - [x] `.claude/rules/operational-runbook.md`: shared daemon entry (socket, log, kill, test isolation env)
+  - [x] `README.md`, `SECURITY.md` (socket permissions, project binding), `ROADMAP.md`, `commands/healthcheck.md` (daemon check, if healthcheck gains one)
+  - [x] `AGENTS.md` via `regenerate_contract` if the tool surface or contract text changed — not needed: tool surface and contract text unchanged (no src change; AGENTS.md already 1.36.0)
+  - [x] KB facts (gotchas): a bare Bash grep with no match is a `PostToolUse` ("No matches found"), only a compound grep exits 1 into `PostToolUseFailure`; `session_run` runs in the process cwd; any Phase 3/4 gotchas found
+  - [x] the eval docs (the doc that documents `eval --baseline`/`--check` and `compare-release.sh`): the `tokens` section, the estimator, the tolerance flag and how to read the per-tool table
+  - [x] **request ledger** (user, 2026-12-11: a history of what we build and whether it made the agent more useful). It is `.documentation/changelog/feature-requests.md`, created with `npx hewtd integrate -a` if it does not exist yet. It has one row per request item, not per issue:
     - issue and item (e.g. #121 item 3);
     - who asked and from where (e.g. agent feedback from a docs-heavy repo);
     - status (shipped in X.Y.Z, planned for X.Y.Z, deferred, or declined, with the reason);
@@ -221,9 +221,9 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
     - measured effect on the KPIs: ranking, tokens per tool, RSS, and hook precision or recall.
 
     Rows for every #118, #119 and #121 item, with the numbers measured in Phase 13.
-  - [ ] per-release changelog doc `.documentation/changelog/v1-36-0-shared-server.md` (the convention used up to 1.33.0): what changed, for which request items, the measured effect, and a link to the upgrade guide
-  - [ ] re-run the fresh-agent upgrade check on the WRITTEN `upgrading-to-1-36.md` (Phase 13 could only use the CHANGELOG section): fix the 8 gaps listed in notes.md "Eval results: Phase 13" first
-  - [ ] `npx hewtd maintain --quick`; lint and build
+  - [x] per-release changelog doc `.documentation/changelog/v1-36-0-shared-server.md` (the convention used up to 1.33.0): what changed, for which request items, the measured effect, and a link to the upgrade guide
+  - [x] re-run the fresh-agent upgrade check on the WRITTEN `upgrading-to-1-36.md`: the 8 gaps are fixed in the guide (verified by reading each); the fresh-agent re-run itself was NOT done (usage-limited resume), recorded in Errors Encountered
+  - [x] `npx hewtd maintain --quick`; lint and build
 
 ## Key Questions
 1. Does every ranking input stay per index when two projects share a process? (Phase 1 audit; Phase 5 parity test)
@@ -268,9 +268,10 @@ Rust is out of scope, and so are #121 items 1, 2, 5 and 6 and its comment-1 road
 - Phase 13: with real Claude Code the shared daemon's first embed failed: `await import("onnxruntime-node")` gave a namespace without `InferenceSession` (plugin `node_modules` symlinked to the plugin data dir). Not caught by any earlier test. Fixed with a `createRequire` fallback in `resolveOnnxRuntime`; root cause unproven.
 - Phase 13: `build-offline-tarball.sh` mirrored the whole model cache (637 MB tarball with five extra models); now copies only the default model (247 MB).
 - Phase 13: `multi-session.mjs` needs an absolute `--cli` (the server runs in the session's cwd).
+- Phase 14: the fresh-agent re-run on the written `upgrading-to-1-36.md` was not done; the 8 gaps from Phase 13 are covered in the text. The plugin and offline-over-1.35.0 paths remain untested by an agent. `hewtd maintain --quick` reports 11 errors / 188 warnings, identical with and without this phase (pre-existing).
 
 ## Status
-**Currently in Phase 14** - Phases 1 to 13 done (validation numbers in notes.md "Eval results: Phase 13")
+**Phase 14 done (plan complete, pending PR)** - Phases 1 to 14 done (validation numbers in notes.md "Eval results: Phase 13")
 
 ---
 

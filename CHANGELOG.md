@@ -49,6 +49,8 @@ The classifier missed the bar for a default (at most 1 lost in 50), so it is opt
 
 ### Upgrading to 1.36.0
 
+Full guide per install path, with rollback: [.documentation/deployment/upgrading-to-1-36.md](.documentation/deployment/upgrading-to-1-36.md).
+
 Sessions opened before the update keep their 1.35 dedicated servers (and their memory) until they restart. Every path ends with `semantic-memory healthcheck`: `shared_daemon` should read reachable once a session has run, with nothing else warned. The CLI prints the command for each warning; none is run for you.
 
 - **Plugin:** `claude plugin marketplace update`, `claude plugin update semantic-memory`, restart sessions. If `plugin_deps_pruned` warns, reclaim about 500 MB: `node <plugin root>/bin/prune-ort.js <plugin data>/node_modules linux x64 gpu`.
