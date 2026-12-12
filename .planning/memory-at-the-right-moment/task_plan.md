@@ -19,25 +19,25 @@ Out of scope:
   replay numbers only and says so; the release is not blocked on it.
 
 ## Phases
-- [ ] Phase 1: Plan and research (findings in notes.md)
-  - [ ] Failure hook as it is:
+- [x] Phase 1: Plan and research (findings in notes.md, "Phase 1 findings")
+  - [x] Failure hook as it is:
     - `hooks/vault-context.js` failure path, `src/core/failure-query.ts`, `src/core/failure-eval.ts`;
     - the 1.6 labelled set: where it lives, its size, and whether it can be reused (553 failures, ~4% fire rate, ~6/10 on target).
-  - [ ] Zero-match greps: list every `PostToolUseFailure` that 1.36.0's grep steering already answers (`doc-search-redirect.js`), so the failure hook skips them. 32 of 127 logged failures here were greps with no match.
-  - [ ] Path lookup for #126: what the index stores per doc (`codeRefs` in `src/core/types.ts`, the entity card behind `search_hybrid`). Can a hook map a path to the docs citing it without loading the model?
+  - [x] Zero-match greps: list every `PostToolUseFailure` that 1.36.0's grep steering already answers (`doc-search-redirect.js`), so the failure hook skips them. 32 of 127 logged failures here were greps with no match.
+  - [x] Path lookup for #126: what the index stores per doc (`codeRefs` in `src/core/types.ts`, the entity card behind `search_hybrid`). Can a hook map a path to the docs citing it without loading the model?
     - Candidates: a path→docs sidecar written at index save; a socket call to the shared daemon; reading the index metadata directly.
     - Hooks spawn the CLI `search` today (`vault-context.js:124`), which is too slow for the 100 ms target.
-  - [ ] SessionStart:
+  - [x] SessionStart:
     - the sources Claude Code sends (`startup`, `resume`, `clear`, `compact`);
     - what `session-start.js` and `vault-context.js` inject on each today;
     - what the card can replace (the generic "<repo> main" search).
-  - [ ] Card data sources and their cost:
+  - [x] Card data sources and their cost:
     - git (branch, last commit, log since a time);
     - `.planning/` (active plan and phase, via `plan-status.sh` or by parsing `task_plan.md`);
     - `gh` (open PRs on the branch, behind a timeout, optional);
     - facts added (git log over the knowledge-base folder);
-    - background tasks killed by the restart. Is there a reliable local source? If not, drop the item and record why.
-  - [ ] Where to keep the per-project "last session" marker (`.claude/.semantic-memory/`), and how to stop concurrent sessions from fighting over it.
+    - background tasks killed by the restart: dropped, because Claude Code already reports them on resume and compaction.
+  - [x] Where to keep the per-project "last session" marker (`.claude/.semantic-memory/`), and how to stop concurrent sessions from fighting over it.
 - [ ] Phase 2: Measurement first (labelled sets local only, redacted, never sent to Jev; nothing from them goes in a public file)
   - [ ] Failure set:
     - real failures from `failures.jsonl` and transcripts, each labelled with the fact that should show, or none;
@@ -75,7 +75,6 @@ Out of scope:
     - the branch and its last commit;
     - open PRs on the branch (`gh`, 2 s timeout, skipped silently);
     - the active plan and phase;
-    - killed background tasks, if Phase 1 found a source;
     - since the last session: docs changed, facts added, PRs merged.
   - [ ] Keep it ≤ 300 tokens and < 1 s; a missing tool is skipped silently.
   - [ ] Write the last-session marker at SessionEnd, plus a SessionStart fallback, with atomic writes. Concurrent sessions each read the marker before writing theirs.
@@ -117,20 +116,23 @@ Out of scope:
   - [ ] KB facts for any gotcha found (tagged `gotcha`, with `## Instead` and `verify_command`).
 
 ## Key Questions
-1. The failure hook's default bar. Suggested: held-out precision ≥ 0.9 with recall reported; otherwise it stays opt-in.
+1. The failure hook's default bar. The 1.6 plan set 95% precision; this plan suggested 0.9. Which applies? Below it the hook stays opt-in.
 2. The benchmark budget for Phase 7 (list price), if `usefulness-history` is done by then.
 3. The per-session hook token budget: may the three hooks add tokens if the replay shows fewer re-asks and fewer failed retries?
-4. The killed-background-tasks item: keep it only if Phase 1 finds a reliable local source?
 
 ## Decisions Made
 - Measure first, default second: the same rule as 1.36.0's injection filter (a default changes only on held-out numbers).
 - Hooks never block a tool call; each has an off switch.
+- Pre-edit lookup reads a path→docs sidecar written at index save, never the CLI (Phase 1: a cold CLI spawn is ~0.9 s; the docs cache parse grows to ~80 ms at 1k docs).
+- The card replaces the empty `vault-state-since` block and the seeded search rather than adding to them.
+- Killed background tasks are not on the card: Claude Code reports them itself.
+- Failure labels: rebuild the 1.6 set (`scripts/eval-failures/`) with failures since October and judge with Claude subagents as in 1.6; never commit it (public repo).
 
 ## Errors Encountered
 - (none yet)
 
 ## Status
-**Planned 2026-12-11, not started.** Branch `feat/memory-at-the-right-moment` (local, not pushed).
+**Phase 1 done 2026-12-11.** Next: Phase 2 (measurement), which waits on Key Question 1 (the precision bar). Branch `feat/memory-at-the-right-moment` (local, not pushed).
 
 ---
 

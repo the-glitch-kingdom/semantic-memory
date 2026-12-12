@@ -11,10 +11,53 @@
 
 ## Known facts at planning time
 - **Failure hook (v1.6):** opt-in with `SEMANTIC_MEMORY_FAILURE_HOOK=1`, floor 0.5 (`FAILURE_MIN_SCORE`). Measured on 553 real failures: about 4% fire rate, about 6 in 10 shown facts on target.
-- **A Bash grep with no match exits 1 and arrives as `PostToolUseFailure`.** That was 32 of 127 entries in `.claude/.semantic-memory/failures.jsonl` (2026-12-11). 1.36.0's grep steering (`hooks/doc-search-redirect.js`) handles those after the fact.
+- **Corrected in Phase 1:** a bare grep with no match fires `PostToolUse`, not a failure (KB fact `a-bare-grep-with-no-match-is-a-posttooluse-not-a-failure`). Only a compound grep whose error is exactly "Exit code 1" reaches `PostToolUseFailure`: 2 of 135 entries here (2026-12-11). 55 of 135 failures mention grep, but those are real errors.
 - **Hooks search by spawning the CLI** (`vault-context.js:124`, `node <cli> search ...`), a cold process. A steered grep costs p50 921 ms, p95 1,196 ms. The pre-edit hook needs a different path for its < 100 ms target.
 - **Docs record the code paths they cite** (`codeRefs`, `src/core/types.ts:10`). The entity card on `search_hybrid` uses them.
 - **The 1.35.0 pilot of the benchmark kit:** the per-prompt injection likely raises cache writes on every run (unverified). New hooks should add text only when it is useful, and that text should be stable, so it does not change the prompt prefix more often than needed.
 
-## Findings
-(Phase 1 fills this in.)
+## Phase 1 findings (2026-12-11)
+
+### Failure hook (#125)
+- Code: `hooks/vault-context.js` `handleFailure` (~line 1133). It does the following today:
+  - skips non-Bash/MCP calls, interrupts, user denials and outage-silence mode;
+  - builds the query with `failureQuery` (`src/core/failure-query.ts`) and searches with `searchSources(... 8 ...)`;
+  - takes the first fact path scoring ≥ `FAILURE_MIN_SCORE` (0.5);
+  - applies an optional Jev veto (jev mode, through redact);
+  - shows each fact at most once per session (state file `failure-shown`).
+- On by default only when `SEMANTIC_MEMORY_FAILURE_HOOK=1`, or when jev mode is on and `JEV_GATE.adopted`.
+- **The 1.6 bar for a default was 95% precision**, not 0.9 (code comment ~line 1023 and `.documentation/changelog/v1-6-0-failure-lookup.md`). Key Question 1 must say which bar applies now.
+- **The 1.6 labelled set is still on disk:** `~/.semantic-memory/eval/failures/` (October). It holds:
+  - 553 failures from 14 repos (`cases.jsonl`);
+  - set A: 144 failures paired with facts written within 6 h after them, 13 answered;
+  - set B: 589 top hits, 28 relevant;
+  - judges: Claude subagents (Sonnet).
+
+  Headline: right fact first 32/38 with the normalised query; first fact in top 5 at ≥ 0.50 on target 61% (11/18), firing on 3.6% of failures.
+  The scripts are in `scripts/eval-failures/` (`build-set.mjs` reads jev-loop's failure logs; `make-cases.mjs` → `semantic-memory eval-failures`). The set was never committed because it holds other repos' text; keep it that way.
+- **The real limit is base rate:** few failures have a fact at all (38 answerable of 553). Precision at ≥ 95% needs both a subject gate and more answerable cases. Rebuild the set with failures since October, when many new facts have been written. `build-set.mjs` re-run, same window rule.
+- **Zero-match greps:** nothing to do. The only failure case is error exactly "Exit code 1", which has no error text to search on. Skip it explicitly in `handleFailure`, together with any error under ~10 characters.
+- Judging stays with Claude subagents, the same as 1.6. Nothing goes to Jev beyond the existing redacted jev-mode veto.
+
+### Pre-edit lookup (#126)
+- Docs store `codeRefs` (index schema 8+, `src/core/indexer.ts:142`), and `code-graph.ts` resolves them.
+- Parsing `docs.cache.json` takes 20 ms for 237 docs / 2.9 MB (169 docs with refs, 5,223 refs). At ~1k docs that is roughly 80 ms, too close to the 100 ms target. A bare `node` spawn is ~20 ms.
+- **Decision: a small path→docs sidecar written at index save** (`code-refs.json`: normalised repo-relative path → [doc path, title, isFact]). The hook reads only that file, with no model and no CLI spawn. The fact check uses the hooks' existing `isFactPath`.
+- The hooks' search path is a cold CLI spawn (`vault-context.js:124`), which is why a steered grep costs ~0.9 s. Not usable here.
+
+### Session card (#127)
+- `handleSessionStart` (~line 733) emits, in order:
+  1. the drift check;
+  2. the speaker profile;
+  3. `<vault-state-since>` (14-day vault log; it says "No logged activity in the last 14 days" when empty, which is pure noise and was injected twice in this session after compaction);
+  4. the curated digest (active task, last session digest, dossiers);
+  5. the seeded search "<repo> <branch>" only when there is no digest.
+
+  It ignores `input.source` (startup/resume/clear/compact).
+- **The card replaces the empty `vault-state-since` block and the seeded search.** It adds no new parts, so per-session tokens can go down. Measure it on the restart set.
+- **Drop "background tasks killed by the restart":** Claude Code already reports them itself on resume and compaction (a task-notification listing the stopped task ids, seen in this session).
+- Sources:
+  - git: branch, last commit, `git log --since=<marker>` over the notes folders (docs changed) and the facts folder with `--diff-filter=A` (facts added), `git log --merges --first-parent` (PRs merged, local, no network);
+  - `.planning/*/task_plan.md`: the first unchecked phase and the `## Status` line;
+  - `gh pr list --head <branch>` behind a 2 s timeout, skipped silently.
+- Marker: `.claude/.semantic-memory/last-session.json` through the existing `statePath`/`ensureStateDir` helpers. Write it at SessionEnd (skill-loop.js already hooks SessionEnd with a 1.5 s budget; add a tiny write there or in vault-context) and fall back to the transcript mtime. Concurrent sessions read before writing; last writer wins, which is fine for "since".
