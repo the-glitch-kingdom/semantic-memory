@@ -116,7 +116,7 @@ Out of scope:
   - [ ] KB facts for any gotcha found (tagged `gotcha`, with `## Instead` and `verify_command`).
 
 ## Key Questions
-1. The failure hook's default bar. The 1.6 plan set 95% precision; this plan suggested 0.9. Which applies? Below it the hook stays opt-in.
+1. ~~The failure hook default bar~~ Decided (user, 2026-12-11): held-out precision ≥ 95%; below it the hook stays opt-in.
 2. The benchmark budget for Phase 7 (list price), if `usefulness-history` is done by then.
 3. The per-session hook token budget: may the three hooks add tokens if the replay shows fewer re-asks and fewer failed retries?
 

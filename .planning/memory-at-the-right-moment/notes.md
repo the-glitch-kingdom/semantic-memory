@@ -61,3 +61,17 @@
   - `.planning/*/task_plan.md`: the first unchecked phase and the `## Status` line;
   - `gh pr list --head <branch>` behind a 2 s timeout, skipped silently.
 - Marker: `.claude/.semantic-memory/last-session.json` through the existing `statePath`/`ensureStateDir` helpers. Write it at SessionEnd (skill-loop.js already hooks SessionEnd with a 1.5 s budget; add a tiny write there or in vault-context) and fall back to the transcript mtime. Concurrent sessions read before writing; last writer wins, which is fine for "since".
+
+## Phase 2 progress (2026-12-11)
+- **Failure set rebuilt:** `node scripts/eval-failures/build-set.mjs --out ~/.semantic-memory/eval/failures-2026-12`, giving 2,078 failures (695 in October), 1,204 facts (341) and 9,520 set-A origin pairs (6 h window). 980 failures have at least one pair (median 3, max 529). 24 repos, plus 142 failures with no repo and 86 at the org root.
+- **Corpora:** each repo's current `.documentation` copied (no `archive/`, no index), 17 repos, then reindexed with the 1.36 CLI. Five repos with failures have no docs.
+- **Cases:** failures whose repo has a corpus, minus errors that are exactly "Exit code 1" or under 10 characters.
+- **The 1.6 lesson** (archived v16 notes): about 95% of failures have no relevant doc, and MiniLM barely separates the answer from the same topic. A `symptoms:` block holding the exact error text lifted a fact's score from 0.44 to 0.75.
+- **Symptoms now:** 200 of 1,225 facts in the corpora carry `symptoms:` (in October: 0 of 341). Most are in RE-InvestorHub (91 of 681) and unified-data-strategy (89 of 90).
+- **Phase 3 lever:** an exact or near-exact match of the error against symptom phrases should give near-perfect precision for those facts, with the embedding search as a gated fallback. Measure the two paths separately.
+- **Judging plan, the same as 1.6:**
+  - set A: Claude subagents, grouped by failure, output `{failure, matches, confidence, note}`;
+  - set B: the hook's actual candidates (top hits ≥ 0.35), output `{case, path, relevant}`.
+
+  1.6 lessons for the judges: agents miscount, so check the files and not the self-reports. Two agents ran Bash against instructions, so the judge brief allows writing only its output file.
+- Set A is too large to judge whole (9,520 pairs). Cap it: drop failures with more than 20 candidate facts (bulk doc imports), then judge the rest.
