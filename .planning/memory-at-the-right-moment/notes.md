@@ -84,3 +84,21 @@
 - Split fixed before any labelling: by group (corpus + normalized query, sha256 first byte < 0.7) so retries never straddle it: dev 1,243 cases, held-out 468 (`split.json`).
 - Judged by 10 Sonnet subagents (`judge/b-batch-N.json` → `.out.jsonl` `{case, path, relevant, why}`), Read + Write only. Rubric: relevant only if the fact addresses this failure's actual error or failure mode; same topic / tool / guideline is false; bare exit code needs the specific failure mode named; unsure = false.
 - Set A (4,759 pairs after the >20 cap, 971 failures) waits until set B's outputs pass the spot-check.
+
+### Set B results (judged 2026-12-11)
+- 10 judges, 1,720 pairs, all files complete and valid JSON. Self-reported counts off again (batch 1 said 18, file has 17). Batch 1 lines 38-43 reordered (valid ids, wrong order) and batch 10 had 2 id typos (same path): merged by (case, path) key, position fallback only when the path matches. Labels in `judgments-b.jsonl` (1,929 with 209 propagated duplicates).
+- Spot-check by hand: 12 random labels (6 true, 6 false at score >= 0.6) all defensible; a "wrong-looking" true (AWS tabs fact for an update-stack ValidationError) quotes that exact error in its body.
+- **Baseline 1.36.0 hook precision (first fact >= t in the top 8):**
+
+  | t | dev shown / relevant / prec | held-out | all |
+  |---|---|---|---|
+  | 0.40 | 716 / 47 / 6.6% | 273 / 19 / 7.0% | 989 / 66 / 6.7% |
+  | 0.50 (default) | 517 / 45 / 8.7% | 200 / 18 / 9.0% | 717 / 63 / 8.8% |
+  | 0.60 | 163 / 34 / 20.9% | 63 / 14 / 22.2% | 226 / 48 / 21.2% |
+  | 0.70 | 31 / 16 / 51.6% | 15 / 6 / 40.0% | 46 / 22 / 47.8% |
+  | 0.75 | 14 / 12 / 85.7% | 7 / 4 / 57.1% | 21 / 16 / 76.2% |
+  | 0.80 | 1 / 1 | 2 / 2 | 3 / 3 |
+
+- Only 72 / 1,711 failures (4.2%) have any relevant fact among the top-8 hits >= 0.40. Score alone cannot reach 95% with useful coverage; Phase 3 needs a different signal (exact/near-exact symptom match, subject gate).
+- Typical false positives: worktree-guard refusals ("too complex to verify") matched to worktree facts; timeouts; script-local KeyError/FileNotFound matched by repo vocabulary.
+- Set A: 957 failures / 4,507 unjudged pairs after the cap (213 already labelled in B). Judging a seeded 1/3 sample (332 failures, 1,529 pairs, 6 batches; size-capped fill, slight bias to small items) for recall; full set kept at `set-a-all.json`.
