@@ -58,18 +58,19 @@ Out of scope:
   - [x] Change the default to on only if held-out precision meets the bar, and record the decision with numbers either way. `SEMANTIC_MEMORY_FAILURE_HOOK=0` turns it off (and `=1` keeps working).
   - [x] Tokens per failure, and latency p50/p95 of the hook.
   - Done 2026-12-20 (numbers in notes.md, "Phase 3 results"). The lever is evidence, not the query or a subject gate: `failureEvidence` (a shared 5-word run of error words, or a bare exit code other than 1/2 named in the fact with the command's program) on facts >= 0.50. Facts that existed at the failure: dev 18/19 right, held-out 4/5 (1.36.0: 22/293 and 8/116). The query builder is unchanged (no change measured better); the subject gate lowered precision and was dropped. **Default stays opt-in:** held-out has only 20 answerable failures, so 40 shown is out of reach (shown 5). `noErrorText` skips errors under 10 characters and bare exit codes 1 and 2 before searching. Hook latency p50 ~1.1 s / p95 ~1.2 s (the CLI search, as before; reading <= 8 fact files adds nothing measurable); ~90 tokens when shown, on ~1.5% of failures. The hook says what the fact names and "22 of 24 right on labelled failures".
-- [ ] Phase 4: #126 facts before an edit
+- [x] Phase 4: #126 facts before an edit
   - [x] Build the fast path lookup chosen in Phase 1. No model load, no network. Target p95 < 100 ms on a ~1k-doc corpus.
   - [x] `PreToolUse` hook on `Edit|Write|MultiEdit` (`hooks/hooks.json`). It only adds context and never denies.
   - [x] Show gotcha facts (with `## Instead`) first, then docs that cite the path. Cap at 3 lines, each with a path and a one-line excerpt.
   - [x] Show once per file per session, using a small state file keyed by session id.
-  - [ ] Skip (built except the already-read rule: usage-capture logs a read only after a matching search, so it cannot say what the agent read; skipped, see notes.md "Phase 4 build"):
+  - [x] Skip (built except the already-read rule: usage-capture logs a read only after a matching search, so it cannot say what the agent read; skipped, see notes.md "Phase 4 build"):
     - files nothing cites;
     - generated files (INDEX.md, REGISTRY.md, lockfiles, `dist/`);
     - a doc the agent already read this session (usage-capture data);
     - files under the notes folder itself.
-  - [x] Off switch: `SEMANTIC_MEMORY_EDIT_HOOK=0`.
-  - [ ] Measure on the edit set (latency and tokens done, see notes.md "Phase 4 build"; on-target rate and share of edits shown not re-run on the build): on-target rate of shown notes, share of edits that get a note, tokens per edit, latency.
+  - [x] Off switch: `SEMANTIC_MEMORY_EDIT_HOOK=0` (Phase 6: the hook ships opt-in instead, `SEMANTIC_MEMORY_EDIT_HOOK=1`).
+  - [x] Measure on the edit set (latency and tokens done, see notes.md "Phase 4 build"; on-target rate and share of edits shown not re-run on the build): on-target rate of shown notes, share of edits that get a note, tokens per edit, latency.
+    - From the Phase 2 edit set, labelled with the hook's own candidate rule, order, cap and changelog skip: notes on target dev 44.2% / held-out 48.1%; showings with a useful note 60.9% / 63.6%; 30.7% of eligible edits touch a file with a note. Build: ~125 tokens per showing (max 227), p50 ~31 ms / p95 ~40 ms on a 1.3k-doc corpus.
 - [x] Phase 5: #127 where-things-stand card
   - [x] Card on SessionStart for `startup`, `resume` and `compact`, with a fixed shape:
     - the date;
@@ -82,8 +83,10 @@ Out of scope:
   - [x] Decide from the restart set whether the card replaces or joins the generic session-start search; record the decision.
   - [x] Off switch: `SEMANTIC_MEMORY_SESSION_CARD=0`.
 - [ ] Phase 6: Hook budget across the three
-  - [ ] Total tokens added per session by all hooks, before and after, on replayed sessions. No new hook may push the per-session total up by more than it saves (Key Question 3).
+  - [x] Total tokens added per session by all hooks, before and after, on replayed sessions. No new hook may push the per-session total up by more than it saves (Key Question 3).
+    - Done 2026-12-20 (notes.md "Phase 6"). Card: at most ~125 tokens per start, ~460 per session; the post-restart calls it fully answers cost ~665 per compaction and ~398 per resume, ~1,440 per session (upper bound). **On by default**, confirmed or reverted by Phase 7's restart re-ask rate. Pre-edit hook: ~125 tokens per showing, ~900 per session editing cited files, ~48% on target, no replay-visible token saving: **opt-in** (`SEMANTIC_MEMORY_EDIT_HOOK=1`). Failure hook: opt-in; shows on ~1.5% of failures instead of 41.9%.
   - [ ] `--check` style regression numbers recorded where the eval can hold them, and the token KPI unchanged for the MCP tools.
+    - Open: the failure numbers are held by `eval-failures --gate phrase`; no MCP tool output changed (`src/mcp/context.ts` only writes the sidecar); the token KPI is confirmed by Phase 10's `BAND=1 bash scripts/gate-release.sh 1.36.0` (heavy tier, not run per phase).
 - [ ] Phase 7: End-to-end measurement (#124 harness)
   - [ ] If `usefulness-history` is done: run its ablation on 1.37.0 against 1.36.0 (budget: Key Question 2) and the transcript miner after a week of use. Record the repeated-failure rate and the restart re-ask rate.
   - [ ] Otherwise: record the replay numbers and note the gap in the release.
