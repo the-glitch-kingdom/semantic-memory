@@ -128,6 +128,13 @@
 ## Phase 4 rule (2026-12-20)
 - Dev: skipping changelog docs and docs citing more than 10 files lifted on-target notes 44.2% -> 54.7%. **Held-out did not confirm it:** 48.1% -> 49.1%, and showings with a useful note fell 63.6% -> 56.4%. Adopted: skip `changelog/` only (0/16 on dev); order and cap as planned (gotcha facts with `## Instead`, other facts, docs; at most 3).
 
+## Phase 4 build (2026-12-20)
+- **Sidecar:** `code-refs.json` in the index folder: `{version:1, docs:{docPath:{title,fact,instead,excerpt}}, files:{repoPath:[docPath]}}` (docs stored once; the first cut repeated each doc per file and was 3.7 MB, now 1.1 MB for 4.9k cited files). Built by `src/core/code-refs.ts` from `loadCodeData`, written (tmp + rename, only when changed) in `applyCode` as soon as the code data lands, so it follows every sync and reindex. Not in `COMMIT_FILES`, so existing indexes stay valid. Indexed `content` is plain text (headings are lines), so `## Instead` is read from `headers` and the excerpt skips title/heading lines.
+- **Hook:** `hooks/pre-edit.js`, no `vault-context.js` import (it cost ~40 ms of the budget; source discovery and mode read are reimplemented in 20 lines, same rule). Local run on the 1.3k-doc RE-InvestorHub copy (stub code files so refs resolve; 4.9k cited files; sidecar 1.1 MB), 30 runs under machine load ~8-30: p50 30-32 ms, p95 39-40 ms (a bare `node -e 0` is 17-19 ms); uncited file p50 ~29 ms.
+- **Tokens per showing:** mean 125, max 227 (chars/4; 3 lines of up to 160-char excerpts plus the header line).
+- **Skipped:** the already-read rule. `usage.jsonl` records a read only when it matches an earlier search, so it is not a read log. Default is on for now; Phase 6 decides.
+- **Not re-run:** on-target rate and share of edits shown (the Phase 2 set was labelled with the same ordering rule; this build did not re-label).
+
 ## Phase 5 build (2026-12-20)
 - Built: `hooks/session-card.js` (card, plan parsing, marker read/write), `handleSessionStart` takes `input.source`, SessionEnd marker write in `vault-context.js` main (before any vault lookup, so it works without a vault), `vault-context.js` registered for SessionEnd in `hooks.json` (timeout 5).
 - **Decision:** the card replaces the empty/occupied `<vault-state-since>` block and the seeded search on startup/resume/compact (numbers in task_plan Decisions). Off: `SEMANTIC_MEMORY_SESSION_CARD=0`.

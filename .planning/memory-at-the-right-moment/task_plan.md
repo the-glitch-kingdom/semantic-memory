@@ -59,17 +59,17 @@ Out of scope:
   - [x] Tokens per failure, and latency p50/p95 of the hook.
   - Done 2026-12-20 (numbers in notes.md, "Phase 3 results"). The lever is evidence, not the query or a subject gate: `failureEvidence` (a shared 5-word run of error words, or a bare exit code other than 1/2 named in the fact with the command's program) on facts >= 0.50. Facts that existed at the failure: dev 18/19 right, held-out 4/5 (1.36.0: 22/293 and 8/116). The query builder is unchanged (no change measured better); the subject gate lowered precision and was dropped. **Default stays opt-in:** held-out has only 20 answerable failures, so 40 shown is out of reach (shown 5). `noErrorText` skips errors under 10 characters and bare exit codes 1 and 2 before searching. Hook latency p50 ~1.1 s / p95 ~1.2 s (the CLI search, as before; reading <= 8 fact files adds nothing measurable); ~90 tokens when shown, on ~1.5% of failures. The hook says what the fact names and "22 of 24 right on labelled failures".
 - [ ] Phase 4: #126 facts before an edit
-  - [ ] Build the fast path lookup chosen in Phase 1. No model load, no network. Target p95 < 100 ms on a ~1k-doc corpus.
-  - [ ] `PreToolUse` hook on `Edit|Write|MultiEdit` (`hooks/hooks.json`). It only adds context and never denies.
-  - [ ] Show gotcha facts (with `## Instead`) first, then docs that cite the path. Cap at 3 lines, each with a path and a one-line excerpt.
-  - [ ] Show once per file per session, using a small state file keyed by session id.
-  - [ ] Skip:
+  - [x] Build the fast path lookup chosen in Phase 1. No model load, no network. Target p95 < 100 ms on a ~1k-doc corpus.
+  - [x] `PreToolUse` hook on `Edit|Write|MultiEdit` (`hooks/hooks.json`). It only adds context and never denies.
+  - [x] Show gotcha facts (with `## Instead`) first, then docs that cite the path. Cap at 3 lines, each with a path and a one-line excerpt.
+  - [x] Show once per file per session, using a small state file keyed by session id.
+  - [ ] Skip (built except the already-read rule: usage-capture logs a read only after a matching search, so it cannot say what the agent read; skipped, see notes.md "Phase 4 build"):
     - files nothing cites;
     - generated files (INDEX.md, REGISTRY.md, lockfiles, `dist/`);
     - a doc the agent already read this session (usage-capture data);
     - files under the notes folder itself.
-  - [ ] Off switch: `SEMANTIC_MEMORY_EDIT_HOOK=0`.
-  - [ ] Measure on the edit set: on-target rate of shown notes, share of edits that get a note, tokens per edit, latency.
+  - [x] Off switch: `SEMANTIC_MEMORY_EDIT_HOOK=0`.
+  - [ ] Measure on the edit set (latency and tokens done, see notes.md "Phase 4 build"; on-target rate and share of edits shown not re-run on the build): on-target rate of shown notes, share of edits that get a note, tokens per edit, latency.
 - [x] Phase 5: #127 where-things-stand card
   - [x] Card on SessionStart for `startup`, `resume` and `compact`, with a fixed shape:
     - the date;

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { groundDocs, loadCodeData, type CodeData } from "../core/code-graph.js";
+import { writeCodeRefs } from "../core/code-refs.js";
 import { repoRoot } from "../core/skill-evidence.js";
 import { Indexer, sourcePathClass } from "../core/indexer.js";
 import { Embedder } from "../core/embedder.js";
@@ -361,15 +362,18 @@ export async function buildContext(notesPath: string, options: ServerOptions = {
    * `git log` never leaves a new vector index without doc metadata. Responses are marked stale until it lands.
    */
   let codePending = 0;
+  const lastRefs: { json?: string } = {};
   let lastCodeLoad: Promise<void> = Promise.resolve();
   function applyCode(docs: IndexedDocument[]): Promise<void> {
     codePending++;
     const before = JSON.stringify(docs.map((d) => d.grounding));
     return loadCode(docs)
-      .then((code) => {
+      .then(async (code) => {
         if (documents !== docs) return; // a later swap installed newer docs and runs its own load (an older load finishing last must not overwrite its code)
         codeData = code;
         graph.buildFromDocuments(docs, code);
+        // the pre-edit hook's path -> docs sidecar, written as soon as the code data lands (a locked source is a frozen generation: none)
+        if (code && !options.locked) await writeCodeRefs(indexPath, docs, code, lastRefs).catch(() => {});
         // the CLI reads grounding from the saved cache: a grounding that lands after the swap's own save would otherwise never reach it
         if (before !== JSON.stringify(docs.map((d) => d.grounding))) { dirty = true; scheduleSave(); }
       })

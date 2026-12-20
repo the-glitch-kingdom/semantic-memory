@@ -1,5 +1,5 @@
 {
-  "description": "semantic-sidekick activation + mode hooks. SessionStart reconciles .mcp.json + resets mode + preloads vault context. UserPromptSubmit injects vault search results (mode-aware, fingerprinted). Stop emits mode-specific transition-capture prompts (research\u2192synthesis, outage\u2192postmortem, vault-first\u2192generic capture). PostToolUse and PostToolUseFailure (Grep|Bash) steer a prose grep of an indexed docs folder to the nearest docs by meaning, never deny (v1.36; off: SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0). PostToolUseFailure (opt-in, SEMANTIC_MEMORY_FAILURE_HOOK=1) looks up a knowledge-base fact for a failed Bash/MCP call. PostToolUse (Skill) and SessionEnd feed the skill loop (v1.7, off by default: SEMANTIC_MEMORY_SKILL_LOOP=1). PostToolUse (Read|Grep|Glob|Bash|semantic search/read_note) records the usage log for `gaps` (v1.15; off: SEMANTIC_MEMORY_USAGE_CAPTURE=0).",
+  "description": "semantic-sidekick activation + mode hooks. SessionStart reconciles .mcp.json + resets mode + preloads vault context. UserPromptSubmit injects vault search results (mode-aware, fingerprinted). Stop emits mode-specific transition-capture prompts (research\u2192synthesis, outage\u2192postmortem, vault-first\u2192generic capture). PostToolUse and PostToolUseFailure (Grep|Bash) steer a prose grep of an indexed docs folder to the nearest docs by meaning, never deny (v1.36; off: SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0). PostToolUseFailure (opt-in, SEMANTIC_MEMORY_FAILURE_HOOK=1) looks up a knowledge-base fact for a failed Bash/MCP call. PreToolUse (Edit|Write|MultiEdit) shows up to 3 facts/docs that cite the file about to be edited, from the index's code-refs.json sidecar, never denies (v1.37; off: SEMANTIC_MEMORY_EDIT_HOOK=0). PostToolUse (Skill) and SessionEnd feed the skill loop (v1.7, off by default: SEMANTIC_MEMORY_SKILL_LOOP=1). PostToolUse (Read|Grep|Glob|Bash|semantic search/read_note) records the usage log for `gaps` (v1.15; off: SEMANTIC_MEMORY_USAGE_CAPTURE=0).",
   "hooks": {
     "SessionStart": [
       {
@@ -60,6 +60,18 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/doc-search-redirect.js\"",
             "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pre-edit.js\"",
+            "timeout": 5
           }
         ]
       }
