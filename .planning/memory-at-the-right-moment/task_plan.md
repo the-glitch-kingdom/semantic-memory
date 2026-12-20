@@ -50,13 +50,14 @@ Out of scope:
     - share of edits that would get a note;
     - the session-start injection's tokens and on-target rate.
   - [x] Agree the default bar for the failure hook (Key Question 1) before tuning. (95%, user 2026-12-11)
-- [ ] Phase 3: #125 failure-hook precision
-  - [ ] Skip what the grep steering already answers, and failures with no error text.
-  - [ ] Query building (`failure-query.ts`): error lines, error class, program and subcommand; strip paths, pids, hex and timestamps. Measure each change on the dev split.
-  - [ ] Subject gate: the fact's subject (tool, command or library named in its title or tags) must match the failed command's program. A fact about ugrep must not show for an npm failure.
-  - [ ] Pick the threshold on dev (`failure-eval.ts`), then report precision and recall on held-out once.
-  - [ ] Change the default to on only if held-out precision meets the bar, and record the decision with numbers either way. `SEMANTIC_MEMORY_FAILURE_HOOK=0` turns it off (and `=1` keeps working).
-  - [ ] Tokens per failure, and latency p50/p95 of the hook.
+- [x] Phase 3: #125 failure-hook precision
+  - [x] Skip what the grep steering already answers, and failures with no error text.
+  - [x] Query building (`failure-query.ts`): error lines, error class, program and subcommand; strip paths, pids, hex and timestamps. Measure each change on the dev split.
+  - [x] Subject gate: the fact's subject (tool, command or library named in its title or tags) must match the failed command's program. A fact about ugrep must not show for an npm failure.
+  - [x] Pick the threshold on dev (`failure-eval.ts`), then report precision and recall on held-out once.
+  - [x] Change the default to on only if held-out precision meets the bar, and record the decision with numbers either way. `SEMANTIC_MEMORY_FAILURE_HOOK=0` turns it off (and `=1` keeps working).
+  - [x] Tokens per failure, and latency p50/p95 of the hook.
+  - Done 2026-12-20 (numbers in notes.md, "Phase 3 results"). The lever is evidence, not the query or a subject gate: `failureEvidence` (a shared 5-word run of error words, or a bare exit code other than 1/2 named in the fact with the command's program) on facts >= 0.50. Facts that existed at the failure: dev 18/19 right, held-out 4/5 (1.36.0: 22/293 and 8/116). The query builder is unchanged (no change measured better); the subject gate lowered precision and was dropped. **Default stays opt-in:** held-out has only 20 answerable failures, so 40 shown is out of reach (shown 5). `noErrorText` skips errors under 10 characters and bare exit codes 1 and 2 before searching. Hook latency p50 ~1.1 s / p95 ~1.2 s (the CLI search, as before; reading <= 8 fact files adds nothing measurable); ~90 tokens when shown, on ~1.5% of failures. The hook says what the fact names and "22 of 24 right on labelled failures".
 - [ ] Phase 4: #126 facts before an edit
   - [ ] Build the fast path lookup chosen in Phase 1. No model load, no network. Target p95 < 100 ms on a ~1k-doc corpus.
   - [ ] `PreToolUse` hook on `Edit|Write|MultiEdit` (`hooks/hooks.json`). It only adds context and never denies.

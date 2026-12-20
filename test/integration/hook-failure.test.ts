@@ -30,6 +30,22 @@ pattern appears in that command. The shell is killed and the tool call fails wit
 Use \`pgrep -f '[v]ite'\` style patterns, or kill by PID from a file.
 `;
 
+const PORT_FACT = `---
+title: A second dev server cannot bind its port
+tier: fact
+status: active
+tags: [gotcha]
+---
+
+# A second dev server cannot bind its port
+
+## Claim
+Starting the dev server while one is running fails with Error: Port 5173 is already in use.
+
+## Instead
+Stop the running server first, or pass --port.
+`;
+
 const failure = (over: Record<string, unknown> = {}) => ({
   hook_event_name: "PostToolUseFailure",
   tool_name: "Bash",
@@ -60,6 +76,7 @@ describe("PostToolUseFailure fact lookup (opt-in)", () => {
     await mkdir(join(docs, "knowledge-base", "facts"), { recursive: true });
     await mkdir(join(docs, "guides"), { recursive: true });
     await writeFile(join(docs, "knowledge-base", "facts", "pkill-f-self-match.md"), FACT);
+    await writeFile(join(docs, "knowledge-base", "facts", "dev-server-port-in-use.md"), PORT_FACT);
     await writeFile(join(docs, "guides", "dev-server.md"), "# Dev server\n\nRun the dev server with npm run dev on port 5173. Stop it with pkill.\n");
     const r = spawnSync("node", [CLI, "--notes", docs, "--reindex"], { encoding: "utf8", timeout: 120_000 });
     if (r.status !== 0) throw new Error(r.stderr);
@@ -119,6 +136,21 @@ describe("PostToolUseFailure fact lookup (opt-in)", () => {
     run(failure({ session_id: "s9" }));
     const state = JSON.parse(await readFile(join(project, ".claude", ".semantic-memory", "failure-shown.json"), "utf8"));
     expect(Object.keys(state)).toEqual(["s9"]);
+  });
+
+  // v1.37 (#125): evidence, not similarity
+  it("shows a fact that repeats a run of the error's words, and says which", () => {
+    const ctx = run(failure({ session_id: "p1", tool_input: { command: "npm run dev" }, error: "Error: Port 3000 is already in use\n    at Server.listen (node:net:1:1)" }));
+    expect(ctx).toContain("dev-server-port-in-use.md");
+    expect(ctx).toContain('it names "error port is already in"');
+  });
+
+  it("does not show a same-topic fact without evidence, even at a low floor", () => {
+    expect(run(failure({ session_id: "p2", tool_input: { command: "npm run dev" }, error: "Error: the dev server port could not be read" }))).toBe("");
+  });
+
+  it("skips a failure with no error text (bare exit code 1)", () => {
+    expect(run(failure({ session_id: "p3", error: "Exit code 1" }))).toBe("");
   });
 
   // v1.7 jev mode: Jev's confident no vetoes the candidate; yes or unsure lets it through; errors inject nothing

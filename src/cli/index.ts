@@ -450,7 +450,8 @@ program
   .option("--hits-out <file>", "Write every case's hits here (JSONL) for analysis")
   .option("--json", "Print the report as JSON")
   .option("--hits-in <file>", "Reuse hits from an earlier --hits-out instead of searching")
-  .option("--gate <kind>", "Also replay the failure hook's gate: 'jev' (needs --jev-scores)")
+  .option("--gate <kind>", "Also replay the failure hook's gate: 'jev' (needs --jev-scores), or 'phrase' (v1.37: a fact must repeat a run of error words, or name a bare exit code and the program)")
+  .option("--phrase-words <n>", "With --gate phrase: words in the shared run", (v) => parseInt(v, 10), 5)
   .option("--jev-scores <files...>", "JSONL of {case, path, p} from scripts/eval-failures/judge-jev.mjs")
   .option("--gate-batch-out <file>", "With --gate jev: write the candidates Jev has not scored as a judge batch (set B format)")
   .action(async (opts) => {
@@ -477,8 +478,24 @@ program
         results.push({ case: c.id, hits: hits.map((h) => ({ path: h.path, score: h.score })) });
       }
     }
+    if (opts.gate === "phrase") {
+      // the hook's v1.37 pick: facts only, in score order, each kept only if it repeats a run of words from the error
+      const { failureEvidence, factPhraseText } = await import("../core/failure-query.js");
+      const byId = new Map(cases.map((c) => [c.id, c]));
+      for (const r of results) {
+        const c = byId.get(r.case)!;
+        r.hits = r.hits.filter((h) => {
+          if (!/(^|\/)facts\/[^/]+\.md$/.test(h.path)) return false;
+          try {
+            return failureEvidence(c.error, c.command, factPhraseText(readFileSync(join(c.notes, h.path), "utf-8")), opts.phraseWords) !== null;
+          } catch {
+            return false;
+          }
+        });
+      }
+    }
     const report = evaluateFailures(results, judgments, { targetPrecision: opts.target, minJudged: opts.minJudged });
-    if (opts.gate) {
+    if (opts.gate && opts.gate !== "phrase") {
       if (opts.gate !== "jev" || !opts.jevScores) {
         console.error("--gate jev needs --jev-scores <file...>");
         process.exit(2);

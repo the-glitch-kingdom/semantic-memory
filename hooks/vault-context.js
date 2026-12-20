@@ -1052,13 +1052,34 @@ const FAILURE_MIN_SCORE = Number(process.env.SEMANTIC_MEMORY_FAILURE_MIN_SCORE) 
 const USER_DENIED = /^(The user doesn't want to proceed|Permission to use .* has been denied)/;
 const isFactPath = (p) => /(^|\/)facts\/[^/]+\.md$/.test(String(p));
 
+let failureQueryMod;
+async function loadFailureQuery() {
+  if (failureQueryMod === undefined) {
+    try {
+      failureQueryMod = await import(new URL("../dist/core/failure-query.js", import.meta.url).href);
+    } catch (e) {
+      debug(`failure-query unavailable: ${e.message}`);
+      failureQueryMod = null;
+    }
+  }
+  return failureQueryMod;
+}
+
 async function failureQueryFor(error, command) {
+  const fq = await loadFailureQuery();
+  return fq ? fq.failureQuery(error, command) : `${command}: ${error}`.slice(0, 500);
+}
+
+// v1.37 (#125): a fact is shown only with evidence it names this failure (a shared run of error words, or a bare exit code
+// and the program). Without the module there is no evidence check, so nothing is shown: precision before coverage.
+function failureEvidenceFor(fq, sources, error, command, hit) {
+  if (!fq?.failureEvidence) return null;
+  const src = (hit.source && sources.find((s) => s.name === hit.source)) || sources.find((s) => !s.readOnly) || sources[0];
   try {
-    const { failureQuery } = await import(new URL("../dist/core/failure-query.js", import.meta.url).href);
-    return failureQuery(error, command);
+    return fq.failureEvidence(error, command, fq.factPhraseText(readFileSync(join(src.path, hit.path), "utf8")));
   } catch (e) {
-    debug(`failure-query unavailable: ${e.message}`);
-    return `${command}: ${error}`.slice(0, 500);
+    debug(`failure evidence: cannot read ${hit.path}: ${e.message}`);
+    return null;
   }
 }
 
@@ -1141,12 +1162,23 @@ async function handleFailure(projectRoot, sources, cliBin, input, sessionId, sta
     emit("PostToolUseFailure", "");
     return;
   }
+  const fq = await loadFailureQuery();
+  if (!fq || fq.noErrorText(error)) {
+    emit("PostToolUseFailure", "");
+    return;
+  }
   const args = input.tool_input || {};
   const command = typeof args.command === "string" ? args.command : `${name} ${JSON.stringify(args)}`.slice(0, 300);
   const query = await failureQueryFor(error, command);
   const hits = await searchSources(cliBin, sources, 8, query);
   const gated = jevOn(projectRoot);
-  const fact = hits.find((h) => isFactPath(h.path) && typeof h.score === "number" && h.score >= FAILURE_MIN_SCORE);
+  let fact = null;
+  let evidence = null;
+  for (const h of hits) {
+    if (!isFactPath(h.path) || typeof h.score !== "number" || h.score < FAILURE_MIN_SCORE) continue;
+    evidence = failureEvidenceFor(fq, sources, error, command, h);
+    if (evidence) { fact = h; break; }
+  }
   if (!fact) {
     emit("PostToolUseFailure", "");
     return;
@@ -1180,8 +1212,8 @@ async function handleFailure(projectRoot, sources, cliBin, input, sessionId, sta
     `<vault-fact source="tool-failure" score="${fact.score.toFixed(2)}"${gated ? ` checked="jev"` : ""}>`,
     gated
       ? `A knowledge-base fact may explain this failure (checked: not ruled out). Check it applies before acting on it.`
-      : `A knowledge-base fact may explain this failure. Check it applies before acting on it (measured: about 6 in 10 of these are on target).`,
-    `- \`${fact.path}\`${fact.source ? ` (${fact.source})` : ""}`,
+      : `A knowledge-base fact may explain this failure. Check it applies before acting on it (measured: 22 of 24 right on labelled failures).`,
+    `- \`${fact.path}\`${fact.source ? ` (${fact.source})` : ""}: it names ${evidence}`,
   ];
   if (fact.snippet) lines.push(`  > ${(await redactText(String(fact.snippet))).replace(/\s+/g, " ").slice(0, 240)}`);
   lines.push(`</vault-fact>`);

@@ -71,3 +71,71 @@ export function failureQuery(error: string, command: string): string {
   const signal = errorSignal(error ?? "");
   return [verbs, signal].filter(Boolean).join(": ");
 }
+
+// --- v1.37: the shared-phrase gate (#125). On labelled failures, a fact that repeats a run of words from the error was right
+// 14 of 15 times on dev, against 22 right of 293 for the score floor alone (facts that existed at the time of the failure).
+const PHRASE_STOP = new Set("the a an of to in on for is are was be and or not no it this that with at by from as but if then than into exit code error".split(" "));
+
+/** Words for phrase matching: lowercased, with paths, hashes and numbers removed. */
+export function phraseWords(text: string): string[] {
+  const t = text.toLowerCase().replace(/(?:\/[\w.@-]+)+/g, " ").replace(/\b[0-9a-f]{7,}\b/g, " ").replace(/\d+/g, " ");
+  return t.match(/[a-z][a-z0-9_.-]+/g) ?? [];
+}
+
+/** A fact file's text for the gate: its body plus its `symptoms:` lines (the rest of the frontmatter is metadata). */
+export function factPhraseText(file: string): string {
+  const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(file);
+  if (!m) return file;
+  const block = /^symptoms:[ \t]*\n((?:[ \t]+-.*\n?)+)/m.exec(m[1]);
+  return `${m[2]}\n${block ? block[1] : ""}`;
+}
+
+/**
+ * The first run of `n` words from the error's first lines (stack frames skipped) that `text` also contains, with at least two
+ * words that are not stopwords; null when there is none. A shared run means the fact names this failure, not just its topic.
+ */
+export function sharedErrorPhrase(error: string, text: string, n = 5): string | null {
+  const lines = error.split("\n").filter((l) => l.trim() && !/^\s*(?:at\s|File ")/.test(l)).slice(0, 12).join(" ");
+  const ew = phraseWords(lines);
+  if (ew.length < n) return null;
+  const hay = ` ${phraseWords(text).join(" ")} `;
+  for (let i = 0; i + n <= ew.length; i++) {
+    const g = ew.slice(i, i + n);
+    if (g.filter((w) => !PHRASE_STOP.has(w)).length < 2) continue;
+    if (hay.includes(` ${g.join(" ")} `)) return g.join(" ");
+  }
+  return null;
+}
+
+const SHELL_NOISE = new Set(["cd", "echo", "true", "sleep", "export", "set", "source", "."]);
+
+/** Programs a shell command runs (the first word of each segment, env assignments skipped). */
+export function commandPrograms(command: string): string[] {
+  const out: string[] = [];
+  for (const segment of command.split(/&&|\|\||[;|\n]/)) {
+    const w = segment.trim().split(/\s+/).filter((x) => x && !/^\w+=/.test(x));
+    const p = w[0]?.split("/").pop()?.toLowerCase();
+    if (p && !SHELL_NOISE.has(p) && !out.includes(p)) out.push(p);
+  }
+  return out;
+}
+
+/**
+ * Why a fact matches a failure, or null: a shared run of error words (`sharedErrorPhrase`), or, for an error that is only an
+ * exit code other than 1 or 2, a fact naming that exit code and one of the command's programs (`pkill -f` exit 144, #29).
+ * Labelled failures, facts that existed at the time: dev 18 of 19 right, held-out 4 of 5 (v1.37, #125).
+ */
+export function failureEvidence(error: string, command: string, text: string, n = 5): string | null {
+  const phrase = sharedErrorPhrase(error, text, n);
+  if (phrase) return `"${phrase}"`;
+  const code = /^\s*Exit code (\d+)\s*$/.exec(error)?.[1];
+  if (!code || code === "1" || code === "2") return null;
+  const t = text.toLowerCase();
+  if (!new RegExp(`\\bexit(?: code| status)? ${code}\\b`).test(t)) return null;
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const prog = commandPrograms(command).find((p) => new RegExp(`(?<![\\w-])${esc(p)}(?![\\w-])`).test(t));
+  return prog ? `${prog}, exit code ${code}` : null;
+}
+
+/** A failure with nothing to match on: under 10 characters, or only "Exit code 1" / "Exit code 2". */
+export const noErrorText = (error: string): boolean => error.trim().length < 10 || /^\s*Exit code [12]\s*$/.test(error);
