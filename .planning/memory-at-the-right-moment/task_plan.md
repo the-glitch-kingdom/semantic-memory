@@ -70,17 +70,17 @@ Out of scope:
     - files under the notes folder itself.
   - [ ] Off switch: `SEMANTIC_MEMORY_EDIT_HOOK=0`.
   - [ ] Measure on the edit set: on-target rate of shown notes, share of edits that get a note, tokens per edit, latency.
-- [ ] Phase 5: #127 where-things-stand card
-  - [ ] Card on SessionStart for `startup`, `resume` and `compact`, with a fixed shape:
+- [x] Phase 5: #127 where-things-stand card
+  - [x] Card on SessionStart for `startup`, `resume` and `compact`, with a fixed shape:
     - the date;
     - the branch and its last commit;
     - open PRs on the branch (`gh`, 2 s timeout, skipped silently);
     - the active plan and phase;
     - since the last session: docs changed, facts added, PRs merged.
-  - [ ] Keep it ≤ 300 tokens and < 1 s; a missing tool is skipped silently.
-  - [ ] Write the last-session marker at SessionEnd, plus a SessionStart fallback, with atomic writes. Concurrent sessions each read the marker before writing theirs.
-  - [ ] Decide from the restart set whether the card replaces or joins the generic session-start search; record the decision.
-  - [ ] Off switch: `SEMANTIC_MEMORY_SESSION_CARD=0`.
+  - [x] Keep it ≤ 300 tokens and < 1 s; a missing tool is skipped silently.
+  - [x] Write the last-session marker at SessionEnd, plus a SessionStart fallback, with atomic writes. Concurrent sessions each read the marker before writing theirs.
+  - [x] Decide from the restart set whether the card replaces or joins the generic session-start search; record the decision.
+  - [x] Off switch: `SEMANTIC_MEMORY_SESSION_CARD=0`.
 - [ ] Phase 6: Hook budget across the three
   - [ ] Total tokens added per session by all hooks, before and after, on replayed sessions. No new hook may push the per-session total up by more than it saves (Key Question 3).
   - [ ] `--check` style regression numbers recorded where the eval can hold them, and the token KPI unchanged for the MCP tools.
@@ -123,6 +123,7 @@ Out of scope:
 3. ~~The per-session hook token budget~~ Decided (user, 2026-12-20): **net saving only.** A hook may add tokens only if replayed sessions show it saves more than it adds (fewer re-asks after a restart, fewer repeated failures).
 
 ## Decisions Made
+- **The card replaces, not joins (Phase 5, 2026-12-20):** on startup, resume and compact it replaces `<vault-state-since>` and the seeded "<repo> <branch>" search (drift check, speaker profile and curated digest stay). Restart set: injected session-start paths are used later only 3.3% (startup), 6.6% (resume), 16.3% (compact) of the time, while 71% of restarts after compaction (54% after resume) re-discover state in their first 10 tool calls. `clear` and `SEMANTIC_MEMORY_SESSION_CARD=0` keep today's output.
 - Measure first, default second: the same rule as 1.36.0's injection filter (a default changes only on held-out numbers).
 - Hooks never block a tool call; each has an off switch.
 - Pre-edit lookup reads a path→docs sidecar written at index save, never the CLI (Phase 1: a cold CLI spawn is ~0.9 s; the docs cache parse grows to ~80 ms at 1k docs).

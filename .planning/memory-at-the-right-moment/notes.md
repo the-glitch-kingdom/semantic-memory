@@ -127,3 +127,11 @@
 
 ## Phase 4 rule (2026-12-20)
 - Dev: skipping changelog docs and docs citing more than 10 files lifted on-target notes 44.2% -> 54.7%. **Held-out did not confirm it:** 48.1% -> 49.1%, and showings with a useful note fell 63.6% -> 56.4%. Adopted: skip `changelog/` only (0/16 on dev); order and cap as planned (gotcha facts with `## Instead`, other facts, docs; at most 3).
+
+## Phase 5 build (2026-12-20)
+- Built: `hooks/session-card.js` (card, plan parsing, marker read/write), `handleSessionStart` takes `input.source`, SessionEnd marker write in `vault-context.js` main (before any vault lookup, so it works without a vault), `vault-context.js` registered for SessionEnd in `hooks.json` (timeout 5).
+- **Decision:** the card replaces the empty/occupied `<vault-state-since>` block and the seeded search on startup/resume/compact (numbers in task_plan Decisions). Off: `SEMANTIC_MEMORY_SESSION_CARD=0`.
+- Marker fallback: no marker means no "since" line (no transcript-mtime guess: at startup the newest transcript is the current session).
+- Measured (20 runs, this repo checkout, marker 3 days back): card ~125 tokens (whole output with drift block 182 tokens vs 88 with the switch off: +94 tokens on this project, whose vault log is empty, so the replaced block was only ~30 tokens). Wall time p50/p95: card 513/616 ms with real `gh` (about 450 ms of it is `gh`), 59/62 ms without `gh`; off switch 1242/1429 ms (the old path runs the CLI search/log queries).
+- Net token saving is NOT shown yet: it depends on fewer re-discovery tool calls after restarts, to be replayed in Phase 6/7 (Key Question 3).
+- `gh` timeout is 2 s per the plan, so a hung `gh` makes the hook take ~2 s, over the 1 s target; the `gh` part is the only network call.

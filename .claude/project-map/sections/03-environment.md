@@ -3,6 +3,4 @@
 > Key names and non-sensitive values only. Secrets are redacted.
 
 
-| Key | Value | Source |
-|-----|-------|--------|
-| `NPM_TOKEN` | `[SECRET]` | .env |
+_No .env files found._

@@ -14,7 +14,6 @@
 | `lint` | `npm run lint` | package.json |
 | `prepublishOnly` | `npm run prepublishOnly` | package.json |
 | `postinstall` | `npm run postinstall` | package.json |
-| `/semantic-first` | `/semantic-first` | skills |
 | `/template-ai-workspace-developer-skill` | `/template-ai-workspace-developer-skill` | skills |
 | `/vault-first` | `/vault-first` | skills |
 | `/research-mode` | `/research-mode` | skills |

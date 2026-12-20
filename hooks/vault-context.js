@@ -17,6 +17,7 @@ import { join, resolve, basename, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { isSemanticServer, pluginSources } from "./reconcile.js";
+import { CARD_SOURCES, buildCard, readMarker, writeMarker } from "./session-card.js";
 
 const execFileAsync = promisify(execFile);
 const DEBUG = process.env.SIDEKICK_DEBUG === "1";
@@ -530,6 +531,7 @@ const STATE_FILES = {
   mode: { new: [".semantic-memory", "mode"], old: [".sidekick-mode"] },
   fingerprints: { new: [".semantic-memory", "fingerprints.json"], old: [".sidekick-fingerprints.json"] },
   "capture-pending": { new: [".semantic-memory", "capture-pending.json"], old: [".sidekick-capture-pending.json"] },
+  "last-session": { new: [".semantic-memory", "last-session.json"], old: [".sidekick-last-session.json"] },
   "failure-shown": { new: [".semantic-memory", "failure-shown.json"], old: [".sidekick-failure-shown.json"] },
 };
 
@@ -730,7 +732,9 @@ function saveFingerprints(projectRoot, state) {
   }
 }
 
-async function handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessionId) {
+async function handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessionId, source) {
+  // #127: on startup, resume and compact a where-things-stand card replaces the state block and the seeded search
+  const card = process.env.SEMANTIC_MEMORY_SESSION_CARD !== "0" && CARD_SOURCES.has(source || "startup");
   // Capture the previous mode (if any) before we reset — so future-Claude
   // can tell, from log.md, that we rolled back from research/outage without
   // being shown the postmortem prompt (which is the lossy case).
@@ -746,7 +750,7 @@ async function handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessi
   // signal. Only fall back to the seeded search when there's nothing to page in.
   const digestBlock = buildSessionStartDigest(projectRoot, vaultPath);
   let searchBlock = "";
-  if (!digestBlock) {
+  if (!digestBlock && !card) {
     const query = sessionSeedQuery(projectRoot);
     debug(`sessionstart seed query: "${query}"`);
     const hits = await searchSources(cliBin, sources, 6, query);
@@ -758,9 +762,10 @@ async function handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessi
   // State-delta preload — 14-day window per Phase 4.5 design.
   const sinceMs = Date.now() - 14 * 24 * 60 * 60 * 1000;
   const sinceIso = new Date(sinceMs).toISOString();
-  const recentEntries = queryRecentLogViaCli(cliBin, vaultPath, sinceIso, 30);
-
-  const stateBlock = formatStateDeltaBlock(sinceIso, recentEntries);
+  const stateBlock = card ? "" : formatStateDeltaBlock(sinceIso, queryRecentLogViaCli(cliBin, vaultPath, sinceIso, 30));
+  const cardBlock = card
+    ? await buildCard({ projectRoot, notesPaths: sources.map((s) => s.path), since: readMarker(statePath(projectRoot, "last-session").resolvedRead) }).catch(() => "")
+    : "";
 
   // Phase 8 (drift detection): inline fast-tier check. Hard requirements: <100ms total,
   // fail open, silent on healthy installs. Caching via mtime stat is light enough that
@@ -772,7 +777,7 @@ async function handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessi
 
   const profileBlock = readSpeakerProfileBlock(vaultPath);
 
-  const parts = [driftBlock, profileBlock, stateBlock, digestBlock, searchBlock].filter(Boolean);
+  const parts = [driftBlock, profileBlock, cardBlock, stateBlock, digestBlock, searchBlock].filter(Boolean);
   emit("SessionStart", parts.join("\n\n"));
 }
 
@@ -1356,6 +1361,11 @@ async function main() {
     emitNoop(eventName);
     return;
   }
+  if (eventName === "SessionEnd") {
+    // the last-session marker for the next card's "since"; independent of any vault
+    writeMarker(statePath(projectRoot, "last-session").writePath, sessionId);
+    return;
+  }
   await loadFeatures();
   if (featuresMod?.featureOn("skill_loop", projectRoot)) await recordSkillEvidence(eventName, projectRoot, input);
   // opt-in, and registered for every failed tool call: leave before any lookup when off
@@ -1387,7 +1397,7 @@ async function main() {
     } else if (eventName === "Stop") {
       await handleStop(projectRoot, sessionId);
     } else {
-      await handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessionId);
+      await handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessionId, input.source);
     }
   } catch (e) {
     debug(`handler failed: ${e.message}`);
