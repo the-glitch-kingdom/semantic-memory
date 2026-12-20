@@ -117,8 +117,9 @@ Out of scope:
 
 ## Key Questions
 1. ~~The failure hook default bar~~ Decided (user, 2026-12-11): held-out precision ≥ 95%; below it the hook stays opt-in.
+   Minimum sample (user, 2026-12-20): **at least 40 facts shown on held-out with at most 2 wrong** (the jev-loop bar). Fewer shown = not met, the hook stays opt-in.
 2. The benchmark budget for Phase 7 (list price), if `usefulness-history` is done by then.
-3. The per-session hook token budget: may the three hooks add tokens if the replay shows fewer re-asks and fewer failed retries?
+3. ~~The per-session hook token budget~~ Decided (user, 2026-12-20): **net saving only.** A hook may add tokens only if replayed sessions show it saves more than it adds (fewer re-asks after a restart, fewer repeated failures).
 
 ## Decisions Made
 - Measure first, default second: the same rule as 1.36.0's injection filter (a default changes only on held-out numbers).
