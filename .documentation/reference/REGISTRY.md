@@ -3,7 +3,7 @@ title: Reference Registry
 tier: reference
 domains: [reference]
 status: active
-last_updated: '2026-12-12'
+last_updated: '2026-12-20'
 version: '1.0.0'
 generated: true
 purpose: Quick reference for reference documentation
@@ -59,4 +59,4 @@ purpose: Quick reference for reference documentation
 
 ---
 
-*Last updated: 2026-12-12*
+*Last updated: 2026-12-20*

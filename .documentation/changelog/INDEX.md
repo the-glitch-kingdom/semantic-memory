@@ -3,7 +3,7 @@ title: Changelog Documentation Index
 tier: reference
 domains: [changelog]
 status: active
-last_updated: '2026-12-12'
+last_updated: '2026-12-20'
 version: '1.0.0'
 generated: true
 purpose: Complete listing of changelog documentation
@@ -15,7 +15,7 @@ purpose: Complete listing of changelog documentation
 
 ## Overview
 
-- **Total Documents:** 54
+- **Total Documents:** 55
 - **Domain:** `changelog/`
 - **Category:** development
 - **Load Priority:** 5/10
@@ -31,6 +31,7 @@ purpose: Complete listing of changelog documentation
 | [Phase 2 — Structure + Capture](phase-2-structure.md) | active | 2026-04-23 | 1,431 | Schema, apply_patch, synthesize_note, lint, Stop capture, parsed-doc cache |
 | [Phase 3 — Ingest + Maintenance](phase-3-ingest.md) | active | 2026-04-23 | 1,092 | ingest_source, structured log.md, hierarchical index auto-regen, broken-link lint |
 | [Phase 4 — Routing + Transitions](phase-4-routing.md) | active | 2026-04-23 | 1,208 | research-mode + outage-silence skills, /mode, /vault, mode-aware hooks, transition capture |
+| [Usefulness history](usefulness-history.md) | active | 2026-12-20 | 1,658 | What semantic-memory adds to the agent, measured with and without it release by release; aggregates copied from the private benchmark's history, no question, answer or transcript text. |
 | [v1.0 — Rebrand to semantic-memory](v1-0-rebrand.md) | active | 2026-05-09 | 510 | What v1.0.0 actually changed. Public-facing rename; internal wiring partly left for v1.1.1 to clean up. Storage paths preserved. |
 | [v1.1 — brain-absorption](v1-1-brain-absorption.md) | active | 2026-05-09 | 862 | What v1.1.0 added (brain-absorption — AGENTS.md, sessions, skill bundler, drift detection) and what v1.1.1 fixed (the rebrand wiring v1.0 left half-finished). |
 | [v1.10.0 — retrieval-ready fields](v1-10-0-retrieval-fields.md) | active | 2026-11-07 | 772 | What v1.10.0 changed so the frontmatter fields authors write to be found are searchable (issues 44 and 45), with measured before/after per split and tier, and the targets that were missed. |
@@ -93,4 +94,4 @@ This domain covers: changelog, release, version, shipped
 
 ---
 
-*Last updated: 2026-12-12*
+*Last updated: 2026-12-20*

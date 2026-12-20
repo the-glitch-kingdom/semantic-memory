@@ -3,7 +3,7 @@ title: Documentation Index
 tier: reference
 domains: [root]
 status: active
-last_updated: '2026-12-12'
+last_updated: '2026-12-20'
 version: '1.0.0'
 generated: true
 purpose: Navigation hub for all documentation
@@ -32,7 +32,7 @@ purpose: Navigation hub for all documentation
 | [Testing](#testing) | 1 | Test strategies, fixtures, patterns, integration/e2e |
 | [Troubleshooting](#troubleshooting) | 1 | Debug guides, common issues, solutions |
 | [Workflows](#workflows) | 0 | Process documentation, multi-step operations |
-| [Changelog](#changelog) | 54 | Release notes per version and phase |
+| [Changelog](#changelog) | 55 | Release notes per version and phase |
 | [Operational](#operational) | 20 | Day-to-day operating guides for the plugin |
 | [Reference](#reference) | 7 | Tool, CLI, configuration and frontmatter reference |
 | [Legacy](#legacy) | 5 | Pre-rebrand substrate docs, kept for history |
@@ -222,6 +222,7 @@ purpose: Navigation hub for all documentation
 | [Phase 2 — Structure + Capture](changelog/phase-2-structure.md) | reference | active | 2026-04-23 | Schema, apply_patch, synthesize_note, lint, Stop capture, parsed-doc cache |
 | [Phase 3 — Ingest + Maintenance](changelog/phase-3-ingest.md) | reference | active | 2026-04-23 | ingest_source, structured log.md, hierarchical index auto-regen, broken-link lint |
 | [Phase 4 — Routing + Transitions](changelog/phase-4-routing.md) | reference | active | 2026-04-23 | research-mode + outage-silence skills, /mode, /vault, mode-aware hooks, transition capture |
+| [Usefulness history](changelog/usefulness-history.md) | reference | active | 2026-12-20 | What semantic-memory adds to the agent, measured with and without it release by release; aggregates copied from the private benchmark's history, no question, answer or transcript text. |
 | [v1.0 — Rebrand to semantic-memory](changelog/v1-0-rebrand.md) | reference | active | 2026-05-09 | What v1.0.0 actually changed. Public-facing rename; internal wiring partly left for v1.1.1 to clean up. Storage paths preserved. |
 | [v1.1 — brain-absorption](changelog/v1-1-brain-absorption.md) | reference | active | 2026-05-09 | What v1.1.0 added (brain-absorption — AGENTS.md, sessions, skill bundler, drift detection) and what v1.1.1 fixed (the rebrand wiring v1.0 left half-finished). |
 | [v1.10.0 — retrieval-ready fields](changelog/v1-10-0-retrieval-fields.md) | reference | active | 2026-11-07 | What v1.10.0 changed so the frontmatter fields authors write to be found are searchable (issues 44 and 45), with measured before/after per split and tier, and the targets that were missed. |
@@ -347,13 +348,13 @@ purpose: Navigation hub for all documentation
 
 | Document | Tier | Status | Updated | Purpose |
 |----------|------|--------|----------|---------|
-| [Release Process](deployment/release-process.md) | guide | active | 2026-10-24 | How a semantic-memory release goes out — version fields, PR, npm publish, the plugin marketplace, the offline tarball, and the checks after each |
+| [Release Process](deployment/release-process.md) | guide | active | 2026-12-20 | How a semantic-memory release goes out — version fields, PR, npm publish, the plugin marketplace, the offline tarball, and the checks after each |
 | [Upgrading to 1.36.0](deployment/upgrading-to-1-36.md) | guide | active | 2026-12-11 | Step-by-step upgrade from 1.35.0 to 1.36.0 for each install path (plugin, project .mcp.json, offline tarball, CLI), what to clean up, how to check the shared daemon, how to turn it off and how to roll back. |
 
 ---
 
 ## Maintenance
 
-- **Last generated:** 2026-12-12
+- **Last generated:** 2026-12-20
 - **Run maintenance:** `npx hit-em-with-the-docs maintain`
 - **Regenerate index:** `npx hit-em-with-the-docs index`
