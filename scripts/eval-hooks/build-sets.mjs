@@ -4,7 +4,7 @@
 //
 // usage: node scripts/eval-hooks/build-sets.mjs --out ~/.semantic-memory/eval/hooks-2026-12 [--since 2026-10-01]
 //   edits.jsonl        one Edit/Write/MultiEdit call: {id, session, origin, ts, cwd, tool, file, repo, rel}
-//   restarts.jsonl     one compaction or resume: {session, ts, source, cwd, branch, repo, next: [{tool, arg}] (first 20 tool calls)}
+//   restarts.jsonl     one compaction or resume: {session, ts, source, cwd, branch, repo, next: [{tool, arg, id, result_chars}] (first 20 tool calls)}
 //   sessionstarts.jsonl one SessionStart event: {session, ts, source, repo, hooks: {script: chars}, sm_text_chars, paths, used}
 import { readdirSync, writeFileSync, mkdirSync, existsSync, statSync, createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
@@ -70,6 +70,7 @@ for (const [f, origin] of files) {
   const open = []; // restarts still collecting their next tool calls
   const ssByEvent = new Map(); // SessionStart toolUseID -> start record
   const mine = []; // this transcript's session starts
+  const pending = new Map(); // tool_use id -> next[] entry waiting for its result size
   // streamed: one transcript can pass 512 MB, more than a single string can hold
   for await (const l of createInterface({ input: createReadStream(f), crlfDelay: Infinity })) {
     if (!l || l.length > 5_000_000) continue; // a giant line is an API blob, never an edit or a hook record
@@ -98,11 +99,25 @@ for (const [f, origin] of files) {
       }
       continue;
     }
+    if (r.type === "user" && pending.size) {
+      for (const b of Array.isArray(r.message?.content) ? r.message.content : []) {
+        const e = b?.type === "tool_result" && pending.get(b.tool_use_id);
+        if (!e) continue;
+        const c = b.content;
+        e.result_chars = typeof c === "string" ? c.length : Array.isArray(c) ? c.reduce((n, x) => n + String(x?.text ?? "").length, 0) : 0;
+        pending.delete(b.tool_use_id);
+      }
+      continue;
+    }
     if (r.type !== "assistant") continue;
     for (const b of r.message?.content || []) {
       if (b?.type !== "tool_use") continue;
       const input = b.input || {};
-      for (const o of open) if (o.next.length < 20) o.next.push({ tool: b.name, arg: shortArg(b.name, input) });
+      for (const o of open) if (o.next.length < 20) {
+        const e = { tool: b.name, arg: shortArg(b.name, input), id: b.id };
+        o.next.push(e);
+        pending.set(b.id, e);
+      }
       // a session-start path is used when a later tool call reads or names it
       const sa = shortArg(b.name, input);
       for (const s of mine) for (const p of s.paths) if (sa.includes(p) && !s.used.includes(p)) s.used.push(p);
