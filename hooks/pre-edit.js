@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // pre-edit.js — PreToolUse (Edit|Write|MultiEdit): before an edit, show up to 3 facts/docs that cite the file (v1.37, #126).
 // Reads only the `code-refs.json` sidecar the index writes (no model, no CLI spawn, no network); adds context, never denies.
-// Once per file per session. Off: SEMANTIC_MEMORY_EDIT_HOOK=0. Silent in outage-silence. Any error: exit 0, no output.
+// Once per file per session. Opt-in: SEMANTIC_MEMORY_EDIT_HOOK=1 (Phase 6: notes are on target ~48% and a replay shows no token
+// saving, so the net-saving rule keeps it off by default). Silent in outage-silence. Any error: exit 0, no output.
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, relative, resolve, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isSemanticServer, pluginSources } from "./reconcile.js";
 
-const OFF = /^(0|off|false|no)$/i;
+const ON = /^(1|on|true|yes)$/i;
 const MAX_LINES = 3;
 const GENERATED = /(^|\/)(INDEX\.md|REGISTRY\.md|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|Cargo\.lock|poetry\.lock|Gemfile\.lock|composer\.lock|go\.sum)$|(^|\/)(dist|node_modules)\//;
 const CHANGELOG = /(^|\/)changelog\//;
@@ -86,7 +87,7 @@ function markShown(root, sid, files) {
 
 /** The hook body; returns the context text to add, or "". */
 export async function run(input, env = process.env) {
-  if (OFF.test(String(env.SEMANTIC_MEMORY_EDIT_HOOK ?? "").trim())) return "";
+  if (!ON.test(String(env.SEMANTIC_MEMORY_EDIT_HOOK ?? "").trim())) return "";
   if (!/^(Edit|Write|MultiEdit)$/.test(String(input.tool_name))) return "";
   const file = input.tool_input?.file_path;
   if (typeof file !== "string" || !file) return "";

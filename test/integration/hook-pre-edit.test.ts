@@ -36,7 +36,7 @@ describe("PreToolUse pre-edit hook", () => {
     const r = spawnSync("node", [HOOK], {
       input: raw ?? JSON.stringify({ cwd: project, session_id: "s1", ...input }),
       encoding: "utf8", cwd: project, timeout: 15_000,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: project, ...env },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: project, SEMANTIC_MEMORY_EDIT_HOOK: "1", ...env },
     });
     expect(r.status).toBe(0); // never blocks
     expect(r.stderr).toBe("");
@@ -96,6 +96,7 @@ describe("PreToolUse pre-edit hook", () => {
 
   it("the off switch and outage-silence silence it", async () => {
     expect(run(edit("src/retry.ts", "Edit", "off"), { SEMANTIC_MEMORY_EDIT_HOOK: "0" })).toBeNull();
+    expect(run(edit("src/retry.ts", "Edit", "unset"), { SEMANTIC_MEMORY_EDIT_HOOK: "" })).toBeNull(); // opt-in: off by default
     await mkdir(join(project, ".claude", ".semantic-memory"), { recursive: true });
     await writeFile(join(project, ".claude", ".semantic-memory", "mode"), "outage-silence");
     expect(run(edit("src/retry.ts", "Edit", "outage"))).toBeNull();
@@ -113,7 +114,7 @@ describe("PreToolUse pre-edit hook", () => {
     await writeFile(side, good);
     const bare = await mkdtemp(join(tmpdir(), "sm-pre-edit-bare-"));
     try {
-      const r = spawnSync("node", [HOOK], { input: JSON.stringify({ cwd: bare, session_id: "z", tool_name: "Edit", tool_input: { file_path: join(bare, "a.ts") } }), encoding: "utf8", cwd: bare, env: { ...process.env, CLAUDE_PROJECT_DIR: bare } });
+      const r = spawnSync("node", [HOOK], { input: JSON.stringify({ cwd: bare, session_id: "z", tool_name: "Edit", tool_input: { file_path: join(bare, "a.ts") } }), encoding: "utf8", cwd: bare, env: { ...process.env, CLAUDE_PROJECT_DIR: bare, SEMANTIC_MEMORY_EDIT_HOOK: "1" } });
       expect([r.status, r.stdout, r.stderr]).toEqual([0, "", ""]);
     } finally { await rm(bare, { recursive: true, force: true }); }
   });

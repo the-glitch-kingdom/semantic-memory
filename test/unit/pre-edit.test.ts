@@ -10,7 +10,7 @@ const SIDE = ".documentation/.semantic-sidekick-index/code-refs.json";
 const info = (over: object = {}) => ({ title: "t", fact: false, instead: false, excerpt: "an excerpt", ...over });
 const sidecar = (files: Record<string, string[]>, docs: Record<string, object>) => put(SIDE, JSON.stringify({ version: 1, docs, files }));
 const input = (file: string, over: object = {}) => ({ cwd: root, session_id: "s1", tool_name: "Edit", tool_input: { file_path: join(root, file) }, ...over });
-const env = (over: object = {}) => ({ CLAUDE_PROJECT_DIR: root, ...over }) as NodeJS.ProcessEnv;
+const env = (over: object = {}) => ({ CLAUDE_PROJECT_DIR: root, SEMANTIC_MEMORY_EDIT_HOOK: "1", ...over }) as NodeJS.ProcessEnv;
 const srcs = () => [{ path: join(root, ".documentation") }];
 
 beforeEach(() => {
@@ -84,6 +84,7 @@ describe("run", () => {
   it("is silent when switched off and in outage-silence", async () => {
     sidecar(facts, docs);
     expect(await run(input("src/a.ts"), env({ SEMANTIC_MEMORY_EDIT_HOOK: "0" }))).toBe("");
+    expect(await run(input("src/a.ts", { session_id: "default-off" }), { CLAUDE_PROJECT_DIR: root } as NodeJS.ProcessEnv)).toBe(""); // opt-in
     put(".claude/.semantic-memory/mode", "outage-silence");
     expect(await run(input("src/a.ts"), env())).toBe("");
     put(".claude/.semantic-memory/mode", "research");
