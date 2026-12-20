@@ -38,14 +38,14 @@ Out of scope:
     - facts added (git log over the knowledge-base folder);
     - background tasks killed by the restart: dropped, because Claude Code already reports them on resume and compaction.
   - [x] Where to keep the per-project "last session" marker (`.claude/.semantic-memory/`), and how to stop concurrent sessions from fighting over it.
-- [ ] Phase 2: Measurement first (labelled sets local only, redacted, never sent to Jev; nothing from them goes in a public file)
+- [x] Phase 2: Measurement first (labelled sets local only, redacted, never sent to Jev; nothing from them goes in a public file)
   - [x] Failure set:
     - real failures from `failures.jsonl` and transcripts, each labelled with the fact that should show, or none;
     - zero-match greps excluded;
     - split 70/30 dev/held-out, with the held-out half never used for tuning.
-  - [ ] Edit set: real Edit/Write calls from transcripts, each labelled with the facts or docs that should show, or none. Record the share of edits on cited files.
-  - [ ] Restart set: compaction and resume points from transcripts, each with what the agent re-asked or re-discovered in the next turns (the "lost state").
-  - [ ] Baselines on 1.36.0:
+  - [x] Edit set: real Edit/Write calls from transcripts, each labelled with the facts or docs that should show, or none. Record the share of edits on cited files.
+  - [x] Restart set: compaction and resume points from transcripts, each with what the agent re-asked or re-discovered in the next turns (the "lost state").
+  - [x] Baselines on 1.36.0:
     - failure hook precision, recall and tokens per failure;
     - share of edits that would get a note;
     - the session-start injection's tokens and on-target rate.
