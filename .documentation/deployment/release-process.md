@@ -101,7 +101,7 @@ A release is not closed until what it adds to the agent is measured and recorded
 2. Run `semantic-retrieval/release-gate.sh <version>` on a quiet machine and add it with `history.py add-gate`. Measure `history.py latency` and add it with the failure-hook counts via `history.py add-hook`.
 3. After about a week of real use, run the miner over your own sessions and add the field row with `history.py add-field`.
 4. Run `history.py compare <previous row> <new row>` for each row type. Read the drift anchor first: if it says the environment changed, the change is not from the plugin alone.
-5. Run `cleanup.py --apply`, then `history.py render --public --doc <this repo>/.documentation/changelog/usefulness-history.md`, and commit that file here. It holds aggregates only, never question, answer or transcript text.
+5. Run `cleanup.py --apply`, then `history.py --doc <this repo>/.documentation/changelog/usefulness-history.md render --public`, and commit that file here. It holds aggregates only, never question, answer or transcript text.
 
 ## See also
 
