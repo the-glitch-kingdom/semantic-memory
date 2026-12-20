@@ -30,7 +30,7 @@ last_validated: '2026-12-11'
 
 # Feature request ledger
 
-A history of what we build and whether it helped. One row per request item. Add a row when an item is accepted; fill the effect when it ships; never delete a row (a declined item stays, with the reason). KPIs: ranking (top-3 paths, floors in `test/retrieval-eval/baseline.json`), tokens per tool (estimator ceil(chars/4), eval `tokens` section), RSS (`eval --via mcp`, `scripts/multi-session.mjs`), hook precision and recall (labelled prompt sets). PR numbers are filled in when the PR exists. Per-release detail: the `v1-*` docs in this folder.
+A history of what we build and whether it helped. One row per request item. Add a row when an item is accepted; fill the effect when it ships; never delete a row (a declined item stays, with the reason). KPIs: ranking (top-3 paths, floors in `test/retrieval-eval/baseline.json`), tokens per tool (estimator ceil(chars/4), eval `tokens` section), RSS (`eval --via mcp`, `scripts/multi-session.mjs`), hook precision and recall (labelled prompt sets). PR numbers are filled in when the PR exists. Per-release detail: the `v1-*` docs in this folder. With vs without semantic-memory, release by release (success, cost, time, tokens, gate, hook and field rows): [usefulness-history.md](usefulness-history.md).
 
 ## #118 memory footprint and shared server (asked by TheGlitchKing, from running several sessions)
 
