@@ -88,15 +88,17 @@ Out of scope:
   - [ ] `--check` style regression numbers recorded where the eval can hold them, and the token KPI unchanged for the MCP tools.
     - Open: the failure numbers are held by `eval-failures --gate phrase`; no MCP tool output changed (`src/mcp/context.ts` only writes the sidecar); the token KPI is confirmed by Phase 10's `BAND=1 bash scripts/gate-release.sh 1.36.0` (heavy tier, not run per phase).
 - [ ] Phase 7: End-to-end measurement (#124 harness)
-  - [ ] If `usefulness-history` is done: run its ablation on 1.37.0 against 1.36.0 (budget: Key Question 2) and the transcript miner after a week of use. Record the repeated-failure rate and the restart re-ask rate.
+  - [ ] If `usefulness-history` is done: run its ablation on 1.37.0 against 1.36.0 (budget: Key Question 2) and put the numbers in the CHANGELOG and the changelog doc.
+  - The week-later transcript miner (repeated-failure rate, restart re-ask rate, the card's default) moved to #138 (user, 2026-12-23), so the plan can close after the ablation.
   - [ ] Otherwise: record the replay numbers and note the gap in the release.
   - Judge for the round: memreq stays at 3 Sonnet votes. A 1-vote judge was tested 2026-12-23 and rejected (20 of 240
     verdicts flipped vs 3 votes, bar 12; benchmark PR #5). Budget the round at about $168 (memreq answers ~$56 +
     judge ~$68, 58-question set ~$39, plugin-eval ~$5): about 2 five-hour windows, best run overnight in two halves.
-- [ ] Phase 8: Release prep
-  - [ ] Version 1.37.0 in all five fields (`package.json`, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, `AGENTS.md`), then `npm install --package-lock-only --ignore-scripts`.
-  - [ ] CHANGELOG: what changed, the measured numbers (precision, recall, tokens, latency), the defaults and their off switches.
-- [ ] Phase 9: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+- [x] Phase 8: Release prep
+  - [x] Version 1.37.0 in all five fields (`package.json`, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, `AGENTS.md`), then `npm install --package-lock-only --ignore-scripts`.
+  - [x] CHANGELOG: what changed, the measured numbers (precision, recall, tokens, latency), the defaults and their off switches. (Benchmark numbers: a `TODO(phase-7)` line, filled by Phase 7.)
+- [x] Phase 9: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
+  - Done 2026-12-23: no debug output, `.only`, TODO or commented-out code in the branch diff; every new export is used. `scripts/eval-hooks/build-sets.mjs` stays (#138 re-measures the restart re-ask rate with it). Scratch files lived outside the repo.
 - [ ] Phase 10: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
   - [ ] Unit tests:
     - failure query building and the subject gate (a ugrep fact on an npm failure must not show);
