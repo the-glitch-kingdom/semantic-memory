@@ -82,15 +82,16 @@ Out of scope:
   - [x] Write the last-session marker at SessionEnd, plus a SessionStart fallback, with atomic writes. Concurrent sessions each read the marker before writing theirs.
   - [x] Decide from the restart set whether the card replaces or joins the generic session-start search; record the decision.
   - [x] Off switch: `SEMANTIC_MEMORY_SESSION_CARD=0`.
-- [ ] Phase 6: Hook budget across the three
+- [x] Phase 6: Hook budget across the three
   - [x] Total tokens added per session by all hooks, before and after, on replayed sessions. No new hook may push the per-session total up by more than it saves (Key Question 3).
     - Done 2026-12-20 (notes.md "Phase 6"). Card: at most ~125 tokens per start, ~460 per session; the post-restart calls it fully answers cost ~665 per compaction and ~398 per resume, ~1,440 per session (upper bound). **On by default**, confirmed or reverted by Phase 7's restart re-ask rate. Pre-edit hook: ~125 tokens per showing, ~900 per session editing cited files, ~48% on target, no replay-visible token saving: **opt-in** (`SEMANTIC_MEMORY_EDIT_HOOK=1`). Failure hook: opt-in; shows on ~1.5% of failures instead of 41.9%.
-  - [ ] `--check` style regression numbers recorded where the eval can hold them, and the token KPI unchanged for the MCP tools.
+  - [x] `--check` style regression numbers recorded where the eval can hold them, and the token KPI unchanged for the MCP tools.
+    - Done 2026-12-23 by Phase 10's gate: tokens per tool identical to 1.36.0 on every tool.
     - Open: the failure numbers are held by `eval-failures --gate phrase`; no MCP tool output changed (`src/mcp/context.ts` only writes the sidecar); the token KPI is confirmed by Phase 10's `BAND=1 bash scripts/gate-release.sh 1.36.0` (heavy tier, not run per phase).
 - [ ] Phase 7: End-to-end measurement (#124 harness)
   - [ ] If `usefulness-history` is done: run its ablation on 1.37.0 against 1.36.0 (budget: Key Question 2) and put the numbers in the CHANGELOG and the changelog doc.
   - The week-later transcript miner (repeated-failure rate, restart re-ask rate, the card's default) moved to #138 (user, 2026-12-23), so the plan can close after the ablation.
-  - [ ] Otherwise: record the replay numbers and note the gap in the release.
+  - [x] Otherwise: record the replay numbers and note the gap in the release. (n/a: `usefulness-history` is done, #124 closed.)
   - Judge for the round: memreq stays at 3 Sonnet votes. A 1-vote judge was tested 2026-12-23 and rejected (20 of 240
     verdicts flipped vs 3 votes, bar 12; benchmark PR #5). Budget the round at about $168 (memreq answers ~$56 +
     judge ~$68, 58-question set ~$39, plugin-eval ~$5): about 2 five-hour windows, best run overnight in two halves.
@@ -99,7 +100,7 @@ Out of scope:
   - [x] CHANGELOG: what changed, the measured numbers (precision, recall, tokens, latency), the defaults and their off switches. (Benchmark numbers: a `TODO(phase-7)` line, filled by Phase 7.)
 - [x] Phase 9: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - Done 2026-12-23: no debug output, `.only`, TODO or commented-out code in the branch diff; every new export is used. `scripts/eval-hooks/build-sets.mjs` stays (#138 re-measures the restart re-ask rate with it). Scratch files lived outside the repo.
-- [ ] Phase 10: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
+- [x] Phase 10: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
   - [x] Unit tests:
     - failure query building and the subject gate (a ugrep fact on an npm failure must not show);
     - zero-match grep skip;
@@ -118,10 +119,11 @@ Out of scope:
     - Done: failure code unchanged since 5fe573e (the Phase 3 measurement). `eval-failures --gate phrase` at 0.50 with every fact (no time filter, a regression reference): dev 30/39, held-out 10/16. Default stays opt-in.
   - [x] Each new test watched failing once (break the code, see red, restore).
     - Done: matcher without MultiEdit (1 red), pre-edit printing a deny (2 red), pre-edit exiting 3 (2 red), program check always true in `failureEvidence` (3 red, incl. the new ugrep case after strengthening it to exit code 141). All restored.
-  - [ ] `npm run test:full` (hooks changed) and `BAND=1 bash scripts/gate-release.sh 1.36.0`: ranking and tokens per tool unchanged.
+  - [x] `npm run test:full` (hooks changed) and `BAND=1 bash scripts/gate-release.sh 1.36.0`: ranking and tokens per tool unchanged.
+    - Done 2026-12-23. Fast 178 files / 1,412 tests pass. Heavy: `hook-multi-source.test.ts` fixed (see Errors); all heavy files pass (the ones that timed out under CI-runner load ~265 re-run at low load: 7/7). Eval: 30/31 files pass; `real-corpus-eval.test.ts` passes at 3d5ef64 in a clean worktree, twice (held-out paraphrase @3 hybrid 15, semantic 9, @8 17/17; main 14e95a5 fails semantic at 8). In the checkout it read hybrid 14 because the test indexes 104 ignored `.documentation/reports/` files (KB fact). Gate `BAND=1 bash scripts/gate-release.sh 1.36.0`: PASS, compare IDENTICAL, 0 changed top-3 on every arm, no tool's tokens rose.
   - [x] Real Claude Code session: a failure with a known fact, an edit of a cited file and a `/compact`, each showing the expected context once.
     - Done 2026-12-23 (`claude -p --plugin-dir <checkout>`, Haiku, an invented demo repo, ~$0.03): card at startup and after `/compact`; pre-edit note on the Edit of the cited file; failure fact shown on the first `npm run deploy` ("it names \"npm error missing script deploy\""), silent on the second; `SessionEnd` wrote the marker. **Finding (pre-existing since 1.7, not changed):** with jev mode on (`SEMANTIC_MEMORY_JEV=1` in the user's settings `env`, which overrides the shell) the failure hook's 1.5 s budget includes the ~1.1-1.6 s CLI search, so the jev check is usually skipped and nothing shows. It showed only with `--settings '{"env":{"SEMANTIC_MEMORY_JEV":"0"}}'`.
-- [ ] Phase 11: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
+- [x] Phase 11: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
   - [x] `.documentation/architecture/injection-points.md`: the pre-edit hook, the session card, the failure hook default.
   - [x] `.documentation/reference/configuration-reference.md`: `SEMANTIC_MEMORY_EDIT_HOOK`, `SEMANTIC_MEMORY_SESSION_CARD`, the failure hook default.
   - [x] `.documentation/operational/modes-guide.md` and `skills/vault-first/SKILL.md`: what shows when, and how the agent should treat it.
@@ -130,7 +132,7 @@ Out of scope:
   - [x] `.documentation/changelog/v1-37-0-right-moment.md` (new) and the request ledger rows for #125–#127 with measured effects.
   - [x] README hook table, `.claude/CLAUDE.md` vault-first section, AGENTS.md regenerated if contract text changed.
   - [x] KB facts for any gotcha found (tagged `gotcha`, with `## Instead` and `verify_command`).
-  - Done 2026-12-23: AGENTS.md needs no regeneration (it lists tools, none changed). Ledger rows say PR "pending" and the changelog page has a `TODO(phase-7)` line: fill both at release. Facts: `a-plugin-hook-run-by-hand-needs-claude-plugin-root`, `the-cli-search-exits-before-code-refs-json-is-written`, `a-fact-written-after-the-failure-inflates-failure-hook-precision`.
+  - Done 2026-12-23: AGENTS.md needs no regeneration (it lists tools, none changed). Ledger rows say PR "pending" and the changelog page has a `TODO(phase-7)` line: fill both at release. Facts: `a-plugin-hook-run-by-hand-needs-claude-plugin-root`, `the-cli-search-exits-before-code-refs-json-is-written`, `a-fact-written-after-the-failure-inflates-failure-hook-precision`, `the-real-corpus-eval-indexes-ignored-reports-in-a-checkout`.
 
 ## Key Questions
 1. ~~The failure hook default bar~~ Decided (user, 2026-12-11): held-out precision ≥ 95%; below it the hook stays opt-in.
@@ -152,7 +154,7 @@ Out of scope:
 - Phase 10: a self-hosted CI runner on this machine pushed load to ~265; heavy and eval files timed out (setup hooks 600-900 s, MCP request timeouts), none a ranking assertion. Re-run at low load.
 
 ## Status
-**Phases 1-6 and 8-9 done; 10-11 nearly (2026-12-23).** Next: Phase 7 benchmark round overnight (~$168), then fill the `TODO(phase-7)` lines, PR, release. Branch `feat/memory-at-the-right-moment` (local, not pushed).
+**Phases 1-6 and 8-11 done (2026-12-23).** Next: Phase 7 benchmark round overnight (~$168), then fill the `TODO(phase-7)` lines, PR, release. Branch `feat/memory-at-the-right-moment` (local, not pushed).
 
 ---
 
