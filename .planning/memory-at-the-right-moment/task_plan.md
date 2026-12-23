@@ -90,6 +90,9 @@ Out of scope:
 - [ ] Phase 7: End-to-end measurement (#124 harness)
   - [ ] If `usefulness-history` is done: run its ablation on 1.37.0 against 1.36.0 (budget: Key Question 2) and the transcript miner after a week of use. Record the repeated-failure rate and the restart re-ask rate.
   - [ ] Otherwise: record the replay numbers and note the gap in the release.
+  - Judge for the round: memreq stays at 3 Sonnet votes. A 1-vote judge was tested 2026-12-23 and rejected (20 of 240
+    verdicts flipped vs 3 votes, bar 12; benchmark PR #5). Budget the round at about $168 (memreq answers ~$56 +
+    judge ~$68, 58-question set ~$39, plugin-eval ~$5): about 2 five-hour windows, best run overnight in two halves.
 - [ ] Phase 8: Release prep
   - [ ] Version 1.37.0 in all five fields (`package.json`, both `.claude-plugin/marketplace.json` fields, `.claude-plugin/plugin.json`, `AGENTS.md`), then `npm install --package-lock-only --ignore-scripts`.
   - [ ] CHANGELOG: what changed, the measured numbers (precision, recall, tokens, latency), the defaults and their off switches.
