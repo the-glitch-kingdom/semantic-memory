@@ -3,7 +3,7 @@ title: Documentation Index
 tier: reference
 domains: [root]
 status: active
-last_updated: '2026-12-20'
+last_updated: '2026-12-23'
 version: '1.0.0'
 generated: true
 purpose: Navigation hub for all documentation
@@ -32,7 +32,7 @@ purpose: Navigation hub for all documentation
 | [Testing](#testing) | 1 | Test strategies, fixtures, patterns, integration/e2e |
 | [Troubleshooting](#troubleshooting) | 1 | Debug guides, common issues, solutions |
 | [Workflows](#workflows) | 0 | Process documentation, multi-step operations |
-| [Changelog](#changelog) | 55 | Release notes per version and phase |
+| [Changelog](#changelog) | 56 | Release notes per version and phase |
 | [Operational](#operational) | 20 | Day-to-day operating guides for the plugin |
 | [Reference](#reference) | 7 | Tool, CLI, configuration and frontmatter reference |
 | [Legacy](#legacy) | 5 | Pre-rebrand substrate docs, kept for history |
@@ -71,7 +71,7 @@ purpose: Navigation hub for all documentation
 | [Architecture — the Five Layers](architecture/architecture-layers.md) | reference | active | 2026-10-25 | Each of the 5 layers with responsibilities, key files, contracts, gotchas, plus the opt-in v1.7 skill loop layer and the Jev bridge |
 | [Code graph - code nodes, grounding and entity cards](architecture/code-graph.md) | reference | active | 2026-11-08 | How semantic-memory puts code into the graph (v1.16.0, issue 58) - the hit-em-with-the-docs graph export it reads, the fallback from code spans, the grounding penalty, entity cards and undocumented names. |
 | [Indices and storage — every file semantic-memory writes](architecture/indices-and-storage.md) | reference | active | 2026-10-25 | Comprehensive map of every file and directory semantic-memory creates on disk. Use for backup planning, gitignore decisions, disk-usage forensics, and v2.0 migration prep. |
-| [Injection Points](architecture/injection-points.md) | reference | active | 2026-12-08 | Every place semantic-sidekick touches Claude's context — symptom→check table |
+| [Injection Points](architecture/injection-points.md) | reference | active | 2026-12-23 | Every place semantic-sidekick touches Claude's context — symptom→check table |
 | [MCP server internals — composition, context, per-domain tool modules](architecture/mcp-internals.md) | reference | active | 2026-10-24 | How the MCP server is structured internally — composition root, shared context, per-domain tool modules. Read this if you're adding a new MCP tool or debugging tool registration. |
 | [Schema and Provenance](architecture/schema-and-provenance.md) | reference | active | 2026-04-23 | vault.schema.yml, 4 types, lint rules, provenance frontmatter |
 | [The shared server (daemon and stub)](architecture/shared-server.md) | reference | active | 2026-12-11 | How one semantic-memory daemon serves every session and project of an install in 1.36.0, the process model, socket and permissions, project binding, idle unload, version handling, the GC rule, and what is and is not shared. |
@@ -195,7 +195,7 @@ purpose: Navigation hub for all documentation
 
 | Document | Tier | Status | Updated | Purpose |
 |----------|------|--------|----------|---------|
-| [Troubleshooting](troubleshooting/troubleshooting.md) | guide | active | 2026-10-28 | Symptom / cause / fix across all 5 layers + v1.x additions (sessions, AGENTS.md, drift, state migration). Each entry has a symptom, a likely cause, and a specific diagnostic command. |
+| [Troubleshooting](troubleshooting/troubleshooting.md) | guide | active | 2026-12-23 | Symptom / cause / fix across all 5 layers + v1.x additions (sessions, AGENTS.md, drift, state migration). Each entry has a symptom, a likely cause, and a specific diagnostic command. |
 
 ---
 
@@ -217,7 +217,7 @@ purpose: Navigation hub for all documentation
 
 | Document | Tier | Status | Updated | Purpose |
 |----------|------|--------|----------|---------|
-| [Feature request ledger](changelog/feature-requests.md) | reference | active | 2026-12-11 | One row per request item (not per issue) with who asked, its status, the PR and the measured effect on ranking, tokens per tool, RSS and hook precision or recall, so we can see whether a feature made the agent more useful. |
+| [Feature request ledger](changelog/feature-requests.md) | reference | active | 2026-12-23 | One row per request item (not per issue) with who asked, its status, the PR and the measured effect on ranking, tokens per tool, RSS and hook precision or recall, so we can see whether a feature made the agent more useful. |
 | [Phase 1 — Activation Layer](changelog/phase-1-activation.md) | reference | active | 2026-04-23 | What the Phase 1 activation layer shipped: hooks, vault-first skill, CLAUDE.md rule |
 | [Phase 2 — Structure + Capture](changelog/phase-2-structure.md) | reference | active | 2026-04-23 | Schema, apply_patch, synthesize_note, lint, Stop capture, parsed-doc cache |
 | [Phase 3 — Ingest + Maintenance](changelog/phase-3-ingest.md) | reference | active | 2026-04-23 | ingest_source, structured log.md, hierarchical index auto-regen, broken-link lint |
@@ -260,6 +260,7 @@ purpose: Navigation hub for all documentation
 | [v1.33.0 - ranking limit and diversity](changelog/v1-33-0-ranking-limit-and-diversity.md) | reference | active | 2026-12-04 | What the ranking-limit-and-diversity plan changed for issues |
 | [v1.33.0 - vault and docs federation](changelog/v1-33-0-vault-docs-federation.md) | reference | active | 2026-12-08 | What the vault-docs-federation plan changed for issue |
 | [v1.36.0 - shared server, grep steering, injection filter](changelog/v1-36-0-shared-server.md) | reference | active | 2026-12-11 | What the shared-server plan changed for issues |
+| [v1.37.0 - memory at the right moment](changelog/v1-37-0-right-moment.md) | reference | active | 2026-12-23 | What the memory-at-the-right-moment plan changed for issues |
 | [v1.4.0 — resident-expert bridge (lexicon, symptom capture, query expansion)](changelog/v1-4-0-resident-bridge.md) | reference | active | 2026-07-10 | What v1.4.0 added — a golden eval harness, archive path-class down-weighting, injection hygiene for the vault-context block, a learned human-to-artifact lexicon with propose-and-confirm capture, verbatim symptom capture, two-tier query expansion, and a token-frugal tool surface. Tool count 41→42 (manage_lexicon). |
 | [v1.5.0 — the expert-character layer (dossiers, usage-feedback ranking, session paging, speaker profile)](changelog/v1-5-0-expert-character.md) | reference | active | 2026-07-11 | What v1.5.0 added — entity dossiers with two-hop retrieval and lexicon-alias fold-in, usage-feedback ranking that consumes the v1.3.1 selection log plus a decoys lint, Stop/SessionStart session paging (digest-as-proposal), and a speaker profile learned via correction cues. Tool count 42→44 (manage_dossier, manage_profile). |
 | [v1.5.2 — docs index freshness (issue](changelog/v1-5-2-docs-index-freshness.md) | reference | active | 2026-10-24 | What v1.5.2 fixed: stale cached index rebuilt at startup, watcher working under chokidar 5, one bad doc no longer failing the whole index, hooks searching every semantic-* notes path, capture-pending kept per session, and the dependency audit. |
@@ -294,7 +295,7 @@ purpose: Navigation hub for all documentation
 | [Lexicon & Query Expansion — Operating Guide](operational/lexicon-guide.md) | guide | active | 2026-07-10 | How to operate the v1.4.0 human-to-LLM bridge day to day — add and inspect lexicon aliases, resolve alias_conflicts, capture verbatim symptoms, and understand Tier-1/Tier-2 query expansion. |
 | [Logs and Events (log.md)](operational/logs-and-events.md) | reference | active | 2026-04-23 | log.md format, auto-kinds, state-delta preload, future-Claude usage |
 | [Long-term memory guide](operational/long-term-memory-guide.md) | guide | active | 2026-11-11 | How to search old docs generations (long-term memory) on request, what is never searched by default, how to rebuild a frozen generation, and what the session-start notice means. |
-| [Modes Guide](operational/modes-guide.md) | guide | active | 2026-10-28 | vault-first / research / outage-silence entry signals, behavior, misroute recovery |
+| [Modes Guide](operational/modes-guide.md) | guide | active | 2026-12-23 | vault-first / research / outage-silence entry signals, behavior, misroute recovery |
 | [Retrieval Eval Guide](operational/retrieval-eval-guide.md) | guide | active | 2026-11-07 | How to measure retrieval on your own vault with semantic-memory eval - question sets, generated questions, floors, the noise band, all versus clean. |
 | [Retrieval Tuning Guide](operational/retrieval-tuning-guide.md) | guide | active | 2026-11-07 | How search_hybrid ranks, how frontmatter fields are indexed, what confidence and no_strong_match mean, which knobs exist (index_fields, ranking, path_class.exclude, graph.exclude_hubs, rerank), what lost, and how to run and extend the retrieval eval. |
 | [Search gaps - reading gaps and handing it to hewtd](operational/search-gaps-guide.md) | guide | active | 2026-11-07 | How do I find the questions my docs failed to answer, read the gaps report, and hand it to `hewtd reconcile --gaps`? |
@@ -315,7 +316,7 @@ purpose: Navigation hub for all documentation
 | Document | Tier | Status | Updated | Purpose |
 |----------|------|--------|----------|---------|
 | [CLI Reference](reference/cli-reference.md) | reference | active | 2026-11-08 | Every semantic-memory subcommand + flags + env vars + exit codes. Covers v1.1 skills tree, v1.2 migrate-state, v1.3 confidence-decay (healthcheck --fix, decay-config, decay-trace), v1.3.1 selection-stats telemetry introspection, the v1.4.0 lexicon subcommand group, the v1.5.0 dossier + profile subcommand groups, and the v1.7.0 skill-loop, jev-mode, skills lint and skill-eval commands. |
-| [Configuration Reference](reference/configuration-reference.md) | reference | active | 2026-11-07 | Every config file, env var, schema field, and tunable. Includes v1.2 .gitignore additions, v1.1+ runtime state files, the v1.3 decay schema block, the v1.3.1 telemetry block, the v1.4.0 path_class + tools.conditional schema blocks, the SEMANTIC_MEMORY_INJECT_MIN_SCORE env var, the lexicon-cache.json state file, the v1.5.0 usage_boost schema block + dossier-cache.json state file, the v1.5.2 per-session capture-pending format and multi-path hook discovery, the v1.6 failure-hook env vars and failure-shown.json, the v1.7 skill-loop and jev-mode env vars, repo config file and state files, and the v1.7.2 server-name rule, doc-search redirect switch and doc-search-redirect.json. |
+| [Configuration Reference](reference/configuration-reference.md) | reference | active | 2026-12-23 | Every config file, env var, schema field, and tunable. Includes v1.2 .gitignore additions, v1.1+ runtime state files, the v1.3 decay schema block, the v1.3.1 telemetry block, the v1.4.0 path_class + tools.conditional schema blocks, the SEMANTIC_MEMORY_INJECT_MIN_SCORE env var, the lexicon-cache.json state file, the v1.5.0 usage_boost schema block + dossier-cache.json state file, the v1.5.2 per-session capture-pending format and multi-path hook discovery, the v1.6 failure-hook env vars and failure-shown.json, the v1.7 skill-loop and jev-mode env vars, repo config file and state files, and the v1.7.2 server-name rule, doc-search redirect switch and doc-search-redirect.json. |
 | [Frontmatter spec — every field, what it does, who reads it](reference/frontmatter-spec.md) | reference | active | 2026-10-24 | Authoritative field-by-field spec for note frontmatter. Covers every field the indexer / lint / search tools read, what types they expect, what defaults apply, and which tools surface them. Includes the v1.4.0 symptoms field and alias note type, plus the v1.5.0 entity/aliases fields and the dossier + profile note types, how invalid YAML is handled (v1.5.2/v1.6.1), and the measured effect of symptoms on failure lookup (v1.6). |
 | [gaps.v1 export - what semantic-memory fills](reference/gaps-format.md) | reference | active | 2026-11-07 | How does `semantic-memory gaps --json` fill hewtd's gaps.v1 format, and how are used_doc, clustering, redaction and dropped queries decided? |
 | [Hooks Reference](reference/hooks-reference.md) | reference | active | 2026-10-25 | SessionStart / UserPromptSubmit / Stop / PostToolUseFailure / PostToolUse (Skill) / SessionEnd hook contracts + state files (current to v1.7.0) |
@@ -355,6 +356,6 @@ purpose: Navigation hub for all documentation
 
 ## Maintenance
 
-- **Last generated:** 2026-12-20
+- **Last generated:** 2026-12-23
 - **Run maintenance:** `npx hit-em-with-the-docs maintain`
 - **Regenerate index:** `npx hit-em-with-the-docs index`

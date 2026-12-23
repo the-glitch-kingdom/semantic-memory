@@ -100,29 +100,37 @@ Out of scope:
 - [x] Phase 9: Cleanup -- remove junk and unused code this work created: scratch/test scripts, debug files, probe logging, one-off test functions, commented-out code, dead code from abandoned approaches (MANDATORY)
   - Done 2026-12-23: no debug output, `.only`, TODO or commented-out code in the branch diff; every new export is used. `scripts/eval-hooks/build-sets.mjs` stays (#138 re-measures the restart re-ask rate with it). Scratch files lived outside the repo.
 - [ ] Phase 10: Validate success through comprehensive testing -- we need to validate success thoroughly through comprehensive testing of our changes (MANDATORY)
-  - [ ] Unit tests:
+  - [x] Unit tests:
     - failure query building and the subject gate (a ugrep fact on an npm failure must not show);
     - zero-match grep skip;
     - path lookup (cited, uncited, generated and renamed files);
     - once-per-file state;
     - card rendering with each source missing;
     - the marker under two concurrent sessions.
-  - [ ] Hook e2e through `hooks.json` with real stdin payloads: PostToolUseFailure, PreToolUse Edit/Write/MultiEdit, SessionStart startup/resume/compact. Each off switch silences its hook.
-  - [ ] Failure paths: no index, a corrupt sidecar, `gh` missing or hanging, git not a repo, a read-only folder. Each hook exits 0 quietly and never blocks.
-  - [ ] Latency: pre-edit p95 < 100 ms on a ~1k-doc corpus, card < 1 s, failure hook p95 recorded.
-  - [ ] Regression: re-run the held-out failure set; precision meets the bar or the default stays off.
-  - [ ] Each new test watched failing once (break the code, see red, restore).
+    - Done 2026-12-23: all were in place (`test/unit/{failure-query,pre-edit,session-card,code-refs}.test.ts`); added an explicit ugrep-fact/npm-failure case. The zero-match grep reaches the failure hook only as a compound grep with error "Exit code 1", skipped by `noErrorText` (tested in `hook-failure.test.ts`).
+  - [x] Hook e2e through `hooks.json` with real stdin payloads: PostToolUseFailure, PreToolUse Edit/Write/MultiEdit, SessionStart startup/resume/compact. Each off switch silences its hook.
+    - Done: new `test/integration/hooks-json-routing.test.ts` runs every matching `hooks.json` command via `sh -c` with `CLAUDE_PLUGIN_ROOT` and real stdin, and checks the matchers route Edit/Write/MultiEdit, failures and session events to the new code. Off switches: `session-card.test.ts`, `pre-edit.test.ts`, `hook-pre-edit.test.ts`, `hook-failure.test.ts`.
+  - [x] Failure paths: no index, a corrupt sidecar, `gh` missing or hanging, git not a repo, a read-only folder. Each hook exits 0 quietly and never blocks.
+    - Done: existing unit/integration cases plus the new routing test (every hook, no index, not a repo, read-only folder: exit 0, valid or empty JSON, never deny/block).
+  - [x] Latency: pre-edit p95 < 100 ms on a ~1k-doc corpus, card < 1 s, failure hook p95 recorded.
+    - Done 2026-12-23 (load < 1): pre-edit on a 1.3k-doc RE-InvestorHub copy (1,274 docs, 2,237 cited paths, sidecar 963 KB) p50 36-40 ms, p95 43-44 ms, 19/19 cited files shown, ~151 tokens; uncited p50 31-39 ms. Card on this repo p50 570 / p95 752 ms with `gh`, 57 / 60 ms without. Failure hook p50 1.1 s, p95 1.6 s (12 runs; the CLI search). Gotcha: hand runs need `CLAUDE_PLUGIN_ROOT` (KB fact).
+  - [x] Regression: re-run the held-out failure set; precision meets the bar or the default stays off.
+    - Done: failure code unchanged since 5fe573e (the Phase 3 measurement). `eval-failures --gate phrase` at 0.50 with every fact (no time filter, a regression reference): dev 30/39, held-out 10/16. Default stays opt-in.
+  - [x] Each new test watched failing once (break the code, see red, restore).
+    - Done: matcher without MultiEdit (1 red), pre-edit printing a deny (2 red), pre-edit exiting 3 (2 red), program check always true in `failureEvidence` (3 red, incl. the new ugrep case after strengthening it to exit code 141). All restored.
   - [ ] `npm run test:full` (hooks changed) and `BAND=1 bash scripts/gate-release.sh 1.36.0`: ranking and tokens per tool unchanged.
-  - [ ] Real Claude Code session: a failure with a known fact, an edit of a cited file and a `/compact`, each showing the expected context once.
+  - [x] Real Claude Code session: a failure with a known fact, an edit of a cited file and a `/compact`, each showing the expected context once.
+    - Done 2026-12-23 (`claude -p --plugin-dir <checkout>`, Haiku, an invented demo repo, ~$0.03): card at startup and after `/compact`; pre-edit note on the Edit of the cited file; failure fact shown on the first `npm run deploy` ("it names \"npm error missing script deploy\""), silent on the second; `SessionEnd` wrote the marker. **Finding (pre-existing since 1.7, not changed):** with jev mode on (`SEMANTIC_MEMORY_JEV=1` in the user's settings `env`, which overrides the shell) the failure hook's 1.5 s budget includes the ~1.1-1.6 s CLI search, so the jev check is usually skipped and nothing shows. It showed only with `--settings '{"env":{"SEMANTIC_MEMORY_JEV":"0"}}'`.
 - [ ] Phase 11: Documentation pass -- a full hit-em-with-the-docs pass to create/update/deprecate as many docs as needed to capture all our changes: new procedures, tools, troubleshooting steps, gotchas, KB articles, etc. Never include secrets or passwords (MANDATORY)
-  - [ ] `.documentation/architecture/injection-points.md`: the pre-edit hook, the session card, the failure hook default.
-  - [ ] `.documentation/reference/configuration-reference.md`: `SEMANTIC_MEMORY_EDIT_HOOK`, `SEMANTIC_MEMORY_SESSION_CARD`, the failure hook default.
-  - [ ] `.documentation/operational/modes-guide.md` and `skills/vault-first/SKILL.md`: what shows when, and how the agent should treat it.
-  - [ ] `skills/outage-silence/SKILL.md`: which of the three stay quiet during an incident.
-  - [ ] `.documentation/troubleshooting/troubleshooting.md`: "a note shows on every edit", "the card is wrong or slow", how to turn each off.
-  - [ ] `.documentation/changelog/v1-37-0-right-moment.md` (new) and the request ledger rows for #125–#127 with measured effects.
-  - [ ] README hook table, `.claude/CLAUDE.md` vault-first section, AGENTS.md regenerated if contract text changed.
-  - [ ] KB facts for any gotcha found (tagged `gotcha`, with `## Instead` and `verify_command`).
+  - [x] `.documentation/architecture/injection-points.md`: the pre-edit hook, the session card, the failure hook default.
+  - [x] `.documentation/reference/configuration-reference.md`: `SEMANTIC_MEMORY_EDIT_HOOK`, `SEMANTIC_MEMORY_SESSION_CARD`, the failure hook default.
+  - [x] `.documentation/operational/modes-guide.md` and `skills/vault-first/SKILL.md`: what shows when, and how the agent should treat it.
+  - [x] `skills/outage-silence/SKILL.md`: which of the three stay quiet during an incident.
+  - [x] `.documentation/troubleshooting/troubleshooting.md`: "a note shows on every edit", "the card is wrong or slow", how to turn each off.
+  - [x] `.documentation/changelog/v1-37-0-right-moment.md` (new) and the request ledger rows for #125–#127 with measured effects.
+  - [x] README hook table, `.claude/CLAUDE.md` vault-first section, AGENTS.md regenerated if contract text changed.
+  - [x] KB facts for any gotcha found (tagged `gotcha`, with `## Instead` and `verify_command`).
+  - Done 2026-12-23: AGENTS.md needs no regeneration (it lists tools, none changed). Ledger rows say PR "pending" and the changelog page has a `TODO(phase-7)` line: fill both at release. Facts: `a-plugin-hook-run-by-hand-needs-claude-plugin-root`, `the-cli-search-exits-before-code-refs-json-is-written`, `a-fact-written-after-the-failure-inflates-failure-hook-precision`.
 
 ## Key Questions
 1. ~~The failure hook default bar~~ Decided (user, 2026-12-11): held-out precision ≥ 95%; below it the hook stays opt-in.
@@ -140,10 +148,11 @@ Out of scope:
 - Failure labels: rebuild the 1.6 set (`scripts/eval-failures/`) with failures since October and judge with Claude subagents as in 1.6; never commit it (public repo).
 
 ## Errors Encountered
-- (none yet)
+- Phase 10 `test:full`: `hook-multi-source.test.ts` (heavy) still expected the seeded search on `startup`; the card replaces it there. Fixed to use `clear`. Heavy tests are not run per phase, so a default change in a hook reached them only here.
+- Phase 10: a self-hosted CI runner on this machine pushed load to ~265; heavy and eval files timed out (setup hooks 600-900 s, MCP request timeouts), none a ranking assertion. Re-run at low load.
 
 ## Status
-**Phase 1 done 2026-12-11.** Next: Phase 2 (measurement), which waits on Key Question 1 (the precision bar). Branch `feat/memory-at-the-right-moment` (local, not pushed).
+**Phases 1-6 and 8-9 done; 10-11 nearly (2026-12-23).** Next: Phase 7 benchmark round overnight (~$168), then fill the `TODO(phase-7)` lines, PR, release. Branch `feat/memory-at-the-right-moment` (local, not pushed).
 
 ---
 

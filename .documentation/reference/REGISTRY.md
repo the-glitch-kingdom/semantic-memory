@@ -3,7 +3,7 @@ title: Reference Registry
 tier: reference
 domains: [reference]
 status: active
-last_updated: '2026-12-20'
+last_updated: '2026-12-23'
 version: '1.0.0'
 generated: true
 purpose: Quick reference for reference documentation
@@ -33,9 +33,9 @@ purpose: Quick reference for reference documentation
 
 ## Recently Updated
 
+- [Configuration Reference](configuration-reference.md) - 2026-12-23
 - [CLI Reference](cli-reference.md) - 2026-11-08
 - [MCP Tools Reference (45 tools)](mcp-tools-reference.md) - 2026-11-08
-- [Configuration Reference](configuration-reference.md) - 2026-11-07
 - [gaps.v1 export - what semantic-memory fills](gaps-format.md) - 2026-11-07
 - [Learned skill format — the skill_loop frontmatter block and its lint rules](skill-format.md) - 2026-11-03
 
@@ -59,4 +59,4 @@ purpose: Quick reference for reference documentation
 
 ---
 
-*Last updated: 2026-12-20*
+*Last updated: 2026-12-23*

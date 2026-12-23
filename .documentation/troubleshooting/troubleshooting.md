@@ -5,8 +5,8 @@ domains: [troubleshooting]
 audience: [developers]
 tags: [troubleshooting, debugging, failure-modes, diagnostics, v1.7.0, v1.8.0, skill-loop, auto-mode, jev-mode]
 status: active
-last_updated: '2026-10-28'
-version: '1.7.2'
+last_updated: '2026-12-23'
+version: '1.37.0'
 purpose: Symptom / cause / fix across all 5 layers + v1.x additions (sessions, AGENTS.md, drift, state migration). Each entry has a symptom, a likely cause, and a specific diagnostic command.
 load_priority: 9
 ---
@@ -530,6 +530,29 @@ Architecture: [shared-server](../architecture/shared-server.md). Upgrade: [upgra
 ### The daemon answers for the wrong project, or its first embed fails
 - The project is named only by the hello line the stub sends; a daemon never uses its own cwd or env for it. If a tool such as `session_run` seems to act on another folder, check the stub's cwd.
 - `Cannot read properties of undefined (reading 'create')` on the first embed (plugin installs, 1.36.0 before the fix): `onnxruntime-node` resolved to a half-evaluated module; fixed by a `createRequire` fallback in `resolveOnnxRuntime`. Update.
+
+## v1.37.0 right-moment hooks (issues #125, #126, #127)
+
+What each shows and when: [injection-points](../architecture/injection-points.md) sections 1, 3b and 3e. Every one exits 0 on any error and never blocks a tool call.
+
+### A note shows on every edit
+- **Cause:** the pre-edit hook is on (`SEMANTIC_MEMORY_EDIT_HOOK=1`). It shows once per file per session, so a note on every edit means many different cited files, or a new session id each time (each `claude -p` run is a new session).
+- **Fix:** unset `SEMANTIC_MEMORY_EDIT_HOOK` (it is opt-in) and start a new session. `cat .claude/.semantic-memory/edit-shown.json` lists the files already shown this session. A note that keeps showing for a generated file means its name is not in the skip list (`GENERATED` in `hooks/pre-edit.js`).
+
+### No note before editing a file the docs cite
+- **Check, in order:** `SEMANTIC_MEMORY_EDIT_HOOK=1` is set; `<notes>/.semantic-sidekick-index/code-refs.json` exists (a 1.37 server writes it once the code graph loads after a session start, sync or reindex; an index last opened by 1.36 has none); the file is listed under `files` in it (`jq '.files["src/x.ts"]' code-refs.json`); the mode is not outage-silence; the file was not already shown this session.
+- Testing the hook by hand outside Claude Code: set `CLAUDE_PLUGIN_ROOT` to the plugin folder. Without it a plugin install finds no notes folder and the hook prints nothing.
+
+### The card is wrong, stale or slow
+- **Plan line out of date:** the card reads the newest `.planning/*/task_plan.md` that still has an unchecked phase, and quotes its `## Status` line as written. Update the plan's Status line.
+- **No "since" line:** there is no `.claude/.semantic-memory/last-session.json` yet (written at `SessionEnd`), or nothing changed since it.
+- **Slow (about 2 s):** `gh` is slow or hung; it is cut at 2 s. `SEMANTIC_MEMORY_CARD_NO_GH=1` drops the PR line and the call (the card then takes about 0.06 s).
+- **No card at all:** not a git repo, the event was `clear`, or `SEMANTIC_MEMORY_SESSION_CARD=0`.
+- **Off:** `SEMANTIC_MEMORY_SESSION_CARD=0` restores the 1.36 `<vault-state-since>` block and seeded search.
+
+### The failure hook stays quiet after a failure a fact covers
+- Since 1.37 a fact shows only when it repeats a run of 5 words from the error's first lines, or the error is a bare exit code (not 1 or 2) that the fact names with the failed program. Put the error's own wording in the fact's body or `symptoms:` block. Errors under 10 characters and bare exit codes 1 and 2 are never searched. `SIDEKICK_DEBUG=1` prints the search and the evidence check.
+- `semantic-memory eval-failures --gate phrase` replays the rule over a labelled set.
 
 ## The golden diagnostic sequence
 

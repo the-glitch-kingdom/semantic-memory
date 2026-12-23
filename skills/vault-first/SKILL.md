@@ -94,9 +94,11 @@ The UserPromptSubmit hook already expands your query through the learned lexicon
 
 ## Interaction with hooks
 
-Two hooks participate in this mode:
+These hooks participate in this mode:
 
-- **`SessionStart` hook** — runs a hybrid search seeded from cwd and branch, injects the top-K hits as a `<vault-context>` block at session start. You should see it in your context when this skill first activates.
+- **`SessionStart` hook** — on startup, resume and compaction (v1.37) it shows a `<vault-card>`: branch, last commit, open PRs, active plan and phase, and what changed since the last session. Use it for orientation instead of re-running `git status`, `gh pr list` or re-reading the plan; re-check only what you are about to act on. On `clear` (or with `SEMANTIC_MEMORY_SESSION_CARD=0`) it runs a hybrid search seeded from cwd and branch instead and injects the top-K hits as a `<vault-context>` block.
+- **`PreToolUse` pre-edit hook** (v1.37, opt-in `SEMANTIC_MEMORY_EDIT_HOOK=1`) — before you edit a file the docs cite, `<vault-context source="pre-edit">` lists up to 3 facts and docs about it, gotchas first. Read a gotcha's `## Instead` before editing; about half are on target, so confirm one applies before changing course.
+- **`PostToolUseFailure` hook** (opt-in `SEMANTIC_MEMORY_FAILURE_HOOK=1`) — after a failed command, `<vault-fact source="tool-failure">` names a fact that repeats the error's words. Check it applies before acting on it.
 - **`UserPromptSubmit` hook** — runs a keyword search on each user prompt, fingerprinted against recent queries, and injects a `<vault-context>` block if the fingerprint is new. That is why you sometimes see injected hits and sometimes don't — the hook deliberately suppresses re-firing for near-identical prompts.
 
 If you see `<vault-context source="sessionstart">` or `<vault-context source="prompt">` in your context, those are hook outputs. Treat them as the vault speaking first.

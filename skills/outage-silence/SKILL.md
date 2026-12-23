@@ -52,7 +52,8 @@ Do the draft. Offer it as a dry-run `synthesize_note` for the user to review bef
 
 ## Interaction with hooks
 
-- `SessionStart` preload still fires — ignore it unless the user brings it up.
+- `SessionStart` preload still fires — ignore it unless the user brings it up. After a restart or compaction the `<vault-card>` (v1.37) shows branch, PR and plan state: useful orientation, no doc text. SessionStart resets the mode to `vault-first`, so re-enter with `/mode outage-silence` if the incident is still live.
+- Pre-edit notes (v1.37) and the failure-time fact lookup stay quiet in this mode, even when switched on.
 - `UserPromptSubmit` injection still fires — ignore unless explicitly consulted. (v1.36: grep steering after a grep is silent in this mode; a grep is never denied.)
 - `Stop` hook transition-capture: on exit from outage-silence, the transition-capture path emits a postmortem-specific prompt (not the generic capture prompt). Respect it.
 

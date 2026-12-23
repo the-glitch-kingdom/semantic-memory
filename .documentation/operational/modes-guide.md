@@ -5,8 +5,8 @@ domains: [operational]
 audience: [developers]
 tags: [modes, routing, vault-first, research, outage-silence]
 status: active
-last_updated: '2026-10-28'
-version: '1.7.2'
+last_updated: '2026-12-23'
+version: '1.37.0'
 purpose: vault-first / research / outage-silence entry signals, behavior, misroute recovery
 load_priority: 9
 ---
@@ -52,6 +52,10 @@ Works in any mode, including outage-silence. The one sanctioned way to read the 
 2. **Project-scoped prose questions trigger `search_hybrid` automatically.** "How do we deploy?" → Claude searches, reads 2–3 hits, answers with citations.
 3. **Every project-question answer cites or deflects.** Cite: "per `runbooks/deploy.md`". Deflect: "not in vault; nearest misses were X.md, Y.md."
 4. **Offers to capture when answering from outside the vault.** One-line offer, user decides.
+5. **Uses what the hooks show at the right moment (v1.37).** Each block is a pointer, not an instruction:
+   - `<vault-card>` at startup, resume and compaction: branch, last commit, open PRs, active plan and phase, what changed since the last session. Trust it for orientation instead of re-running `git status`/`gh pr list`/reading the plan; re-check only what you are about to act on. On by default (`SEMANTIC_MEMORY_SESSION_CARD=0` turns it off).
+   - `<vault-context source="pre-edit">` before editing a cited file (opt-in, `SEMANTIC_MEMORY_EDIT_HOOK=1`): up to 3 facts and docs about that file, gotchas first. Read a gotcha's `## Instead` before the edit; about half of these notes are on target, so check one applies before changing course.
+   - `<vault-fact source="tool-failure">` after a failed command (opt-in, `SEMANTIC_MEMORY_FAILURE_HOOK=1`): a fact that repeats the error's words. Check it applies before acting on it.
 
 **What it does NOT do:**
 - Automatically file notes — the user (or skill description) decides when to call `synthesize_note`.
@@ -104,6 +108,8 @@ Works in any mode, including outage-silence. The one sanctioned way to read the 
 4. **`/vault` escape hatch remains active.** If the user needs the vault, they ask explicitly.
 5. **No capture-cue chatter mid-session.** The Stop hook accumulates pending, but Claude doesn't surface it until exit.
 6. **No failure-time fact lookup.** Even with `SEMANTIC_MEMORY_FAILURE_HOOK=1`, the `PostToolUseFailure` hook injects nothing in outage-silence (v1.6+).
+6b. **No pre-edit notes.** Even with `SEMANTIC_MEMORY_EDIT_HOOK=1`, the `PreToolUse` pre-edit hook adds nothing in outage-silence (v1.37).
+6c. **The where-things-stand card still shows after a restart or compaction** (v1.37): SessionStart resets the mode to `vault-first` (as it always has), and the card carries only git, PR and plan state, no doc text. Re-enter with `/mode outage-silence` if the incident is still live.
 7. **No grep steering.** A grep of an indexed docs folder goes straight through with nothing added: no extra step during an incident (v1.7.2; in v1.36 the redirect became post-grep steering, silent in this mode too).
 
 **Stop-hook behavior:**

@@ -121,6 +121,12 @@ describe("failureEvidence", () => {
     expect(failureEvidence("Exit code 137", "pkill -f vite", pkill)).toBeNull();
     expect(failureEvidence("Exit code 144", "docker stop x", pkill)).toBeNull();
   });
+  it("a ugrep fact does not show for an npm failure", () => {
+    const ugrep = "ugrep needs -Q to search for a literal string; without it the pattern is a regex and npm-style ranges fail with Exit code 141.";
+    expect(failureEvidence("npm ERR! code ERESOLVE\nnpm ERR! ERESOLVE unable to resolve dependency tree", "npm install", ugrep)).toBeNull();
+    expect(failureEvidence("Exit code 141", "npm install", ugrep)).toBeNull(); // same code, another program
+    expect(failureEvidence("Exit code 141", "ugrep -r 'a[1-2]' .", ugrep)).toBe("ugrep, exit code 141");
+  });
   it("does not take a program inside another word", () => {
     expect(failureEvidence("Exit code 144", "kill 12", "pkill -f fails with Exit code 144")).toBeNull();
   });

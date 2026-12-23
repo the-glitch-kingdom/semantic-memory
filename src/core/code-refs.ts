@@ -31,6 +31,8 @@ export function excerptOf(d: Pick<IndexedDocument, "purpose" | "content" | "fron
  * Repo path -> docs citing it, from the code graph. A ref counts when it is a resolvable file ref of this repo (`resolved !== false`,
  * the path is `file ?? target`, no `repo`, not a folder); export-style refs carry `file` empty and `resolved: null`, so anything
  * stricter drops nearly all of them.
+ * shortcut: a folder is dropped only when written with a trailing slash; a bare folder name (`backend`) stays (264 of 2,237 keys on
+ * a 1.3k-doc corpus). Harmless, no Edit targets a folder; drop them with a stat at build time if the sidecar size ever matters.
  */
 export function buildCodeRefs(docs: IndexedDocument[], code: CodeData | null): CodeRefs {
   const out: CodeRefs = { version: 1, docs: {}, files: {} };
