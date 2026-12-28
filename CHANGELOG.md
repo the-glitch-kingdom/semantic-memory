@@ -8,7 +8,7 @@ All notable changes to semantic-memory (formerly semantic-sidekick) will be docu
 
 Issues #125, #126 and #127: recorded knowledge at the three moments an agent needs it without knowing to ask (after a failure, before an edit, at a restart or compaction). Each was measured on labelled real sessions before any default changed; only the session card is on by default. No MCP tool output changed. Nothing blocks a tool call.
 
-TODO(phase-7): benchmark numbers, 1.37.0 against 1.36.0.
+No end-to-end gain in answer accuracy or cost is claimed for this release. The effects measured per hook are in the table below.
 
 ### Added
 

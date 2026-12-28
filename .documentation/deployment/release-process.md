@@ -14,7 +14,7 @@ tags:
   - plugin
   - offline
 status: active
-last_updated: '2026-12-20'
+last_updated: '2026-12-28'
 version: 1.6.1
 purpose: How a semantic-memory release goes out — version fields, PR, npm
   publish, the plugin marketplace, the offline tarball, and the checks after
@@ -95,13 +95,13 @@ Check: `claude plugin list` shows the new version, and the installed `hooks/hook
 
 ## 7. Usefulness row (the release closes after it)
 
-A release is not closed until what it adds to the agent is measured and recorded in [usefulness-history.md](../changelog/usefulness-history.md). The row may land in a follow-up PR. The work runs in the private benchmark repo (`glitch-plugin-benchmark`, `agent-efficiency/README.md` "Per-release routine"):
+A release is not closed until what it adds to the agent is measured and recorded in the private benchmark repo's history. The public copy, [usefulness-history.md](../changelog/usefulness-history.md), is updated only when the maintainer decides to publish a round. The row may land in a follow-up PR. The work runs in the private benchmark repo (`glitch-plugin-benchmark`, `agent-efficiency/README.md` "Per-release routine"):
 
 1. After the plugin update, rebuild the pilot snapshot's indexes, then run the core arms (`memory-layer-full`, `no-semantic-memory`, `no-memory-layer`) on both question sets with `ablate.py`, score them with `score.py --judge-v2` and add each with `history.py add`.
 2. Run `semantic-retrieval/release-gate.sh <version>` on a quiet machine and add it with `history.py add-gate`. Measure `history.py latency` and add it with the failure-hook counts via `history.py add-hook`.
 3. After about a week of real use, run the miner over your own sessions and add the field row with `history.py add-field`.
 4. Run `history.py compare <previous row> <new row>` for each row type. Read the drift anchor first: if it says the environment changed, the change is not from the plugin alone.
-5. Run `cleanup.py --apply`, then `history.py --doc <this repo>/.documentation/changelog/usefulness-history.md render --public`, and commit that file here. It holds aggregates only, never question, answer or transcript text.
+5. Run `history.py render` and `cleanup.py --apply`. Only once the maintainer has approved publishing the round, run `history.py --doc <this repo>/.documentation/changelog/usefulness-history.md render --public`, and commit that file here. It holds aggregates only, never question, answer or transcript text.
 
 ## See also
 

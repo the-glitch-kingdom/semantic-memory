@@ -88,8 +88,9 @@ Out of scope:
   - [x] `--check` style regression numbers recorded where the eval can hold them, and the token KPI unchanged for the MCP tools.
     - Done 2026-12-23 by Phase 10's gate: tokens per tool identical to 1.36.0 on every tool.
     - Open: the failure numbers are held by `eval-failures --gate phrase`; no MCP tool output changed (`src/mcp/context.ts` only writes the sidecar); the token KPI is confirmed by Phase 10's `BAND=1 bash scripts/gate-release.sh 1.36.0` (heavy tier, not run per phase).
-- [ ] Phase 7: End-to-end measurement (#124 harness)
-  - [ ] If `usefulness-history` is done: run its ablation on 1.37.0 against 1.36.0 (budget: Key Question 2) and put the numbers in the CHANGELOG and the changelog doc.
+- [x] Phase 7: End-to-end measurement (#124 harness)
+  - [x] If `usefulness-history` is done: run its ablation on 1.37.0 against 1.36.0 (budget: Key Question 2) and record the numbers (user, 2026-12-28: in the private benchmark repo only, not in public files).
+    - Done 2026-12-28: both question sets ran to completion on 1.37.0 and are recorded in the private history. The CHANGELOG and changelog doc claim no end-to-end gain.
   - Started 2026-12-27 19:56 on the branch build 03562e6 (npm pack of a clean worktree, installed as the marketplace plugin at `cache/.../semantic-memory/1.37.0`; 1.36.0 left in place). Runner and log: `~/.semantic-memory/eval/phase7-1.37.0/` (`run-phase7.sh`, `run.log`, aggregates only); results `results/2026-12-27-full` and `-memreq` in the benchmark repo. It puts the install back to 1.36.0 after the answer batches. The warm-up found two card bugs, fixed first (afc7de9 marker root, 03562e6 local date). Only the card is exercised: the arms are read-only and the other two hooks are opt-in.
   - The week-later transcript miner (repeated-failure rate, restart re-ask rate, the card's default) moved to #138 (user, 2026-12-23), so the plan can close after the ablation.
   - [x] Otherwise: record the replay numbers and note the gap in the release. (n/a: `usefulness-history` is done, #124 closed.)
@@ -156,7 +157,7 @@ Out of scope:
 - Phase 10: a self-hosted CI runner on this machine pushed load to ~265; heavy and eval files timed out (setup hooks 600-900 s, MCP request timeouts), none a ranking assertion. Re-run at low load.
 
 ## Status
-**Phases 1-6 and 8-11 done (2026-12-23).** Next: Phase 7 benchmark round overnight (~$168), then fill the `TODO(phase-7)` lines, PR, release. Branch `feat/memory-at-the-right-moment` (local, not pushed).
+**All phases done (2026-12-28).** Next: PR, then the release once the user approves the merge and publish.
 
 ---
 

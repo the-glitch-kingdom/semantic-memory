@@ -13,7 +13,7 @@ tags:
   - pre-edit
   - failure-hook
 status: active
-last_updated: '2026-12-23'
+last_updated: '2026-12-28'
 version: 1.37.0
 purpose: What the memory-at-the-right-moment plan changed for issues #125, #126 and #127, with the measured effects
 load_priority: 5
@@ -42,7 +42,7 @@ Each was measured on labelled real sessions before a default changed (labelled s
 | #125 failure hook | evidence rule: a shared run of 5 error words, or a bare exit code (not 1/2) named with the program; errors under 10 characters and exit codes 1/2 skipped | right 18 of 19 (dev) and 4 of 5 (held-out) against 22 of 293 before, counting facts that existed at the failure; shows on ~1.5% of failures instead of 41.9%; ~90 tokens each; p50 ~1.1 s (the CLI search, as before) | opt-in, `SEMANTIC_MEMORY_FAILURE_HOOK=1` (held-out has only 20 answerable failures, short of 40) |
 | eval | `eval-failures --gate phrase` replays the rule; `scripts/eval-hooks/build-sets.mjs` builds the edit, restart and session-start sets from transcripts | | |
 
-Benchmark round, 1.37.0 against 1.36.0: TODO(phase-7). Field numbers after a week of use (repeated-failure rate, restart re-ask rate, the card's default): #138.
+The end-to-end benchmark round is recorded in the private benchmark repo; no end-to-end gain in answer accuracy or cost is claimed for this release. It exercises only the card (its runs are read-only, and the other two hooks are opt-in). Field numbers after a week of use (repeated-failure rate, restart re-ask rate, the card's default): #138.
 
 ## Rejected on the way
 
