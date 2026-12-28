@@ -59,6 +59,18 @@ describe("card rendering", () => {
     expect(card.length / 4).toBeLessThanOrEqual(300);
   });
 
+  it("says the local date, not the UTC one (an evening in Phoenix is already tomorrow in UTC)", async () => {
+    fixture();
+    const tz = process.env.TZ;
+    process.env.TZ = "America/Phoenix";
+    try {
+      const card = await buildCard({ projectRoot: dir, now: new Date("2026-12-28T02:45:00Z"), env: { ...process.env, SEMANTIC_MEMORY_CARD_NO_GH: "1" } });
+      expect(card).toContain("Today 2026-12-27.");
+    } finally {
+      if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+    }
+  });
+
   it("leaves out each missing source and says nothing when only the date is left", async () => {
     // no git, no plan, no marker
     expect(await buildCard({ projectRoot: dir, notesPaths: [] })).toBe("");

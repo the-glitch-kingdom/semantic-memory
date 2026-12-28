@@ -63,7 +63,7 @@ const uniq = (s) => [...new Set(s.split("\n").map((l) => l.trim()).filter(Boolea
 export async function buildCard({ projectRoot, notesPaths = [], since = null, now = new Date(), env = process.env, ghTimeoutMs = 2000 }) {
   const git = (args) => run("git", args, projectRoot, 800, env);
   const inRepo = (await git(["rev-parse", "--is-inside-work-tree"])) === "true";
-  const lines = [`Today ${now.toISOString().slice(0, 10)}.`];
+  const lines = [`Today ${new Date(now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)}.`]; // local date, not UTC
   let ghP = Promise.resolve("");
   if (inRepo) {
     const branch = (await git(["branch", "--show-current"])) || "(detached)";
