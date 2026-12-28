@@ -38,7 +38,7 @@ function fixture() {
 
 function hook(input: object, env: Record<string, string> = {}, timeout = 15_000) {
   const t = Date.now();
-  const r = spawnSync("node", [HOOK], { input: JSON.stringify({ cwd: dir, ...input }), cwd: dir, encoding: "utf8", timeout, env: { ...process.env, SIDEKICK_VAULT_PATH: join(dir, "docs"), ...env } });
+  const r = spawnSync("node", [HOOK], { input: JSON.stringify({ cwd: dir, ...input }), cwd: dir, encoding: "utf8", timeout, env: { ...process.env, SIDEKICK_VAULT_PATH: join(dir, "docs"), CLAUDE_PROJECT_DIR: dir, ...env } });
   return { status: r.status, ms: Date.now() - t, ctx: r.stdout ? (JSON.parse(r.stdout).hookSpecificOutput?.additionalContext ?? "") : "" };
 }
 
@@ -148,6 +148,17 @@ describe("hook e2e (real stdin)", () => {
     const clear = hook({ hook_event_name: "SessionStart", source: "clear" }, env);
     expect(r.ctx).not.toContain("<vault-card>");
     expect(r.ctx.replace(/date="[^"]*"/, "")).toBe(clear.ctx.replace(/date="[^"]*"/, ""));
+  });
+
+  it("after a cd the marker and the card stay at the project root (no stray sub/.claude)", () => {
+    mkdirSync(join(dir, "sub"), { recursive: true });
+    const sub = (input: object) => hook({ cwd: join(dir, "sub"), ...input });
+    expect(sub({ hook_event_name: "SessionEnd", session_id: "cd" }).status).toBe(0);
+    expect(JSON.parse(readFileSync(marker(), "utf8")).session_id).toBe("cd");
+    expect(existsSync(join(dir, "sub", ".claude"))).toBe(false);
+    const fromSub = hook({ hook_event_name: "SessionStart", source: "compact", cwd: join(dir, "sub") }, env).ctx;
+    expect(fromSub).toContain("Plan ");
+    expect(fromSub).toBe(hook({ hook_event_name: "SessionStart", source: "compact" }, env).ctx);
   });
 
   it("SessionEnd writes the marker", () => {

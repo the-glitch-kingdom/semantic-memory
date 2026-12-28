@@ -151,6 +151,7 @@ Out of scope:
 
 ## Errors Encountered
 - Phase 10 `test:full`: `hook-multi-source.test.ts` (heavy) still expected the seeded search on `startup`; the card replaces it there. Fixed to use `clear`. Heavy tests are not run per phase, so a default change in a hook reached them only here.
+- Phase 7 warm-up (2026-12-27): exit 4, workspace changed. The SessionEnd marker went under `input.cwd`, which follows the session's `cd` (the run had cd'd into `.documentation`), leaving `.documentation/.claude/.semantic-memory/last-session.json`. Fixed: marker and card use `CLAUDE_PROJECT_DIR || input.cwd` (as pre-edit does); regression test in `session-card.test.ts` (red without the fix). The round runs on the fixed commit.
 - Phase 10: a self-hosted CI runner on this machine pushed load to ~265; heavy and eval files timed out (setup hooks 600-900 s, MCP request timeouts), none a ranking assertion. Re-run at low load.
 
 ## Status

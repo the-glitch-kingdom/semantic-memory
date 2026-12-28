@@ -763,8 +763,9 @@ async function handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessi
   const sinceMs = Date.now() - 14 * 24 * 60 * 60 * 1000;
   const sinceIso = new Date(sinceMs).toISOString();
   const stateBlock = card ? "" : formatStateDeltaBlock(sinceIso, queryRecentLogViaCli(cliBin, vaultPath, sinceIso, 30));
+  const cardRoot = process.env.CLAUDE_PROJECT_DIR || projectRoot; // same root as the SessionEnd marker, even after a cd
   const cardBlock = card
-    ? await buildCard({ projectRoot, notesPaths: sources.map((s) => s.path), since: readMarker(statePath(projectRoot, "last-session").resolvedRead) }).catch(() => "")
+    ? await buildCard({ projectRoot: cardRoot, notesPaths: sources.map((s) => s.path), since: readMarker(statePath(cardRoot, "last-session").resolvedRead) }).catch(() => "")
     : "";
 
   // Phase 8 (drift detection): inline fast-tier check. Hard requirements: <100ms total,
@@ -1362,8 +1363,9 @@ async function main() {
     return;
   }
   if (eventName === "SessionEnd") {
-    // the last-session marker for the next card's "since"; independent of any vault
-    writeMarker(statePath(projectRoot, "last-session").writePath, sessionId);
+    // the last-session marker for the next card's "since"; independent of any vault. At the project root: input.cwd
+    // is wherever the session last cd'd to, so a `cd docs` would leave a stray docs/.claude/ behind
+    writeMarker(statePath(process.env.CLAUDE_PROJECT_DIR || projectRoot, "last-session").writePath, sessionId);
     return;
   }
   await loadFeatures();
