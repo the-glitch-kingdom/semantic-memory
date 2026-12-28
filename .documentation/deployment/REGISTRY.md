@@ -3,7 +3,7 @@ title: Deployment Registry
 tier: reference
 domains: [deployment]
 status: active
-last_updated: '2026-12-23'
+last_updated: '2026-12-28'
 version: '1.0.0'
 generated: true
 purpose: Quick reference for deployment documentation
@@ -28,7 +28,7 @@ purpose: Quick reference for deployment documentation
 
 ## Recently Updated
 
-- [Release Process](release-process.md) - 2026-12-20
+- [Release Process](release-process.md) - 2026-12-28
 - [Upgrading to 1.36.0](upgrading-to-1-36.md) - 2026-12-11
 
 ## By Status
@@ -51,4 +51,4 @@ purpose: Quick reference for deployment documentation
 
 ---
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-28*

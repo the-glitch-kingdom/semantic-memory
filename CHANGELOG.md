@@ -18,6 +18,7 @@ No end-to-end gain in answer accuracy or cost is claimed for this release. The e
 
 ### Changed
 
+- The real-corpus and long-term evals run on this repo's docs and date frozen at the commit their floors were measured on, so only code moves their scores. No floor changed.
 - #125: the failure hook (still opt-in, `SEMANTIC_MEMORY_FAILURE_HOOK=1`) shows a fact only with evidence that it names this failure: a shared run of 5 error words, or a bare exit code other than 1/2 named with the command's program, on facts scoring at least 0.50. It skips errors under 10 characters and bare exit codes 1 and 2 before searching, and says what the fact names.
 
 ### Measured (labelled real sessions; facts that existed at the failure)

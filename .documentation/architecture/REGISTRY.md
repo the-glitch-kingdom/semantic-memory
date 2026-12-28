@@ -3,7 +3,7 @@ title: Architecture Registry
 tier: reference
 domains: [architecture]
 status: active
-last_updated: '2026-12-23'
+last_updated: '2026-12-28'
 version: '1.0.0'
 generated: true
 purpose: Quick reference for architecture documentation
@@ -61,4 +61,4 @@ purpose: Quick reference for architecture documentation
 
 ---
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-28*

@@ -156,6 +156,8 @@ Out of scope:
 - Phase 7 warm-up (2026-12-27): exit 4, workspace changed. The SessionEnd marker went under `input.cwd`, which follows the session's `cd` (the run had cd'd into `.documentation`), leaving `.documentation/.claude/.semantic-memory/last-session.json`. Fixed: marker and card use `CLAUDE_PROJECT_DIR || input.cwd` (as pre-edit does); regression test in `session-card.test.ts` (red without the fix). The round runs on the fixed commit.
 - Phase 10: a self-hosted CI runner on this machine pushed load to ~265; heavy and eval files timed out (setup hooks 600-900 s, MCP request timeouts), none a ranking assertion. Re-run at low load.
 
+- Release validation (2026-12-28): `real-corpus-eval` and `long-term-eval` one question below floor. Not the code: the first drifts with the date (docs decay), the second with this repo's own docs (proved by swapping docs and code between 1.36.0 and 1.37.0). Fixed by freezing docs and clock (`test/retrieval-eval/frozen-docs.ts`); no floor changed; 1.36.0 and 1.37.0 code score the same.
+
 ## Status
 **All phases done (2026-12-28).** Next: PR, then the release once the user approves the merge and publish.
 

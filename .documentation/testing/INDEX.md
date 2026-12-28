@@ -3,7 +3,7 @@ title: Testing Documentation Index
 tier: reference
 domains: [testing]
 status: active
-last_updated: '2026-12-23'
+last_updated: '2026-12-28'
 version: '1.0.0'
 generated: true
 purpose: Complete listing of testing documentation
@@ -26,7 +26,7 @@ purpose: Complete listing of testing documentation
 
 | Document | Status | Updated | Words | Purpose |
 |----------|--------|---------|-------|---------|
-| [Tests and Validation](tests-and-validation.md) | active | 2026-12-09 | 2,096 | Test layout, per-file coverage, Phase 1 activation suite, fresh-install validation |
+| [Tests and Validation](tests-and-validation.md) | active | 2026-12-09 | 2,136 | Test layout, per-file coverage, Phase 1 activation suite, fresh-install validation |
 
 ## Keywords
 
@@ -39,4 +39,4 @@ This domain covers: test, testing, tests, unit, unit-test, integration, integrat
 
 ---
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-28*

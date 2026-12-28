@@ -4,7 +4,7 @@ tier: fact
 domains:
   - testing
 status: active
-last_updated: '2026-12-23'
+last_updated: '2026-12-28'
 id: the-real-corpus-eval-indexes-ignored-reports-in-a-checkout
 confidence: high
 last_verified: '2026-12-23'
@@ -25,6 +25,8 @@ estimated_read_time: 1 minute
 ---
 
 # The real-corpus eval indexes ignored hewtd reports in a working checkout
+
+**Fixed in 1.37.0:** the eval now reads frozen docs from git history, so neither ignored files nor doc edits reach it ([fact](an-eval-over-live-docs-drifts-with-the-date-and-the-docs.md)). What follows describes earlier versions, and any other script that indexes a checkout's `.documentation/`.
 
 ## Claim
 `test/retrieval-eval/real-corpus-eval.test.ts` builds its corpus from every file under `.documentation/`, gitignored or not. A working checkout collects `hewtd maintain` and `audit` reports in `.documentation/reports/` (ignored; 104 files on 2026-12-23), so the eval there measures a different corpus from CI or a clean clone: real held-out `search_hybrid` paraphrase @3 read 14 (floor 15) in the checkout and 15 in a clean worktree of the same commit, twice.

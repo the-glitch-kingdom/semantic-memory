@@ -3,7 +3,7 @@ title: Changelog Registry
 tier: reference
 domains: [changelog]
 status: active
-last_updated: '2026-12-23'
+last_updated: '2026-12-28'
 version: '1.0.0'
 generated: true
 purpose: Quick reference for changelog documentation
@@ -36,8 +36,8 @@ purpose: Quick reference for changelog documentation
 
 ## Recently Updated
 
-- [Feature request ledger](feature-requests.md) - 2026-12-23
-- [v1.37.0 - memory at the right moment](v1-37-0-right-moment.md) - 2026-12-23
+- [Feature request ledger](feature-requests.md) - 2026-12-28
+- [v1.37.0 - memory at the right moment](v1-37-0-right-moment.md) - 2026-12-28
 - [Usefulness history](usefulness-history.md) - 2026-12-20
 - [v1.36.0 - shared server, grep steering, injection filter](v1-36-0-shared-server.md) - 2026-12-11
 - [v1.33.0 - vault and docs federation](v1-33-0-vault-docs-federation.md) - 2026-12-08
@@ -62,4 +62,4 @@ purpose: Quick reference for changelog documentation
 
 ---
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-28*

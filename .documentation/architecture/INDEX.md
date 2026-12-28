@@ -3,7 +3,7 @@ title: Architecture Documentation Index
 tier: reference
 domains: [architecture]
 status: active
-last_updated: '2026-12-23'
+last_updated: '2026-12-28'
 version: '1.0.0'
 generated: true
 purpose: Complete listing of architecture documentation
@@ -47,4 +47,4 @@ This domain covers: architecture, design, system, system-design, pattern, patter
 
 ---
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-28*

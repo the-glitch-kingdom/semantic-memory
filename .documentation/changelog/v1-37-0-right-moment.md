@@ -57,6 +57,7 @@ The end-to-end benchmark round is recorded in the private benchmark repo; no end
 - Many right facts were written after the failure and quote its error: without counting only facts that existed at the failure, the failure-hook precision looks better than a live hook sees ([fact](../knowledge-base/facts/a-fact-written-after-the-failure-inflates-failure-hook-precision.md)).
 - The one-shot CLI `search` exits before `code-refs.json` is written; benches start the server ([fact](../knowledge-base/facts/the-cli-search-exits-before-code-refs-json-is-written.md)).
 - The real-corpus eval also indexes the ignored `.documentation/reports/` in a working checkout, so measure floors in a clean worktree ([fact](../knowledge-base/facts/the-real-corpus-eval-indexes-ignored-reports-in-a-checkout.md)).
+- An eval over the live docs drifts with the date and with every doc edit: two evals failed with no code change, so both now run on frozen docs and a frozen clock, floors unchanged ([fact](../knowledge-base/facts/an-eval-over-live-docs-drifts-with-the-date-and-the-docs.md)).
 - A plugin hook run by hand outside Claude Code finds no notes folder unless `CLAUDE_PLUGIN_ROOT` is set ([fact](../knowledge-base/facts/a-plugin-hook-run-by-hand-needs-claude-plugin-root.md)).
 
 ## Not done
