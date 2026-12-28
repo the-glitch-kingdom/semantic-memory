@@ -58,7 +58,7 @@ Self-managing documentation system with pattern discovery and hierarchical doc s
 
 For any project-scoped prose question — "how does X work here", "what's our process for Y", "where does Z live", "why is this structured this way", operational runbook questions, known-issue/gotcha lookups — consult the vault **before** answering.
 
-1. **Check injected context first.** If you see a `<vault-context>` block in the conversation (from `SessionStart` or `UserPromptSubmit` hooks), read the listed note paths before searching again.
+1. **Check injected context first.** If you see a `<vault-context>` block in the conversation (from `SessionStart` or `UserPromptSubmit` hooks), read the listed note paths before searching again. A `<vault-card>` (v1.37, at startup, resume and compaction) already states the branch, last commit, open PRs and active plan: use it instead of re-discovering them. A `<vault-context source="pre-edit">` (opt-in) lists facts about the file you are about to edit: read a gotcha's `## Instead` first.
 2. **If context is thin, search the vault.** Call `mcp__semantic-vault__search_hybrid` with the user's question. Read 2–3 promising hits via `read_note`.
 3. **Cite or deflect — only when the prompt is actually a vault lookup.** End project-question answers one of two ways:
    - **Cite**: name the note paths the answer came from (`per runbooks/deploy.md and decisions/2026-03-auth.md`).

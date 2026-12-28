@@ -5,8 +5,8 @@ domains: [reference]
 audience: [developers]
 tags: [config, settings, env-vars, tunables, gitignore, v1.7.0]
 status: active
-last_updated: '2026-11-07'
-version: '1.7.2'
+last_updated: '2026-12-23'
+version: '1.37.0'
 purpose: Every config file, env var, schema field, and tunable. Includes v1.2 .gitignore additions, v1.1+ runtime state files, the v1.3 decay schema block, the v1.3.1 telemetry block, the v1.4.0 path_class + tools.conditional schema blocks, the SEMANTIC_MEMORY_INJECT_MIN_SCORE env var, the lexicon-cache.json state file, the v1.5.0 usage_boost schema block + dossier-cache.json state file, the v1.5.2 per-session capture-pending format and multi-path hook discovery, the v1.6 failure-hook env vars and failure-shown.json, the v1.7 skill-loop and jev-mode env vars, repo config file and state files, and the v1.7.2 server-name rule, doc-search redirect switch and doc-search-redirect.json.
 load_priority: 7
 ---
@@ -259,9 +259,12 @@ Note that **AGENTS.md is NOT gitignored** — commit it. The Local Notes tail is
 | `SEMANTIC_MEMORY_RUN_DIR` (v1.36) | User-set | Folder for the daemon's socket, log and lock (default `$XDG_RUNTIME_DIR/semantic-memory`, else `~/.semantic-sidekick/run`; mode 0700). Tests and scripts set it to a scratch folder. |
 | `SEMANTIC_MEMORY_DAEMON_IDLE_MS` / `SEMANTIC_MEMORY_CONTEXT_IDLE_MS` (v1.36) | User-set | The daemon exits after this long with no connection and no loaded project (default 10 min); a project with no session is unloaded after this long (default 15 min). |
 | `SEMANTIC_MEMORY_INJECT_FILTER` (v1.36) | User-set | `=1` makes the prompt hook skip the vault search for prompts that are not project lookups (deterministic classifier, `isProjectLookup`). Off by default: it loses about 15% of useful lookups to cut 86% of non-lookup injections. See [injection-points.md](../architecture/injection-points.md). |
-| `SEMANTIC_MEMORY_FAILURE_HOOK` (v1.6+) | User-set | `=1` turns on the `PostToolUseFailure` fact lookup. Off by default: measured precision is about 6 in 10. Set it in `~/.claude/settings.json` → `env`; it takes effect in the next session. See [failure-lookup-guide.md](../operational/failure-lookup-guide.md). |
+| `SEMANTIC_MEMORY_FAILURE_HOOK` (v1.6+) | User-set | `=1` turns on the `PostToolUseFailure` fact lookup. Off by default (v1.37: with the evidence rule it was right 18 of 19 on dev and 4 of 5 on held-out, short of the 40-shown minimum for a default; before 1.37 about 1 in 13). Set it in `~/.claude/settings.json` → `env`; it takes effect in the next session. See [failure-lookup-guide.md](../operational/failure-lookup-guide.md). |
 | `SEMANTIC_MEMORY_FAILURE_MIN_SCORE` (v1.6+) | User-set | Default `0.5`. The lowest score at which a fact is injected for a failed command. |
 | `SEMANTIC_MEMORY_FAILURE_HOOK` `=0` (v1.7) | User-set | Always wins: the failure hook stays off, even in jev mode. |
+| `SEMANTIC_MEMORY_SESSION_CARD` (v1.37) | User-set | On by default. `=0` turns off the where-things-stand card: SessionStart on `startup`/`resume`/`compact` goes back to the `<vault-state-since>` block and the seeded search. See [injection-points.md](../architecture/injection-points.md#1-sessionstart-hook--vault-state-since--vault-context-blocks). |
+| `SEMANTIC_MEMORY_CARD_NO_GH` (v1.37) | User-set | `=1` leaves the open-PRs line off the card, so it never calls `gh` (the card's only network call, 2 s timeout). |
+| `SEMANTIC_MEMORY_EDIT_HOOK` (v1.37) | User-set | `=1` (or `on`/`true`/`yes`) turns on the `PreToolUse` pre-edit notes: before an Edit/Write/MultiEdit of a cited file, up to 3 facts and docs that cite it, once per file per session. Off by default (about half the notes are on target and a replay shows no token saving). Never denies. See [injection-points.md](../architecture/injection-points.md#3e-pretooluse-pre-edit-notes--vault-context-sourcepre-edit-v137-opt-in). |
 | `CLAUDE_STOP_HOOK_ACTIVE` | Claude Code | `=1` during Stop-block reentry; hook loop guard |
 | `CLAUDE_PROJECT_DIR` | Claude Code | Project root (preferred over `cwd` from stdin) |
 | `CLAUDE_PLUGIN_ROOT` | Claude Code | Plugin install dir (used in hooks.json commands) |

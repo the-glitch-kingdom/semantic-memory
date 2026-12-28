@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { readFile, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,9 +8,10 @@ import { runFacetEval, formatArm, parseGolden, facetRank, hnswRecall, type Facet
 import { glob } from "glob";
 import { cleanupTempDir } from "../setup.js";
 import { gitHistory } from "./git-history.js";
+import { freezeClock, frozenDocs } from "./frozen-docs.js";
 
 /**
- * The same facet eval over this repo's own .documentation (the in-process twin of scripts/retrieval-eval/real-corpus.mjs, which runs the
+ * The same facet eval over this repo's own .documentation, frozen at one commit and date (frozen-docs.ts) so only code moves the scores (the in-process twin of scripts/retrieval-eval/real-corpus.mjs, which runs the
  * production launch): real-corpus.jsonl is the train split, real-corpus-heldout.jsonl the held-out one, never tuned on.
  * baseline.json holds the floors. EVAL_OUT=<file> writes the numbers as JSON.
  */
@@ -24,13 +25,16 @@ describe("Facet eval (real corpus: .documentation)", () => {
   const baseline = JSON.parse(readFileSync(join(HERE, "baseline.json"), "utf-8"));
   const splits: Record<string, { cases: FacetCase[]; arms: Record<string, ArmMetrics> }> = {};
   let env: Awaited<ReturnType<typeof startEval>>;
+  let frozen: string;
   let recall: number;
   const idArms: Record<string, ArmMetrics> = {};
   const flowArms: Record<string, ArmMetrics> = {}; // mode:"flow" forced on every case
   let allQs: string[] = [];
 
   beforeAll(async () => {
-    env = await startEval(DOCS, "sp-real-eval-", (dir) => gitHistory(dir));
+    frozen = await frozenDocs();
+    freezeClock();
+    env = await startEval(join(frozen, ".documentation"), "sp-real-eval-", (dir) => gitHistory(dir));
     for (const [name, file] of [["real-train", "real-corpus.jsonl"], ["real-heldout", "real-corpus-heldout.jsonl"]] as const) {
       const all = parseGolden(await readFile(join(HERE, file), "utf-8")) as unknown as FacetCase[];
       const cases = all.filter((c) => c.negative_kind !== "identifier");
@@ -55,10 +59,13 @@ describe("Facet eval (real corpus: .documentation)", () => {
   }, 1_200_000);
 
   afterAll(async () => {
+    vi.useRealTimers();
     await env?.client.close();
     if (env) await cleanupTempDir(env.dir);
+    if (frozen) await cleanupTempDir(frozen);
   }, 60_000);
 
+  // the live docs on purpose: the release gate asks these questions of them
   it("every answerable case is answerable from the live docs, and the held-out set keeps its size", () => {
     const live = glob.sync("**/*.md", { cwd: DOCS }).filter((p) => !/(^|\/)archive\//.test(p));
     const texts = new Map(live.map((p) => [p, readFileSync(join(DOCS, p), "utf-8")]));

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -7,10 +7,12 @@ import { createServer } from "../../src/mcp/server.js";
 import { coldChecksum } from "../../src/core/cold.js";
 import { parseGolden } from "./eval.js";
 import { makeProject, type Project } from "../long-term-fixture.js";
+import { cleanupTempDir } from "../setup.js";
+import { freezeClock, frozenDocs } from "./frozen-docs.js";
 
 /**
  * Long-term recall (#93 Phase 8): questions over the two fixture cold generations (test/fixtures/long-term), asked with
- * sources: ["long-term"], while a third generation (a copy of this repo's `.documentation`, ~240 files) sits among them as
+ * sources: ["long-term"], while a third generation (this repo's `.documentation`, frozen: frozen-docs.ts) sits among them as
  * distractors. A case is found@k when its (source, path) is in the first k hits. Floors: baseline.json `longTerm`,
  * measured on train, one case of slack for HNSW. The heldout split is reported and gated at its measured value, never tuned on.
  */
@@ -27,9 +29,12 @@ describe("long-term recall (fixture generations among distractors)", () => {
   };
 
   beforeAll(async () => {
+    const frozen = await frozenDocs();
+    freezeClock();
     p = await makeProject();
     const gen = join(p.coldRoot, "2025-06-01");
-    await cp(join(HERE, "..", "..", ".documentation"), gen, { recursive: true, filter: (s) => !s.includes(".semantic-sidekick-index") });
+    await cp(join(frozen, ".documentation"), gen, { recursive: true });
+    await cleanupTempDir(frozen);
     const cfgPath = join(p.root, ".claude", "hit-em-with-the-docs.json");
     const cfg = JSON.parse(await readFile(cfgPath, "utf-8"));
     cfg.cold_storage.push({ ...cfg.cold_storage[0], generation: "2025-06-01", path: ".documentation-cold/2025-06-01", checksum: coldChecksum(gen) });
@@ -59,7 +64,7 @@ describe("long-term recall (fixture generations among distractors)", () => {
     process.stderr.write(`\nLong-term recall: ${Object.entries(results).map(([s, r]) => `${s} @1 ${r.at1} @3 ${r.at3} /${r.n}`).join(" | ")}\n\n`);
   }, 600_000);
 
-  afterAll(async () => { await client?.close(); await p?.cleanup(); }, 60_000);
+  afterAll(async () => { vi.useRealTimers(); await client?.close(); await p?.cleanup(); }, 60_000);
 
   for (const split of ["train", "heldout"]) {
     it(`${split}: found@1 and @3 stay at or above the recorded floor`, () => {

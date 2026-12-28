@@ -10,7 +10,7 @@ tags:
   - ledger
   - kpi
 status: active
-last_updated: '2026-12-11'
+last_updated: '2026-12-28'
 purpose: One row per request item (not per issue) with who asked, its status,
   the PR and the measured effect on ranking, tokens per tool, RSS and hook
   precision or recall, so we can see whether a feature made the agent more
@@ -51,14 +51,20 @@ A history of what we build and whether it helped. One row per request item. Add 
 | Resource use in `--baseline`/`--check` | shipped 1.35.0; process tree and daemon 1.36.0 | #122 | gated at +20% plus an absolute floor |
 | Tokens per tool as a KPI | shipped 1.36.0 | #122 | none rose on any tool against 1.35.0 (k8s, `.documentation`, federation) |
 
+## #124 usefulness KPIs (split from #121; the user, 2026-12-11)
+
+| Item | Status | PR | Measured effect |
+|---|---|---|---|
+| Finish the benchmark baselines, measure 1.36.0, per-release usefulness history | planned (`usefulness-history` in glitch-plugin-benchmark) | n/a | none yet |
+
 ## #121 agent feedback from a docs-heavy repo (asked by TheGlitchKing, answering "what would make you use semantic-memory more?")
 
 | Item | Status | PR | Measured effect |
 |---|---|---|---|
-| 1 Search on failure | deferred (later release); the opt-in failure hook has existed since 1.6 | n/a | precision about 6 in 10, so opt-in |
-| 2 Facts before an edit (`PreToolUse` Edit/Write) | deferred (later release) | n/a | none |
+| 1 Search on failure | #125, shipped 1.37.0: evidence rule (a shared run of the error's words, or a bare exit code and the program); still opt-in | #139 | right 18/19 dev, 4/5 held-out (before: 22/293 dev); shows on ~1.5% of failures instead of 41.9%; held-out too small for the 40-shown minimum, so opt-in |
+| 2 Facts before an edit (`PreToolUse` Edit/Write) | #126, shipped 1.37.0: opt-in pre-edit hook (`SEMANTIC_MEMORY_EDIT_HOOK=1`) from a `code-refs.json` sidecar | #139 | p95 ~44 ms on 1.3k docs; ~125-150 tokens per showing; notes on target 44% dev / 48% held-out; no replay token saving, so opt-in |
 | 3 Let grep run, add matches (steering) | shipped 1.36.0 | #122 | a grep is never denied; steered call p50 921 ms, p95 1,196 ms; nothing added on exact patterns (about 27 ms); added tokens per steered grep bounded by 3 one-line hits |
 | 4 Filter the per-prompt injection | shipped 1.36.0: classifier opt-in, "Not in the docs" filter on | #122 | held-out (33 useful, 191 non-lookups): classifier loses 15% of lookups, cuts 86% of non-lookups, 10,099 against 33,052 tokens per 100 prompts; the bar (at most 1 in 50 lost) was missed, so the default is unchanged |
-| 5 Where-things-stand card at SessionStart | deferred (later release) | n/a | none |
-| 6 Nudge to record what was learned | deferred (later release) | n/a | none |
-| Comment 1 | deferred (later release) | n/a | none |
+| 5 Where-things-stand card at SessionStart | #127, shipped 1.37.0: card on startup, resume and compact, on by default (`SEMANTIC_MEMORY_SESSION_CARD=0`) | #139 | ~125 tokens, 0.06 s (0.5-0.75 s with `gh`); answers post-restart calls worth ~1,440 tokens per session (upper bound); restart re-ask rate after a week in #138 |
+| 6 Nudge to record what was learned | split to #128, planned 1.38.0 (`fact-lifecycle`) | n/a | none |
+| Comment 1 | split: items 1-3 to #129-#131, planned 1.39.0 (`one-place-to-ask`); items 4-6 to #132-#134, planned 1.38.0 (`fact-lifecycle`); item 8 covered by 1.36.0 | n/a | none |

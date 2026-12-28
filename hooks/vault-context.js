@@ -17,6 +17,7 @@ import { join, resolve, basename, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { isSemanticServer, pluginSources } from "./reconcile.js";
+import { CARD_SOURCES, buildCard, readMarker, writeMarker } from "./session-card.js";
 
 const execFileAsync = promisify(execFile);
 const DEBUG = process.env.SIDEKICK_DEBUG === "1";
@@ -530,6 +531,7 @@ const STATE_FILES = {
   mode: { new: [".semantic-memory", "mode"], old: [".sidekick-mode"] },
   fingerprints: { new: [".semantic-memory", "fingerprints.json"], old: [".sidekick-fingerprints.json"] },
   "capture-pending": { new: [".semantic-memory", "capture-pending.json"], old: [".sidekick-capture-pending.json"] },
+  "last-session": { new: [".semantic-memory", "last-session.json"], old: [".sidekick-last-session.json"] },
   "failure-shown": { new: [".semantic-memory", "failure-shown.json"], old: [".sidekick-failure-shown.json"] },
 };
 
@@ -730,7 +732,9 @@ function saveFingerprints(projectRoot, state) {
   }
 }
 
-async function handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessionId) {
+async function handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessionId, source) {
+  // #127: on startup, resume and compact a where-things-stand card replaces the state block and the seeded search
+  const card = process.env.SEMANTIC_MEMORY_SESSION_CARD !== "0" && CARD_SOURCES.has(source || "startup");
   // Capture the previous mode (if any) before we reset — so future-Claude
   // can tell, from log.md, that we rolled back from research/outage without
   // being shown the postmortem prompt (which is the lossy case).
@@ -746,7 +750,7 @@ async function handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessi
   // signal. Only fall back to the seeded search when there's nothing to page in.
   const digestBlock = buildSessionStartDigest(projectRoot, vaultPath);
   let searchBlock = "";
-  if (!digestBlock) {
+  if (!digestBlock && !card) {
     const query = sessionSeedQuery(projectRoot);
     debug(`sessionstart seed query: "${query}"`);
     const hits = await searchSources(cliBin, sources, 6, query);
@@ -758,9 +762,11 @@ async function handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessi
   // State-delta preload — 14-day window per Phase 4.5 design.
   const sinceMs = Date.now() - 14 * 24 * 60 * 60 * 1000;
   const sinceIso = new Date(sinceMs).toISOString();
-  const recentEntries = queryRecentLogViaCli(cliBin, vaultPath, sinceIso, 30);
-
-  const stateBlock = formatStateDeltaBlock(sinceIso, recentEntries);
+  const stateBlock = card ? "" : formatStateDeltaBlock(sinceIso, queryRecentLogViaCli(cliBin, vaultPath, sinceIso, 30));
+  const cardRoot = process.env.CLAUDE_PROJECT_DIR || projectRoot; // same root as the SessionEnd marker, even after a cd
+  const cardBlock = card
+    ? await buildCard({ projectRoot: cardRoot, notesPaths: sources.map((s) => s.path), since: readMarker(statePath(cardRoot, "last-session").resolvedRead) }).catch(() => "")
+    : "";
 
   // Phase 8 (drift detection): inline fast-tier check. Hard requirements: <100ms total,
   // fail open, silent on healthy installs. Caching via mtime stat is light enough that
@@ -772,7 +778,7 @@ async function handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessi
 
   const profileBlock = readSpeakerProfileBlock(vaultPath);
 
-  const parts = [driftBlock, profileBlock, stateBlock, digestBlock, searchBlock].filter(Boolean);
+  const parts = [driftBlock, profileBlock, cardBlock, stateBlock, digestBlock, searchBlock].filter(Boolean);
   emit("SessionStart", parts.join("\n\n"));
 }
 
@@ -1052,13 +1058,34 @@ const FAILURE_MIN_SCORE = Number(process.env.SEMANTIC_MEMORY_FAILURE_MIN_SCORE) 
 const USER_DENIED = /^(The user doesn't want to proceed|Permission to use .* has been denied)/;
 const isFactPath = (p) => /(^|\/)facts\/[^/]+\.md$/.test(String(p));
 
+let failureQueryMod;
+async function loadFailureQuery() {
+  if (failureQueryMod === undefined) {
+    try {
+      failureQueryMod = await import(new URL("../dist/core/failure-query.js", import.meta.url).href);
+    } catch (e) {
+      debug(`failure-query unavailable: ${e.message}`);
+      failureQueryMod = null;
+    }
+  }
+  return failureQueryMod;
+}
+
 async function failureQueryFor(error, command) {
+  const fq = await loadFailureQuery();
+  return fq ? fq.failureQuery(error, command) : `${command}: ${error}`.slice(0, 500);
+}
+
+// v1.37 (#125): a fact is shown only with evidence it names this failure (a shared run of error words, or a bare exit code
+// and the program). Without the module there is no evidence check, so nothing is shown: precision before coverage.
+function failureEvidenceFor(fq, sources, error, command, hit) {
+  if (!fq?.failureEvidence) return null;
+  const src = (hit.source && sources.find((s) => s.name === hit.source)) || sources.find((s) => !s.readOnly) || sources[0];
   try {
-    const { failureQuery } = await import(new URL("../dist/core/failure-query.js", import.meta.url).href);
-    return failureQuery(error, command);
+    return fq.failureEvidence(error, command, fq.factPhraseText(readFileSync(join(src.path, hit.path), "utf8")));
   } catch (e) {
-    debug(`failure-query unavailable: ${e.message}`);
-    return `${command}: ${error}`.slice(0, 500);
+    debug(`failure evidence: cannot read ${hit.path}: ${e.message}`);
+    return null;
   }
 }
 
@@ -1141,12 +1168,23 @@ async function handleFailure(projectRoot, sources, cliBin, input, sessionId, sta
     emit("PostToolUseFailure", "");
     return;
   }
+  const fq = await loadFailureQuery();
+  if (!fq || fq.noErrorText(error)) {
+    emit("PostToolUseFailure", "");
+    return;
+  }
   const args = input.tool_input || {};
   const command = typeof args.command === "string" ? args.command : `${name} ${JSON.stringify(args)}`.slice(0, 300);
   const query = await failureQueryFor(error, command);
   const hits = await searchSources(cliBin, sources, 8, query);
   const gated = jevOn(projectRoot);
-  const fact = hits.find((h) => isFactPath(h.path) && typeof h.score === "number" && h.score >= FAILURE_MIN_SCORE);
+  let fact = null;
+  let evidence = null;
+  for (const h of hits) {
+    if (!isFactPath(h.path) || typeof h.score !== "number" || h.score < FAILURE_MIN_SCORE) continue;
+    evidence = failureEvidenceFor(fq, sources, error, command, h);
+    if (evidence) { fact = h; break; }
+  }
   if (!fact) {
     emit("PostToolUseFailure", "");
     return;
@@ -1180,8 +1218,8 @@ async function handleFailure(projectRoot, sources, cliBin, input, sessionId, sta
     `<vault-fact source="tool-failure" score="${fact.score.toFixed(2)}"${gated ? ` checked="jev"` : ""}>`,
     gated
       ? `A knowledge-base fact may explain this failure (checked: not ruled out). Check it applies before acting on it.`
-      : `A knowledge-base fact may explain this failure. Check it applies before acting on it (measured: about 6 in 10 of these are on target).`,
-    `- \`${fact.path}\`${fact.source ? ` (${fact.source})` : ""}`,
+      : `A knowledge-base fact may explain this failure. Check it applies before acting on it (measured: 22 of 24 right on labelled failures).`,
+    `- \`${fact.path}\`${fact.source ? ` (${fact.source})` : ""}: it names ${evidence}`,
   ];
   if (fact.snippet) lines.push(`  > ${(await redactText(String(fact.snippet))).replace(/\s+/g, " ").slice(0, 240)}`);
   lines.push(`</vault-fact>`);
@@ -1324,6 +1362,12 @@ async function main() {
     emitNoop(eventName);
     return;
   }
+  if (eventName === "SessionEnd") {
+    // the last-session marker for the next card's "since"; independent of any vault. At the project root: input.cwd
+    // is wherever the session last cd'd to, so a `cd docs` would leave a stray docs/.claude/ behind
+    writeMarker(statePath(process.env.CLAUDE_PROJECT_DIR || projectRoot, "last-session").writePath, sessionId);
+    return;
+  }
   await loadFeatures();
   if (featuresMod?.featureOn("skill_loop", projectRoot)) await recordSkillEvidence(eventName, projectRoot, input);
   // opt-in, and registered for every failed tool call: leave before any lookup when off
@@ -1355,7 +1399,7 @@ async function main() {
     } else if (eventName === "Stop") {
       await handleStop(projectRoot, sessionId);
     } else {
-      await handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessionId);
+      await handleSessionStart(projectRoot, vaultPath, cliBin, sources, sessionId, input.source);
     }
   } catch (e) {
     debug(`handler failed: ${e.message}`);

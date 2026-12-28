@@ -3,17 +3,17 @@ title: Injection Points
 tier: reference
 domains: [architecture]
 audience: [developers]
-tags: [hooks, skills, injection, context, debugging, v1.7.0, v1.7.2]
+tags: [hooks, skills, injection, context, debugging, v1.7.0, v1.7.2, v1.37.0]
 status: active
-last_updated: '2026-12-08'
-version: '1.33.0'
+last_updated: '2026-12-23'
+version: '1.37.0'
 purpose: Every place semantic-sidekick touches Claude's context — symptom→check table
 load_priority: 8
 ---
 
 # Injection points — everywhere sidekick touches Claude's context
 
-> Four mechanisms put vault-derived content into Claude's working memory. Understanding which one is firing for a given symptom is 80% of troubleshooting. v1.7 adds one opt-in line to SessionStart (the skill-loop drafts note, 3c) and an opt-in gate on the failure hook (jev mode, 3b). v1.7.2 adds a PreToolUse redirect (3d) and the MCP server's own instructions (7).
+> Four mechanisms put vault-derived content into Claude's working memory. Understanding which one is firing for a given symptom is 80% of troubleshooting. v1.7 adds one opt-in line to SessionStart (the skill-loop drafts note, 3c) and an opt-in gate on the failure hook (jev mode, 3b). v1.7.2 adds a PreToolUse redirect (3d) and the MCP server's own instructions (7). v1.37 adds the where-things-stand card (1), an evidence rule on the failure hook (3b) and an opt-in pre-edit hook (3e).
 
 ## 1. SessionStart hook — `<vault-state-since>` + `<vault-context>` blocks
 
@@ -39,6 +39,18 @@ load_priority: 8
 **Side effects:**
 - Resets `.claude/.sidekick-mode` to `vault-first`.
 - If prior mode was non-default, logs `kind=mode_change` event so the reset is visible in log.md.
+
+**v1.37 where-things-stand card (#127, on by default):** on `startup`, `resume` and `compact`, a `<vault-card>` block **replaces** `<vault-state-since>` and the seeded search (the drift check, speaker profile and curated digest stay; `clear` keeps the output above). Source: `hooks/session-card.js` `buildCard`. Lines, each left out when its source is missing:
+```
+<vault-card>
+Today 2026-12-23.
+Branch feat/x, last commit 1a2b3c4 <subject>.
+Open PRs on this branch: #12 <title>.        (gh pr list --head <branch>, 2 s timeout)
+Plan <slug>: Phase 2: <name>. Status: <the plan's Status line>.
+Since the last session (2026-12-22 18:04Z): 3 docs changed, 1 fact added (<name>), 2 PRs merged (#7, #8).
+</vault-card>
+```
+The "since" line needs the last-session marker, `.claude/.semantic-memory/last-session.json`, written atomically by a `SessionEnd` hook (`vault-context.js`, before any vault lookup, so it works with no vault). No marker means no "since" line. The card is capped at 300 tokens (~125 typical); 0.06 s without `gh`, ~0.5-0.75 s with it. Off: `SEMANTIC_MEMORY_SESSION_CARD=0`; `SEMANTIC_MEMORY_CARD_NO_GH=1` skips only the PR line. Why it replaced rather than joined: injected session-start paths were used later only 3-16% of the time, while 71% of compactions (54% of resumes) re-discovered branch, PR and plan state in their first 10 tool calls.
 
 **Latency:** ~0.7s on cache hit, ~6s on cache miss. Searching two corpora in parallel adds ~130 ms (~0.67 s → ~0.8 s measured on a two-server project, v1.5.2).
 
@@ -102,9 +114,9 @@ Stop hook **does NOT use** `hookSpecificOutput` — Claude Code's schema rejects
 
 **When:** a Bash or `mcp__*` tool call fails, **only** with `SEMANTIC_MEMORY_FAILURE_HOOK=1`. Registered in `hooks/hooks.json` (matcher `Bash|mcp__.*`); when off it exits before any lookup (~30 ms).
 **Source:** `hooks/vault-context.js` → `handleFailure`.
-**What it does:** builds a query with `failureQuery(error, command)` (`dist/core/failure-query.js`), searches every `semantic-*` notes path, and injects the first hit under `facts/*.md` scoring ≥ `SEMANTIC_MEMORY_FAILURE_MIN_SCORE` (default 0.50). One fact; the same fact at most once per session (`.claude/.semantic-memory/failure-shown.json`, current session only). The snippet is redacted.
+**What it does:** builds a query with `failureQuery(error, command)` (`dist/core/failure-query.js`), searches every `semantic-*` notes path, and injects the first hit under `facts/*.md` scoring ≥ `SEMANTIC_MEMORY_FAILURE_MIN_SCORE` (default 0.50) **that carries evidence** (v1.37, `failureEvidence`): the fact's body or `symptoms:` repeat a run of 5 words from the error's first lines (stack frames, paths, hashes and numbers removed; at least 2 non-stopwords), or the error is a bare exit code other than 1/2 that the fact names together with the failed command's program. The block says which: `it names "<phrase>"` or `it names pkill, exit code 144`. Errors under 10 characters and bare exit codes 1 and 2 (this includes a compound grep with no match) are skipped before searching. One fact; the same fact at most once per session (`.claude/.semantic-memory/failure-shown.json`, current session only). The snippet is redacted.
 **Skips:** interrupts, user denials, other tools, `outage-silence` mode.
-**Why opt-in:** measured on 553 real failures it is right about 6 times in 10 — below the 95% bar. See [failure-lookup-guide.md](../operational/failure-lookup-guide.md).
+**Why opt-in:** before 1.37 it was right 22 times in 293 on labelled real failures (dev split). With the evidence rule: dev 18 of 19, held-out 4 of 5, counting only facts that existed at the failure, and it shows on ~1.5% of failures instead of 41.9%. The default needs at least 40 shown on held-out with at most 2 wrong; the held-out set has only 20 answerable failures, so it stays opt-in. See [failure-lookup-guide.md](../operational/failure-lookup-guide.md).
 
 **In jev mode (v1.7, `SEMANTIC_MEMORY_JEV=1`):** the candidate is chosen as without jev mode (first fact at >= 0.50). One live Jev call (`hooks/jev-bridge.py` → jev-loop `router.ask`) asks whether the fact fits this failure, and a confident no (<= 0.05) **vetoes** it; a yes or an unsure answer lets it through, marked `checked="jev"`. An error, a timeout or the daily ceiling (`SEMANTIC_MEMORY_JEV_DAILY_TOKENS`) injects nothing. Jev mode only ever makes the hook quieter: measured, Jev's no's are 99.7% right but it never says yes at >= 0.95. The whole lookup has a budget, `SEMANTIC_MEMORY_JEV_HOOK_BUDGET_MS` (1500). `SEMANTIC_MEMORY_FAILURE_HOOK=0` wins. See [jev-mode.md](../operational/jev-mode.md).
 
@@ -125,6 +137,15 @@ Stop hook **does NOT use** `hookSpecificOutput` — Claude Code's schema rejects
 **Never acts on:** Read, Glob, `find`, a search of one named file, a search with no corpus path, outage-silence mode, a skill-loop reviewer run, or a repo whose `.mcp.json` has no `semantic-*` server and no plugin serving it.
 **Cost:** about 27 ms when nothing is added; a steered call runs the one-shot CLI search: p50 921 ms, p95 1,196 ms.
 **Off:** `SEMANTIC_MEMORY_DOC_SEARCH_REDIRECT=0`, or `doc_search_redirect: off` in `.claude/.semantic-memory/config`.
+
+## 3e. PreToolUse pre-edit notes — `<vault-context source="pre-edit">` (v1.37, opt-in)
+
+**When:** before an `Edit`, `Write` or `MultiEdit` of a file that a doc or fact cites, **only** with `SEMANTIC_MEMORY_EDIT_HOOK=1` (`1`/`on`/`true`/`yes`). Matcher `Edit|Write|MultiEdit` in `hooks/hooks.json`, timeout 5 s.
+**Source:** `hooks/pre-edit.js`. It never denies and never spawns the CLI or loads the model: it reads `code-refs.json` in each notes folder's `.semantic-sidekick-index/`, a path → citing-docs map that the server writes (tmp + rename, only when changed) as soon as the code graph lands after a load, sync or reindex. An index that has not been opened by a 1.37 server has no sidecar, so the hook adds nothing there.
+**What it shows:** at most 3 lines, gotcha facts (with `## Instead`) first, then other facts, then docs, each `` `path` `` with a one-line excerpt (redacted). Once per file per session (`.claude/.semantic-memory/edit-shown.json`, current session only).
+**Skips:** files nothing cites, generated files (INDEX.md, REGISTRY.md, lockfiles, `dist/`), files under a notes folder, `changelog/` docs, files outside the repo, outage-silence mode.
+**Cost:** p50 ~36 ms, p95 ~44 ms on a 1.3k-doc corpus (a bare `node` start is ~17 ms); ~125-150 tokens per showing.
+**Why opt-in:** about half of the notes are on target (44% dev, 48% held-out) and a replay shows no token saving to pay for ~900 tokens per session that edits cited files (net-saving rule).
 
 ## 4. Skill descriptions (always active, no hook involvement)
 
@@ -177,7 +198,9 @@ The other tools stay deferred. To load every tool of one server, set `"alwaysLoa
 |---|---|
 | No vault context at session start | `SIDEKICK_DEBUG=1 claude` — look for `[vault-context] event=SessionStart` in stderr; verify `.mcp.json` points at a real vault path |
 | Vault context appears but seems stale | Since v1.5.2 the server rebuilds a stale cache at startup and the watcher reindexes edits; if it still looks stale, rebuild by hand — `semantic-memory --notes <vault> --reindex` — and check stderr for `Invalid frontmatter in …` / `Skipping …` |
-| No `<vault-fact>` after a failed command | The failure hook is opt-in: set `SEMANTIC_MEMORY_FAILURE_HOOK=1`. It injects facts only (`facts/*.md`), at score ≥ 0.50, once per session per fact — `SIDEKICK_DEBUG=1` shows the search |
+| No `<vault-fact>` after a failed command | The failure hook is opt-in: set `SEMANTIC_MEMORY_FAILURE_HOOK=1`. It injects facts only (`facts/*.md`), at score ≥ 0.50, once per session per fact, and since 1.37 only when the fact repeats a run of the error's words (or names a bare exit code and the program) — `SIDEKICK_DEBUG=1` shows the search |
+| No card at session start, or the old `<vault-state-since>` block instead | The card shows on `startup`/`resume`/`compact` only; `clear` and `SEMANTIC_MEMORY_SESSION_CARD=0` keep the old output. Not a git repo: no card. No "since" line: no `last-session.json` marker yet (written at `SessionEnd`) |
+| No note before editing a file the docs cite | The pre-edit hook is opt-in (`SEMANTIC_MEMORY_EDIT_HOOK=1`). It reads `<notes>/.semantic-sidekick-index/code-refs.json`, written by a 1.37 server once the code graph loads: open a session (or `reindex`) first. Once per file per session; the path must be cited as a file of this repo |
 | No `<vault-fact>` after a failed command in jev mode | Jev said no or unsure, or the call failed, timed out or hit `SEMANTIC_MEMORY_JEV_DAILY_TOKENS`: each injects nothing by design. `SIDEKICK_DEBUG=1` prints the reason. `jev-mode status` says whether jev-loop and the key are reachable. Is `SEMANTIC_MEMORY_FAILURE_HOOK=0` set? |
 | No "skill drafts waiting" note | The skill loop is off (`skill-loop status`), there are no drafts (`skill-loop review`), or the event was `clear`/`compact`. |
 | Docs never appear in `<vault-context>` | Pre-1.5.2 hooks searched only the first `.mcp.json` entry. Pre-1.7.2 hooks skipped a docs server not named `semantic-vault`/`semantic-sidekick`/`semantic-memory` (e.g. `semantic-memory-docs`). On 1.7.2+, check the entry's name starts with `semantic-`, it has an existing `--notes` folder, and a built index (`<docs>/.semantic-sidekick-index/`). `SIDEKICK_DEBUG=1` prints `search=` with every folder searched |

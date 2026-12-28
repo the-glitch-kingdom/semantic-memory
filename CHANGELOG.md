@@ -4,6 +4,35 @@ All notable changes to semantic-memory (formerly semantic-sidekick) will be docu
 
 ## [Unreleased]
 
+## [1.37.0] - 2026-12-28
+
+Issues #125, #126 and #127: recorded knowledge at the three moments an agent needs it without knowing to ask (after a failure, before an edit, at a restart or compaction). Each was measured on labelled real sessions before any default changed; only the session card is on by default. No MCP tool output changed. Nothing blocks a tool call.
+
+No end-to-end gain in answer accuracy or cost is claimed for this release. The effects measured per hook are in the table below.
+
+### Added
+
+- #127: **where-things-stand card** on SessionStart for `startup`, `resume` and `compact` (on by default; off: `SEMANTIC_MEMORY_SESSION_CARD=0`). It shows the date, the branch and its last commit, open PRs on the branch (`gh`, 2 s timeout, skipped when missing; `SEMANTIC_MEMORY_CARD_NO_GH=1` skips it), the active plan and phase, and since the last session: docs changed, facts added, PRs merged. It replaces the `<vault-state-since>` block and the seeded "<repo> <branch>" search; the drift check, speaker profile and curated digest stay, and `clear` keeps the old output. A `SessionEnd` hook writes the last-session marker (`.claude/.semantic-memory/last-session.json`, atomic). About 125 tokens; 59 ms without `gh`, about 0.5 s with it.
+- #126: **pre-edit hook** (opt-in: `SEMANTIC_MEMORY_EDIT_HOOK=1`). A `PreToolUse` hook on `Edit|Write|MultiEdit` shows up to 3 lines of the facts (gotchas with `## Instead` first) and docs that cite the file about to be edited, once per file per session. It never denies. It reads a new `code-refs.json` sidecar in the index folder (written at index save, never loads the model): p50 31 ms, p95 40 ms on a 1.3k-doc corpus, about 125 tokens per showing. Skips files nothing cites, generated files and the notes folder.
+- `eval-failures --gate phrase` (and `--phrase-words`, default 5) replays the failure hook's new evidence rule.
+
+### Changed
+
+- The real-corpus and long-term evals run on this repo's docs and date frozen at the commit their floors were measured on, so only code moves their scores. No floor changed.
+- #125: the failure hook (still opt-in, `SEMANTIC_MEMORY_FAILURE_HOOK=1`) shows a fact only with evidence that it names this failure: a shared run of 5 error words, or a bare exit code other than 1/2 named with the command's program, on facts scoring at least 0.50. It skips errors under 10 characters and bare exit codes 1 and 2 before searching, and says what the fact names.
+
+### Measured (labelled real sessions; facts that existed at the failure)
+
+| | 1.36.0 | 1.37.0 |
+|---|---|---|
+| Failure hook, dev: right / shown | 22 / 293 (7.5%) | 18 / 19 |
+| Failure hook, held-out: right / shown | 8 / 116 | 4 / 5 |
+| Failures that get a fact | 41.9% | ~1.5% (~90 tokens each) |
+| Pre-edit notes on target (dev / held-out) | n/a | 44% / 48% |
+| Restarts that re-discover state in their first 10 tool calls | 71% after compaction, 54% after resume | field numbers in #138 |
+
+Why the defaults: the failure hook stays opt-in because the held-out set has only 20 answerable failures, short of the 40-shown minimum for the 95% bar. The pre-edit hook is opt-in because a replay shows no token saving to pay for its ~900 tokens per editing session (net-saving rule). The card is on because the calls it answers after a restart cost about 1,440 tokens per session against at most ~460 it adds; #138 checks the restart re-ask rate after a week and turns it off if the rate does not fall.
+
 ## [1.36.0] - 2026-12-11
 
 Issue #118 part 2 (one server for all sessions) and #121 items 3 and 4 (grep steering, per-prompt injection). Search results are meant to be identical to 1.35.0 (`scripts/compare-release.sh`, dedicated and shared arms). Measured at release validation (k8s website docs, 25k chunks, read-only; 1.35.0 baseline from the same scripts):

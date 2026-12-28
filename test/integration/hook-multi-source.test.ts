@@ -133,7 +133,8 @@ describe("prompt + SessionStart hooks search every semantic-* notes path", () =>
       "semantic-vault": ["--notes", "./.claude/.vault"],
     });
     await logEvent(vault, { kind: "ingest", summary: "vault-only marker event", ts: new Date().toISOString() });
-    const ctx = runHook(project, { hook_event_name: "SessionStart", cwd: project, source: "startup" });
+    // v1.37: startup/resume/compact show the card instead; the state block and seeded search still run on `clear`
+    const ctx = runHook(project, { hook_event_name: "SessionStart", cwd: project, source: "clear" });
     expect(ctx).toContain("vault-only marker event");
     expect(ctx).toContain('<vault-context source="sessionstart"');
     expect(ctx).toMatch(/\.md` \(semantic-(sidekick|vault), score: /);

@@ -44,7 +44,7 @@ describe("Phase 4.5 SessionStart state-delta preload", () => {
     const { out } = runHook(
       tempDir,
       { hook_event_name: "SessionStart", cwd: tempDir },
-      { SIDEKICK_VAULT_PATH: vaultDir }
+      { SIDEKICK_VAULT_PATH: vaultDir, SEMANTIC_MEMORY_SESSION_CARD: "0" } // the card (#127) replaces this block; the off switch restores it
     );
     const ctx = out?.hookSpecificOutput?.additionalContext ?? "";
     expect(ctx).toContain("<vault-state-since");
@@ -60,7 +60,7 @@ describe("Phase 4.5 SessionStart state-delta preload", () => {
     const { out } = runHook(
       tempDir,
       { hook_event_name: "SessionStart", cwd: tempDir },
-      { SIDEKICK_VAULT_PATH: vaultDir }
+      { SIDEKICK_VAULT_PATH: vaultDir, SEMANTIC_MEMORY_SESSION_CARD: "0" } // the card (#127) replaces this block; the off switch restores it
     );
     const ctx = out?.hookSpecificOutput?.additionalContext ?? "";
     expect(ctx).toContain("<vault-state-since");
@@ -75,7 +75,7 @@ describe("Phase 4.5 SessionStart state-delta preload", () => {
     runHook(
       tempDir,
       { hook_event_name: "SessionStart", cwd: tempDir },
-      { SIDEKICK_VAULT_PATH: vaultDir }
+      { SIDEKICK_VAULT_PATH: vaultDir, SEMANTIC_MEMORY_SESSION_CARD: "0" } // the card (#127) replaces this block; the off switch restores it
     );
     // mode_change should now be in log.md
     const entries = await (await import("../../src/core/log.js")).logQuery(vaultDir, { kind: "mode_change" });
