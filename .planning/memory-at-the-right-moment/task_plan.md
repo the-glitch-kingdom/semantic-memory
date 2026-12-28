@@ -90,6 +90,7 @@ Out of scope:
     - Open: the failure numbers are held by `eval-failures --gate phrase`; no MCP tool output changed (`src/mcp/context.ts` only writes the sidecar); the token KPI is confirmed by Phase 10's `BAND=1 bash scripts/gate-release.sh 1.36.0` (heavy tier, not run per phase).
 - [ ] Phase 7: End-to-end measurement (#124 harness)
   - [ ] If `usefulness-history` is done: run its ablation on 1.37.0 against 1.36.0 (budget: Key Question 2) and put the numbers in the CHANGELOG and the changelog doc.
+  - Started 2026-12-27 19:56 on the branch build 03562e6 (npm pack of a clean worktree, installed as the marketplace plugin at `cache/.../semantic-memory/1.37.0`; 1.36.0 left in place). Runner and log: `~/.semantic-memory/eval/phase7-1.37.0/` (`run-phase7.sh`, `run.log`, aggregates only); results `results/2026-12-27-full` and `-memreq` in the benchmark repo. It puts the install back to 1.36.0 after the answer batches. The warm-up found two card bugs, fixed first (afc7de9 marker root, 03562e6 local date). Only the card is exercised: the arms are read-only and the other two hooks are opt-in.
   - The week-later transcript miner (repeated-failure rate, restart re-ask rate, the card's default) moved to #138 (user, 2026-12-23), so the plan can close after the ablation.
   - [x] Otherwise: record the replay numbers and note the gap in the release. (n/a: `usefulness-history` is done, #124 closed.)
   - Judge for the round: memreq stays at 3 Sonnet votes. A 1-vote judge was tested 2026-12-23 and rejected (20 of 240
